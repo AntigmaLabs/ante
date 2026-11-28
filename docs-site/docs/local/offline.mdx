@@ -147,6 +147,16 @@ Offline settings live in `~/.ante/offline.json`, shared by every profile. An `of
 | `models.<id>.temperature` | Sampling temperature |
 | `models.<id>.args` | Extra llama.cpp options |
 
+The same fields can sit under an `offline` key in `settings.json`, for example to give one [profile](/configuration/profiles) its own models folder. When the key is there, `offline.json` is not read:
+
+```json title="~/.ante/work.settings.json"
+{
+  "offline": {
+    "models_dir": "~/work-models"
+  }
+}
+```
+
 `ante offline use` writes these for you. The saved model is `provider_model.offline` in `settings.json`.
 
 ### Environment variables

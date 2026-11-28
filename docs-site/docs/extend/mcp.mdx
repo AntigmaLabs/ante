@@ -49,6 +49,19 @@ The transport comes from the entry: `command` means a local process over stdio, 
 
 Every value (`command`, each of `args`, `env` and `headers` values, `url`) takes `${NAME}` and `${NAME:-default}`, filled from the environment when the server connects, and `${session_id}`, the current session's ID. A `${NAME}` with no value and no default fails that server, naming the variable. The file keeps the references as written.
 
+The same entries work in `settings.json` under `mcp_servers`. Here the URL falls back to a default when `SEARCH_URL` is unset:
+
+```json title="~/.ante/settings.json"
+{
+  "mcp_servers": {
+    "search": {
+      "url": "${SEARCH_URL:-https://search.example.com/mcp}",
+      "headers": { "Authorization": "Bearer ${SEARCH_TOKEN}" }
+    }
+  }
+}
+```
+
 For **stdio**, Ante spawns the command, speaks MCP over its stdin/stdout, and forwards stderr to the log.
 
 For **Streamable HTTP**, Ante connects directly to `url`. No bridge such as `mcp-remote` is needed. Legacy HTTP+SSE is unsupported.
@@ -147,9 +160,11 @@ Text-only results remain readable strings in `ToolEnd.result_json`. Rich results
 
 ## The `/mcp` command
 
-In the TUI, run `/mcp` to inspect configured servers. The selector lists each server with its connection status, exposed tool count, and command or remote URL. Press `Enter` on a server to see per-tool details (description and parameters), `Space` to turn it off or on, or `d` to delete its entry from `settings.json` (never one in `mcp.json`). Changes apply to the next session.
+In the TUI, run `/mcp` to inspect configured servers. The selector lists each server with its connection status, exposed tool count, and command or remote URL. Press `Enter` on a server to see per-tool details (description and parameters), `Space` to turn it off or on, or `d` to delete its entry from `settings.json` (never one in `mcp.json`). Changes apply to the next session. To add a server, edit `~/.ante/mcp.json` or `settings.json`.
 
-To turn a server off without deleting it, you can also list its name in `disabled_mcp_servers` in `settings.json`, whichever file defines it:
+### Turn a server off or on
+
+To turn a server off without deleting its entry, press `Space` on it in `/mcp`, or list its name in `disabled_mcp_servers` in `settings.json`. This works whichever file defines the server. With `github` defined in `mcp.json`:
 
 ```json title="~/.ante/settings.json"
 {
@@ -157,7 +172,7 @@ To turn a server off without deleting it, you can also list its name in `disable
 }
 ```
 
-To add a server, edit `~/.ante/mcp.json` or `settings.json`.
+The next session starts without `github`, and its entry in `mcp.json` stays as written. To turn it back on, press `Space` again or remove the name from the list.
 
 ## Approval
 
