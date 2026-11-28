@@ -4,48 +4,48 @@ sidebar_label: "Updating"
 description: "Keep Ante up to date and pick the release channel that fits your appetite for change"
 ---
 
-Ante ships as a single binary and updates itself in place — the same `install.sh` script that performs the first install is re-run by `ante update` against the channel this binary tracks.
+Ante ships as a single binary and updates itself in place: a running session installs new releases in the background, and `ante update` installs one now. Both re-run the same `install.sh` script that performs the first install, against the channel this binary tracks.
 
-This guide targets **v0.3.9**. Check your installed version with `ante --version`.
+This guide targets **v0.4.0**. Check your installed version with `ante --version`.
 
-## Update
+## Background updates
 
-Check for a newer Ante release on your current channel and install it if one is available:
+A running TUI session checks for a newer release on its channel and installs it in the background. When it is in place, `✓ Update installed · Restart to update` shows above the input and the chat shows the release notes; the next launch runs the new version. A failed install shows the installer's last error line and the command to run by hand.
+
+To turn this off, switch **Auto-update** off in `/config`, or set `auto_update` in `settings.json`:
+
+```json title="~/.ante/settings.json"
+{
+  "auto_update": false
+}
+```
+
+With it off, Ante announces a new release and installs nothing. Only published builds update themselves; a binary you built yourself is left alone.
+
+## Update now
 
 ```bash
 ante update
 ```
 
-If a newer version exists, Ante runs the installer for the same channel and prints the new version once it is in place. Restart Ante to start using it.
+If a newer version exists, Ante runs the installer for the same channel and prints the new version once it is in place. Restart Ante to start using it. If you are already on the latest version, Ante prints a confirmation and exits without touching the binary.
 
 The installer shows the release version, platform, and download size before downloading, confirms the SHA256 check, and verifies the replacement binary before swapping it into place. A failed download or verification leaves the existing binary intact.
 
-If you are already on the latest version, Ante prints a confirmation and exits without touching the binary.
-
 ### Homebrew installs
 
-If Ante was installed with `brew install antigmalabs/tap/ante`, `ante update` and the update on exit run `brew upgrade antigmalabs/tap/ante` instead of the installer, so no second binary lands in `~/.ante/bin`. Homebrew installs track `stable`; `--version` and other channels are refused. To pin a version or follow `nightly`, switch to the standalone installer below.
-
-### Update from the TUI
-
-When a newer release is available, the TUI shows an update offer and a preview of its release notes in the chat below the session header.
-
-- `/update` schedules that release to install when you exit Ante
-- `/update cancel` keeps the offer but cancels a scheduled exit install
-- `/update skip` dismisses that version permanently; a later version can still be offered
-
-The install choice is scoped to the running session. Ante applies an accepted update after restoring the terminal on exit, then the next launch uses the new binary.
+If Ante was installed with `brew install antigmalabs/tap/ante`, background updates and `ante update` run `brew upgrade antigmalabs/tap/ante` instead of the installer, so no second binary lands in `~/.ante/bin`. Homebrew installs track `stable`; `--version` and other channels are refused. To pin a version or follow `nightly`, switch to the standalone installer below.
 
 ## Pin or roll back
 
 Install an exact release with `--version`:
 
 ```bash
-ante update --version v0.3.9
-ante update --version 0.3.9
+ante update --version v0.4.0
+ante update --version 0.4.0
 ```
 
-This bypasses the channel's "newer than current" check, so it can upgrade, reinstall the current version, or roll back to an older published release. When rolling back, Ante remembers the version you left so the next background update notice does not immediately offer to reinstall it.
+This bypasses the channel's "newer than current" check, so it can upgrade, reinstall the current version, or roll back to an older published release. When rolling back, Ante remembers the version you left so background updates do not immediately reinstall it.
 
 ## Channels
 
@@ -56,7 +56,7 @@ A release channel is a named track of builds. Ante publishes two:
 | `stable` | Recommended for daily use. Tagged releases published from the release workflow. |
 | `nightly` | Built from the development branch. New features and bugs land here first. |
 
-The default channel is `stable`. The channel a binary tracks is stored in the selected settings file under the `channel` field. `ante update` reads `~/.ante/settings.json` unless you select an existing [named profile](/configuration/profiles) with the process-wide `--profile` flag; the TUI uses the same selected profile for its in-app update notices.
+The default channel is `stable`. The channel a binary tracks is stored in the selected settings file under the `channel` field. `ante update` reads `~/.ante/settings.json` unless you select an existing [named profile](/configuration/profiles) with the process-wide `--profile` flag; the TUI uses the same selected profile for background updates.
 
 ```json title="~/.ante/settings.json"
 {
@@ -116,31 +116,26 @@ curl -fsSL https://ante.run/install.sh | NO_MODIFY_PATH=true bash
 
 ## How update checks work
 
-On launch and during long-running sessions, Ante consults the update cache in the background. Network checks against the channel manifest are shared across running Ante processes and happen at most once per hour; the result and release notes are cached in `~/.ante/versions.json`. When a newer version is available, the TUI adds the in-chat notice described above. `ante update` ignores the cache and always fetches the manifest fresh.
+On launch and during long-running sessions, Ante consults the update cache in the background. Network checks against the channel manifest are shared across running Ante processes and happen at most once per hour; the result and release notes are cached in `~/.ante/versions.json`. When a newer version is available, the TUI installs it as described above. `ante update` ignores the cache and always fetches the manifest fresh.
 
-## Upgrading to v0.3
+## Upgrading to v0.4
 
-v0.3.0 changes how credentials are configured in `~/.ante/catalog.json` and for MCP servers in `~/.ante/settings.json`. Old settings aren't converted. A catalog entry written the old way is skipped at startup with a message naming its replacement (`ante doctor` lists them), and an MCP server with the old `oauth` block fails to connect, saying what to do.
+v0.4.0 moves offline settings to a new file and renames a few things. Old offline settings aren't converted.
 
-**Easiest path:** run `ante` and ask it to do the migration, for example *"update my catalog.json and settings.json for v0.3"*. Ante's built-in guide knows these changes and rewrites the files for you.
-
-Stored API keys and sign-ins carry over on their own. MCP server sign-ins don't: run `ante auth login <server>` once for each.
+**Easiest path:** run `ante` and ask it to do the migration, for example *"update my settings for v0.4"*. Ante's built-in guide knows these changes and rewrites the files for you.
 
 To migrate by hand:
 
-| Before | v0.3 |
+| Before | v0.4 |
 |---|---|
-| `"auth": { "bearer": { "env_key": "MY_KEY" } }` | `"credential": "env:MY_KEY"` |
-| `"auth": { "header": { "name": "x-api-key", "env_key": "MY_KEY" } }` | `"credential": "env:MY_KEY", "credential_header": "x-api-key"` |
-| `"auth": { "bearer": { "oauth_preset": "anthropic" } }` | `"credential": "oauth:anthropic"` |
-| `"auth": { "query": { … } }` | No longer supported |
-| `"auth": null`, or no `auth` on a provider that needs no key | `"credential": null` (omitting `credential` now reads a key stored with `ante auth add <provider>`) |
-| `"http_headers": { … }` | `"headers": { … }` |
-| `"{session_id}"` in a header | `"${session_id}"` |
-| Top-level `"models": { "<id>": { … } }` | `"providers": { "<provider>": { "preferred_models": [{ "id": "<id>", … }] } }` |
-| `--provider antix-api-key` | `--provider antix` (it reads `ANTIX_API_KEY` too) |
-| `"oauth": { … }` on an MCP server | Remove it and run `ante auth login <server>` |
-| `ante mcp login <server>` / `ante mcp logout <server>` | `ante auth login <server>` / `ante auth logout <server>` |
-| `ante auth login` (Antix by default), `--force` | `ante auth login antix`; running `login` again always signs in again |
-
-See [Credentials](/reference/catalog-reference#credentials) and [MCP authentication](/extend/mcp#authentication) for the new settings.
+| `~/.ante/offline-config.json` | `~/.ante/offline.json`, or an `offline` key in `settings.json`. Set your models folder again (`Ctrl+F` in `/offline-mode`) and run `ante offline use <MODEL>` again. See [Offline Mode](/local/offline#configuration-reference) |
+| `~/.ante/verified_models.json` | An `offline.models.<id>` entry with a `source` |
+| Provider `local` | Provider `offline`; a saved `local` selection falls back with a notice |
+| Model ids ending in `_local` | The verified short id (`qwen3.8-27b`), else the file name in lower case |
+| Downloads in `~/.ante/models` | The Hugging Face cache. To keep old copies: `mv ~/.ante/models/models--* ~/.cache/huggingface/hub/` |
+| `ANTE_LOCAL_PROVIDER_PORT` | `ANTE_OFFLINE_PROVIDER_PORT` |
+| `transport`, `type` or `oauth` on an MCP server | Remove them: `command` means stdio and `url` means HTTP |
+| `ANTE_MCP_TOOL_TIMEOUT` | A per-server `timeout` in milliseconds. See [MCP Servers](/extend/mcp) |
+| `ANTE_FILE_SEARCH_TIMEOUT` | Remove it: Glob and Grep get 20 seconds |
+| `/models` | `/model` |
+| `/update` | Releases install in the background; `ante update` installs one now |

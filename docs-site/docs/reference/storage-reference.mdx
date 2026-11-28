@@ -26,10 +26,11 @@ Ante persists configuration and state on the local filesystem. This page is a re
 | OS temp dir | Disposable staging files and intermediate downloads |
 | `~/.ante/logs/<YYYY-MM-DD>/` | Application and crash logs, partitioned by UTC date (`ante.<pid>.log` and `ante.<pid>.crash.log`) |
 | `~/.ante/logs/llama-server.log` | Local inference server log |
-| `~/.ante/models/` | Default directory for local GGUF models |
+| `~/.ante/models/` | Default folder for your own GGUF models |
+| `~/.cache/huggingface/hub/` | Offline model downloads (the Hugging Face cache, shared with other tools) |
 | `~/.ante/llama.cpp/` | Managed llama.cpp installation |
-| `~/.ante/offline-config.json` | Offline-mode engine, model, and server preferences |
-| `~/.ante/verified_models.json` | Optional user additions and overrides for the verified local-model list |
+| `~/.ante/offline.json` | [Offline mode](/local/offline#configuration-reference) settings, shared by every profile; an `offline` key in `settings.json` wins |
+| `~/.ante/mcp.json` | [MCP servers](/extend/mcp) in the `mcpServers` format, shared by every profile; Ante only reads it |
 | `~/.ante/channels.json` | Slack and Discord gateway configuration |
 | `~/.ante/versions.json` | Cached update check and release-note state |
 | `~/.ante/user_input_history.jsonl` | TUI prompt history |
@@ -136,8 +137,8 @@ See [AGENTS.md](/extend/agents-md) for usage guidance and precedence details.
 ├── tip_history.json    # Spinner-tip history
 ├── versions.json       # Update cache and release-note state
 ├── channels.json       # Gateway configuration
-├── offline-config.json # Offline-mode preferences
-├── verified_models.json # Optional local-model catalog overrides
+├── offline.json        # Offline-mode settings
+├── mcp.json            # MCP servers (read only)
 ├── .system/            # Bundled skills and sub-agents (Ante-managed)
 ├── skills/             # User-level skills
 ├── agents/             # User-level sub-agents

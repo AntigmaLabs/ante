@@ -86,15 +86,18 @@ An example `settings.json`:
 | `short_prompt` | Use shorter built-in tool descriptions for fresh sessions; the system instructions are already compact and stay the same. Resumes retain their saved prompt mode. Off unless set to `true`; the `--short-prompt` CLI flag enables it for a single run |
 | `max_concurrent_subagents` | Cap on how many subagents a session runs at once. When the model spawns more `Agent` calls than this in one message, the extra calls wait for a slot (the TUI shows `waiting for a subagent slot`) instead of starting immediately, and the `Agent` tool description tells the model about the cap. Unset, `null`, or `0` means no cap. Set it to `1` for a local model that serves one request at a time, so queued subagents don't sit in the server's queue until [`stream_idle_timeout_secs`](/reference/catalog-reference#provider-fields) fires. Settings-only, applied when starting or resuming a session; see [Concurrency limit](/extend/subagents#concurrency-limit) |
 | `auto_compact` | Automatically summarize older context as the conversation nears the model's context limit. On unless set to `false`; `/compact` and overflow recovery still work when disabled. Toggling it in `/config` applies to the running session |
-| `channel` | Release channel `ante update` tracks (`stable` or `nightly`). Defaults to `stable`; legacy `latest` values are treated as `stable`. See [Update & Channels](/start/update). |
+| `channel` | Release channel `ante update` and background updates track (`stable` or `nightly`). Defaults to `stable`; legacy `latest` values are treated as `stable`. See [Update & Channels](/start/update). |
+| `auto_update` | Install new releases in the background. On unless set to `false`, which only announces them; also the **Auto-update** toggle in `/config`. See [Background updates](/start/update#background-updates) |
 | `resize_reflow` | Scrollback strategy on terminal resize: `conservative` (default) or `purge` (see below) |
 | `render_mode` | Chat rendering strategy: `inline` (default, terminal-owned scrollback) or `fullscreen` (alternate screen with Ante-managed scrolling). Changes in `/config` apply live; `--fullscreen` overrides startup for one run without persisting |
 | `attention` | Desktop notification and bell when a turn ends or needs your input. Off unless `enabled` is `true` (see [Attention notifications](#attention-notifications)) |
 | `status_line` | Items to display in the TUI status line footer (see below) |
 | `status_line_command` | Shell command that renders a fully custom status line (see below). Takes precedence over `status_line` while set |
-| `model_effort` | Per-model [effort](/usage/models-and-thinking#effort) overrides — keys are model names, values are `min` / `low` / `medium` / `high` / `xhigh` / `max`. Written automatically when you move the effort slider in `/models` |
-| `provider_model` | Last model used per provider — a provider switch adopts this before falling back to the provider's default model. Written automatically on every model/provider selection |
-| `mcp_servers` | MCP servers to launch over stdio or connect to over Streamable HTTP at session start (see [MCP Servers](/extend/mcp)) |
+| `model_effort` | Per-model [effort](/usage/models-and-thinking#effort) overrides — keys are model names, values are `min` / `low` / `medium` / `high` / `xhigh` / `max`. Written automatically when you move the effort slider in `/model` |
+| `provider_model` | Last model used per provider — a provider switch adopts this before falling back to the provider's default model. Written automatically on every model/provider selection. `provider_model.offline` is the model a bare `--offline-model` starts |
+| `mcp_servers` | MCP servers to launch over stdio or connect to over Streamable HTTP at session start; `mcpServers` is also read. Servers in `~/.ante/mcp.json` join these (see [MCP Servers](/extend/mcp)) |
+| `disabled_mcp_servers` | Names of MCP servers to leave off, whichever file defines them; `Space` in `/mcp` toggles it. A project file may add names |
+| `offline` | [Offline mode](/local/offline#configuration-reference) settings. When absent, they live in `~/.ante/offline.json` |
 
 Resumed sessions keep their saved system prompts and prompt mode. Changes to `system_prompt`, `append_system_prompt`, or `short_prompt` (including project settings and CLI overrides) apply to fresh sessions, such as those started with `/clear`. Other session settings, including permission rules and tool selection, resolve from current settings plus any supported client overrides. The TUI carries its current permission mode through a resume or rewind; CLI permission flags also apply when resuming.
 
@@ -196,7 +199,7 @@ The JSON input is a compatible subset of [Claude Code's statusline input](https:
 {
   "cwd": "/work/repo",
   "session_id": "ses_...",
-  "version": "0.3.9",
+  "version": "0.4.0",
   "model": { "id": "claude-sonnet-5-5", "display_name": "claude-sonnet-5-5" },
   "workspace": { "current_dir": "/work/repo", "project_dir": "/work/repo" },
   "thinking": { "enabled": true },
@@ -325,12 +328,11 @@ Settings can be overridden per-session via CLI flags.
 | `MODEL_TEMPERATURE` | Override model temperature (float) |
 | `MODEL_MAX_TOKENS` | Override max output tokens (integer) |
 | `MODEL_CONTEXT_LIMIT` | Override max context window size (integer) |
-| `ANTE_LOCAL_PROVIDER_PORT` | Port assumed for the `local` provider when no live model server registration provides one (default: 8080) |
+| `ANTE_OFFLINE_PROVIDER_PORT` | Port of the offline router a session falls back to when no provider is available (default: 9931) |
 | `ANTE_HOME` | Override the home config directory (default: `~/.ante`) |
 | `ANTE_PROFILE` | Select a named settings profile for the whole process, including subcommands and external applications; equivalent to `--profile <name>` |
 | `ANTE_INSTALL_DIR` | Installer-only override for the binary install directory (default: `~/.ante/bin`) |
-| `ANTE_OFFLINE_CONTEXT` | Override the initial local context window when no model preferences are saved (see [Offline Mode](/local/offline#environment-variables)) |
-| `ANTE_MCP_TOOL_TIMEOUT` | MCP `tools/call` deadline in whole seconds. Defaults to `600`; zero or invalid values keep the default (see [MCP tool-call timeout](/extend/mcp#tool-call-timeout)) |
+| `ANTE_OFFLINE_CONTEXT` | Context window for an offline model with no saved context (see [Offline Mode](/local/offline#environment-variables)) |
 | `ANTE_OPENAI_TRANSPORT` | OpenAI Responses transport: `http_sse` (default) or `websocket_auto` (see [OpenAI transports](/reference/catalog-reference#openai-transports)) |
 | `ANTE_TELEMETRY` | Disable OpenTelemetry export with `off`, `false`, `0`, `disable`, or `disabled` (case-insensitive) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP/HTTP base URL for your collector. Takes precedence over the hosted Ante gateway |

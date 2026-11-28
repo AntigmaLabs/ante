@@ -413,35 +413,6 @@ Request a graceful shutdown.
 { "op": "Shutdown", "id": "op_..." }
 ```
 
-### RegisterLocalProvider
-
-Register a running local inference endpoint (for example, Ante's managed `llama serve` router or an externally run `llama-server`) as the `local` provider for this daemon. The model is optional — if provided, it pins the local provider to a specific `ModelSpec`; otherwise the local provider serves whatever model the endpoint is hosting.
-
-```json
-{
-  "op": {
-    "RegisterLocalProvider": {
-      "port": 8080,
-      "model": null
-    }
-  },
-  "id": "op_..."
-}
-```
-
-| Field | Type | Description |
-|---|---|---|
-| `port` | `u16` | Port the local inference server or router is listening on |
-| `model` | `ModelSpec?` | Optional model spec to pin the provider to |
-
-### RestoreLocalProvider
-
-Restore the previously registered local provider configuration after a session-level provider switch. Useful when the daemon needs to revert to a previously registered local server without re-supplying its port and model.
-
-```json
-{ "op": "RestoreLocalProvider", "id": "op_..." }
-```
-
 ## Events (Daemon → Client)
 
 ### Session events
@@ -861,38 +832,15 @@ Answer to the [`ContextReport`](#contextreport) operation: a per-category breakd
 
 #### Info
 
-General informational message.
-
-```json
-{ "event": { "Info": "Compacting conversation history..." } }
-```
-
-#### InfoBlockStart
-
-Opens a grouped Info entry with a header. Subsequent `InfoBlockAppend` events sharing the same `id` render as tree-indented child lines under it — used for multi-step background notifications (e.g. MCP warm-up) that should visually cluster. When `loading` is true the renderer animates a `.`/`..`/`...` suffix on the header until the first `InfoBlockAppend` arrives.
+Something reported outside the conversation, as a `Notice`: a one-line `headline`, `details` shown as child lines under it (may be empty), and an optional stable `kind` for a client to act on. MCP warm-up sends one `Info` with `kind: "mcp_failed"` when a server fails to connect. A bare string is also read, as a notice with that headline alone.
 
 ```json
 {
   "event": {
-    "InfoBlockStart": {
-      "id": "mcp-warmup-ses_01ARZ...",
-      "header": "Warming up 4 MCP servers in the background — tools will become available as they connect.",
-      "loading": true
-    }
-  }
-}
-```
-
-#### InfoBlockAppend
-
-Appends a child detail line to the `InfoBlockStart` with the same `id`. Drops silently if the matching block isn't present.
-
-```json
-{
-  "event": {
-    "InfoBlockAppend": {
-      "id": "mcp-warmup-ses_01ARZ...",
-      "detail": "MCP ready: 4/4 servers connected, 60 tools registered."
+    "Info": {
+      "kind": "mcp_failed",
+      "headline": "MCP: 3 of 4 servers connected",
+      "details": ["github failed: connection refused"]
     }
   }
 }
@@ -900,10 +848,10 @@ Appends a child detail line to the `InfoBlockStart` with the same `id`. Drops si
 
 #### Error
 
-Error message.
+An error, as a `Notice` of the same shape as `Info`.
 
 ```json
-{ "event": { "Error": "Authentication failed: invalid API key" } }
+{ "event": { "Error": { "headline": "Authentication failed: invalid API key", "details": [] } } }
 ```
 
 #### Goodbye
@@ -949,9 +897,9 @@ An ephemeral ambient hint produced off the main conversation on a cheap model �
 
 ### Offline mode and the protocol
 
-Local-model management (engine installation, model discovery, and local-router lifecycle) is **client-side**. It is driven through the in-process `OfflineSubsystem` API, not through the daemon protocol. The only daemon-facing surface for offline mode is `RegisterLocalProvider` / `RestoreLocalProvider` — the client starts the managed `llama serve` router (or connects to an external server), then registers its port and an optional `ModelSpec` with the daemon.
+Offline mode (engine install, model downloads, the llama.cpp router) runs in the client, not through the protocol. `ante serve --offline-model` loads a model before it accepts connections. While a model is ready, the catalog has an `offline` provider that a session selects like any other.
 
-See the [Offline Mode](/local/offline) page for the user-facing flows and the `--offline-model` CLI flag.
+See [Offline Mode](/local/offline) for the user-facing flows.
 
 ## Transport
 

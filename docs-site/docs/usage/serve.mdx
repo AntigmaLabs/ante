@@ -149,7 +149,7 @@ The [`ante-sdk`](/usage/sdk) crate connects to a host over any of these transpor
 | `--stdio` | Use JSONL over stdin/stdout (default) |
 | `--sock [PATH]` | Serve the protocol over a Unix domain socket (default: `run/serve.sock` in the Ante home) |
 | `--ws <ADDR>` | Serve the protocol over WebSocket on a loopback address |
-| `--offline-model [MODEL]` | Load a local or verified model in the shared `llama serve` router and register `local`. Accepts a path, discovered filename, or verified model name/URL; omit the value for the default saved with `ante offline use` |
+| `--offline-model [MODEL]` | Load an [offline model](/local/offline) before accepting connections; every client shares it as the `offline` provider. Takes a model id, a GGUF path or name, or a Hugging Face GGUF file; bare, the saved model |
 
 :::note
 The `--prompt` flag cannot be used with `ante serve`. Use `UserInput` operations instead.

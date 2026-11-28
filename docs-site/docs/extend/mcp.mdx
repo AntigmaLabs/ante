@@ -9,11 +9,16 @@ Ante can connect to [Model Context Protocol](https://modelcontextprotocol.io) se
 
 ## Configuration
 
-MCP servers are declared in `~/.ante/settings.json` under the `mcp_servers` map. The key is the local server name; the value describes how to launch or connect to it.
+Ante reads MCP servers from two places:
 
-```json title="~/.ante/settings.json"
+- `~/.ante/mcp.json`, in the `mcpServers` format Claude Code and Cursor use, so an entry copied from another tool works as is. Ante only reads this file and never writes it.
+- `mcp_servers` in `~/.ante/settings.json` (`mcpServers` is also read). A server here replaces the `mcp.json` one of the same name.
+
+The key is the server's name; the value describes how to launch or connect to it.
+
+```json title="~/.ante/mcp.json"
 {
-  "mcp_servers": {
+  "mcpServers": {
     "filesystem": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]
@@ -21,7 +26,7 @@ MCP servers are declared in `~/.ante/settings.json` under the `mcp_servers` map.
     "github": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-github"],
-      "env": { "GITHUB_TOKEN": "ghp_..." }
+      "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
     },
     "remote": {
       "url": "https://mcp.example.com/mcp"
@@ -34,17 +39,19 @@ MCP servers are declared in `~/.ante/settings.json` under the `mcp_servers` map.
 |---|---|---|
 | `command` | For stdio | Executable to spawn the server process; mutually exclusive with `url` |
 | `url` | For Streamable HTTP | The server's Streamable HTTP endpoint; mutually exclusive with `command` |
-| `transport` | No | `stdio`, `streamable-http`, or `http` (an alias for `streamable-http`). Inferred from `command` or `url` when omitted |
 | `args` | No | Arguments passed to the command (stdio only) |
 | `env` | No | Environment variables set on the server process (stdio only) |
-| `headers` | No | HTTP headers sent with every request (Streamable HTTP only). Values take `${NAME}`, `${NAME:-default}`, and `${session_id}`. See [Authentication](#authentication) |
+| `headers` | No | HTTP headers sent with every request (Streamable HTTP only). See [Authentication](#authentication) |
 | `enabled_tools` | No | Allowlist of raw tool names to expose. When empty or absent, all tools from the server are exposed |
+| `timeout` | No | How long one tool call may run, in milliseconds. Unset or `0` keeps the 10-minute default |
+
+The transport comes from the entry: `command` means a local process over stdio, `url` means Streamable HTTP. Set exactly one. Other keys, such as `type`, `transport` and `oauth` written by other tools, are ignored. A `url` server takes no `args` or `env`, and a stdio server takes no `headers`; a bad entry fails that server alone during warm-up, with a message naming the field.
+
+Every value (`command`, each of `args`, `env` and `headers` values, `url`) takes `${NAME}` and `${NAME:-default}`, filled from the environment when the server connects, and `${session_id}`, the current session's ID. A `${NAME}` with no value and no default fails that server, naming the variable. The file keeps the references as written.
 
 For **stdio**, Ante spawns the command, speaks MCP over its stdin/stdout, and forwards stderr to the log.
 
-For **Streamable HTTP** (Ante v0.2.12 or newer), Ante connects directly to `url`. Replace the example URL above with your server's Streamable HTTP endpoint. No bridge such as `mcp-remote` is needed, and a remote connection does not require Node.js. To migrate an existing bridge configuration, replace `command` and `args` with `url` and remove any `env` entries; keep `enabled_tools` if you use an allowlist.
-
-Set exactly one of `command` or `url`. An explicit `transport` must match it. Legacy HTTP+SSE (`transport: "sse"`) is unsupported. Conflicting settings, unsupported transports, or nonempty `args` or `env` on a URL server fail that server during warm-up with an explanatory message.
+For **Streamable HTTP**, Ante connects directly to `url`. No bridge such as `mcp-remote` is needed. Legacy HTTP+SSE is unsupported.
 
 Use the endpoint URL directly: HTTP redirects are not followed.
 
@@ -62,9 +69,9 @@ Ante discovers the server's sign-in, opens your browser, and stores the result u
 
 **A token in `headers`.** For a server that takes an API key or a personal access token, set an `Authorization` header. Ante sends it as written and skips the OAuth sign-in. Read the token from the environment so it stays out of the settings file:
 
-```json title="~/.ante/settings.json"
+```json title="~/.ante/mcp.json"
 {
-  "mcp_servers": {
+  "mcpServers": {
     "linear": { "url": "https://mcp.linear.app/mcp" },
     "github": {
       "url": "https://api.githubcopilot.com/mcp/",
@@ -74,17 +81,15 @@ Ante discovers the server's sign-in, opens your browser, and stores the result u
 }
 ```
 
-Other headers are sent as well, and `${session_id}` fills in the current session's ID. A `${NAME}` with no value and no default fails that server at connect, naming the variable.
-
 ## Tool naming
 
 Each tool offered by a server is exposed to the agent as `mcp__<server>__<tool>`. Non-alphanumeric characters in either part are replaced with `_`, so a server keyed `my-server` with a tool named `do.thing` becomes `mcp__my_server__do_thing`.
 
 MCP tools obey the same `--tools` / `--include-tools` / `--exclude-tools` filtering as built-in tools. A restrictive `--tools` base that doesn't name them will strip them. To shape what each server exposes regardless of the session filter, use `enabled_tools`:
 
-```json title="~/.ante/settings.json"
+```json title="~/.ante/mcp.json"
 {
-  "mcp_servers": {
+  "mcpServers": {
     "filesystem": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
@@ -103,14 +108,14 @@ In the interactive TUI, MCP warm-up runs **lazily** in the background so the dae
 3. Once discovery finishes across all servers, successfully discovered tools are registered together and become callable on the **next turn** (in-flight turns hold a frozen snapshot).
 4. A second `ExtensionRefreshed` is emitted once warm-up finishes so the `/mcp` panel populates with each server's discovered tool list.
 
-Progress is surfaced to the user via a grouped notification (an `InfoBlockStart` plus follow-up `InfoBlockAppend` events — see the [protocol reference](/reference/protocol-reference#infoblockstart)):
+A server that fails to connect, or fails to list its tools, is logged and skipped. One notice lists the failures:
 
 ```
-* Warming up 4 MCP servers — tools become available as servers connect.
-  └ MCP ready: 4/4 servers connected, 60 tools registered.
+* MCP: 3 of 4 servers connected
+  └ github failed: connection refused
 ```
 
-Servers that fail to connect (or fail to list their tools) are logged, skipped, and reported as a child line under the warm-up block. Local server processes are kept alive for the duration of the session and terminated when the daemon exits.
+Local server processes are kept alive for the duration of the session and terminated when the daemon exits.
 
 Headless runs (`ante -p`) and `ante serve` wait for MCP warm-up before the first turn. This keeps the tool definitions stable from the first request, avoiding reasoning-signature failures or cache misses caused by tools appearing between turns. Each turn holds a frozen tool schema. `ante doctor` skips MCP warm-up entirely.
 
@@ -122,13 +127,17 @@ Ante answers server pings but does not advertise sampling, elicitation, or roots
 
 ### Tool-call timeout
 
-Each MCP tool call has a 10-minute deadline so a hung server cannot pin a turn indefinitely. Set `ANTE_MCP_TOOL_TIMEOUT` to a positive number of whole seconds to change it for all MCP calls in the process:
+Each MCP tool call has a 10-minute deadline so a hung server cannot pin a turn indefinitely. Set `timeout` (milliseconds) on a server's entry to change it for that server:
 
-```bash
-ANTE_MCP_TOOL_TIMEOUT=120 ante
+```json title="~/.ante/mcp.json"
+{
+  "mcpServers": {
+    "search": { "url": "https://search.example.com/mcp", "timeout": 120000 }
+  }
+}
 ```
 
-Zero, negative, or unparseable values keep the 600-second default. This setting covers `tools/call`; it does not change the initialization or tool-list deadlines above.
+This covers `tools/call`; it does not change the initialization or tool-list deadlines above.
 
 Timeouts and interrupted calls send a best-effort `notifications/cancelled` for that request while preserving the shared server connection. A cancellation notification does not guarantee that the server has stopped its work.
 
@@ -138,9 +147,17 @@ Text-only results remain readable strings in `ToolEnd.result_json`. Rich results
 
 ## The `/mcp` command
 
-In the TUI, run `/mcp` to inspect configured servers. The selector lists each server with its connection status, exposed tool count, and command or remote URL. Press `Enter` on a server to see per-tool details (description and parameters), or `d` to remove the server from `settings.json`.
+In the TUI, run `/mcp` to inspect configured servers. The selector lists each server with its connection status, exposed tool count, and command or remote URL. Press `Enter` on a server to see per-tool details (description and parameters), `Space` to turn it off or on, or `d` to delete its entry from `settings.json` (never one in `mcp.json`). Changes apply to the next session.
 
-Adding new servers is done by editing `~/.ante/settings.json` directly; the selector does not currently include an in-TUI add flow.
+To turn a server off without deleting it, you can also list its name in `disabled_mcp_servers` in `settings.json`, whichever file defines it:
+
+```json title="~/.ante/settings.json"
+{
+  "disabled_mcp_servers": ["github"]
+}
+```
+
+To add a server, edit `~/.ante/mcp.json` or `settings.json`.
 
 ## Approval
 

@@ -47,7 +47,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 |---|---|
 | `-p`, `--prompt <PROMPT>` | The prompt to run |
 | `-m`, `--model <MODEL>` | Override the model name |
-| `--provider <PROVIDER>` | Override the API provider (e.g. `anthropic`, `openai`, `gemini`, `xai`, `openrouter`, `local`) |
+| `--provider <PROVIDER>` | Override the API provider (e.g. `anthropic`, `openai`, `gemini`, `xai`, `openrouter`) |
 | `--profile <NAME>` | Process-wide selection of an existing `~/.ante/<name>.settings.json`; `ANTE_PROFILE` is equivalent, an unknown name falls back to `settings.json`, and the built-in `bare` profile disables ambient features, skills, MCP servers, session saving, and auto-memory |
 | `--effort <LEVEL>` | Override the model's [effort level](/usage/models-and-thinking#effort): `min`, `low`, `medium`, `high`, `xhigh`, or `max` |
 | `--yolo` | Use `yolo` permission mode, auto-approving tool calls |
@@ -67,7 +67,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `-r`, `--resume <SESSION_ID>` | Resume a previously saved session by its ID |
 | `--session-save` / `--no-session-save` | Save or skip session persistence, overriding the `session_save` setting. With `--no-session-save`, no transcript or resumable snapshot is written; conflicts with `--resume` |
 | `--check` | Run a verification pass after the main task completes |
-| `--offline-model [MODEL]` | Load a local or verified model through `llama serve`, use the `local` provider, and shut the router down on exit. Accepts a path, discovered filename, or verified model name/URL; omit the value for the saved default. Conflicts with `--model` and `--provider` |
+| `--offline-model [MODEL]` | Run on an [offline model](/local/offline) through llama.cpp: a model id, a GGUF path or name, or a Hugging Face GGUF file. Bare, the saved model. Installs the engine and downloads the model when missing. Conflicts with `--model` and `--provider` |
 
 A resumed headless session keeps its saved system prompts and prompt mode; prompt flags affect fresh sessions only. Model calls use the same streaming transport and idle timeout as the TUI, even when the selected output format shows only completed messages.
 

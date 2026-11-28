@@ -6,17 +6,17 @@ description: "Switch models, toggle providers, and adjust effort on the fly"
 
 # Models, Providers & Effort
 
-Ante lets you switch between models, providers, and effort levels mid-session — no restart needed. Two dialogs split the job: `/models` refines the model and effort within your current provider, and `/providers` switches providers.
+Ante lets you switch between models, providers, and effort levels mid-session — no restart needed. Two dialogs split the job: `/model` refines the model and effort within your current provider, and `/providers` switches providers.
 
 <img src="/assets/cookbook/providers.gif" alt="Choosing a provider and its credential in /providers, then opening its access view" className="cookbook-demo" />
 
 ## Selecting a model
 
-Type `/models` in the TUI to open the model selector. It lists the current provider's models (the title shows the scope, e.g. *Switch Model — Anthropic*). Use the arrow keys to pick a model, adjust the effort slider, and press Enter to confirm.
+Type `/model` in the TUI to open the model selector. It lists the current provider's models (the title shows the scope, e.g. *Switch Model — Anthropic*). Use the arrow keys to pick a model, adjust the effort slider, and press Enter to confirm.
 
-For example, to use Fable 5.2 on Antix, select Antix in `/providers`, then choose Fable 5.2 in `/models`.
+For example, to use Fable 5.2 on Antix, select Antix in `/providers`, then choose Fable 5.2 in `/model`.
 
-Use `/models <model_id>` to switch directly to a model on the current provider. If your endpoint serves a model before it appears in your installed picker, use the model ID supplied by that provider.
+Use `/model <name>` to switch directly to a model on the current provider: a short name such as `/model opus` picks the one model whose id contains it, and anything else is taken as a model id. If your endpoint serves a model before it appears in your installed picker, use the model ID supplied by that provider.
 
 When you switch models on the same provider, for example from Gemini to Claude on Antix, you can continue the conversation. Ante clears the previous model’s reasoning data and tool-call signatures before sending the next request.
 
@@ -30,7 +30,7 @@ You can continue the same conversation after switching. The new provider handles
 
 ## Effort
 
-For a harder task, such as diagnosing an intermittent test failure, you can give the model more reasoning effort. Open `/models`, select the model, adjust the slider below the list, and press `Enter`. The slider shows the levels available for that model and is hidden when the model has no adjustable effort.
+For a harder task, such as diagnosing an intermittent test failure, you can give the model more reasoning effort. Open `/model`, select the model, adjust the slider below the list, and press `Enter`. The slider shows the levels available for that model and is hidden when the model has no adjustable effort.
 
 Ante remembers your choice for each model. To set the effort for a single run:
 

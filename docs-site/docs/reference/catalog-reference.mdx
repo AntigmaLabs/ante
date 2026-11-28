@@ -17,7 +17,7 @@ An `env:` reference names an environment variable. For sign-in and API-key setup
 
 ## Find a model {#models-by-provider}
 
-Open `/models` to see the current provider’s presets. To list Antix presets from your installation:
+Open `/model` to see the current provider’s presets. To list Antix presets from your installation:
 
 ```bash
 ante catalog | jq -r '.providers[] | select(.id == "antix") | .preferred_models[]?.id'
@@ -100,6 +100,8 @@ Set `credential` to `null` for a provider that needs no key, and leave `preferre
 ```bash
 ante --provider ollama --model qwen2.5-coder:7b
 ```
+
+The id `offline` is reserved for the model [offline mode](/local/offline) runs; a `catalog.json` provider with that id is refused.
 
 ### Patch a built-in provider
 
@@ -569,7 +571,7 @@ Several presets also honor a dedicated base-URL env var that takes precedence ov
 
 ## Error handling
 
-A bad entry doesn't sink the whole file. Ante parses `catalog.json` leniently: any provider, profile, or helper entry that fails to load is skipped, and the rest still load. A setting written in a shape an earlier version used is skipped with a message naming its replacement (see [Upgrading to v0.3](/start/update#upgrading-to-v03)). Skipped entries are reported at startup and by `ante doctor`, e.g.:
+A bad entry doesn't sink the whole file. Ante parses `catalog.json` leniently: any provider, profile, or helper entry that fails to load is skipped, and the rest still load. A setting written in a shape an earlier version used is skipped with a message naming its replacement. Skipped entries are reported at startup and by `ante doctor`, e.g.:
 
 ```
 Skipped 1 entry in ~/.ante/catalog.json:
