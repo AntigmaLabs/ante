@@ -30,6 +30,10 @@ ante --offline-model unsloth/Qwen3.8-27B-GGUF:Qwen3.8-27B-UD-Q4_K_M.gguf
 
 Either way, Ante installs the engine and downloads the model when they are missing. A first launch on an offline model needs no sign-in, and the sign-in dialog offers **Run a model offline**.
 
+<a href="/assets/cookbook/offline-agent.gif" target="_blank" rel="noreferrer">
+  <img src="/assets/cookbook/offline-agent.gif" alt="Ante starting on a local model with no sign-in, then adding a command to a small Rust project and running its tests" className="cookbook-demo" loading="lazy" />
+</a>
+
 `<MODEL>` can be:
 
 - a model id from `ante offline list`;
@@ -49,6 +53,10 @@ A bare `--offline-model` picks the saved model (set by `ante offline use` or the
 | `↓` | Not downloaded |
 
 The selector also shows each model's size and the memory it needs. Each model has one id: a verified model's short id (`qwen3.8-27b`), else the file name in lower case.
+
+<a href="/assets/cookbook/offline-mode.gif" target="_blank" rel="noreferrer">
+  <img src="/assets/cookbook/offline-mode.gif" alt="Picking another model in the /offline-mode selector, loading it, and asking it a question in the same session" className="cookbook-demo" loading="lazy" />
+</a>
 
 Your own GGUF files are found in the models folder (`~/.ante/models` by default; `Ctrl+F` in the selector sets it), the download cache, `~/.cache/llama.cpp` and `~/.llama/models`. For a sharded GGUF, use the first shard (`*-00001-of-*.gguf`) and keep every shard in the same folder. A model must support at least 32,768 context tokens.
 
@@ -89,7 +97,9 @@ Each flag replaces only its own value. Every `use` prints `Loads with:`. Thinkin
 ante --offline-model -p "Explain this code"
 ```
 
-<img src="/assets/offline-headless.gif" alt="Headless offline mode running a one-shot prompt against a local GGUF model" style={{width: '100%', borderRadius: '8px', margin: '16px 0'}} />
+<a href="/assets/offline-headless.gif" target="_blank" rel="noreferrer">
+  <img src="/assets/offline-headless.gif" alt="Listing the offline models, running one prompt on the saved model without the TUI, and checking the engine it leaves running" className="cookbook-demo" loading="lazy" />
+</a>
 
 Download and load progress go to stderr, so results on stdout stay clean. A headless run with no provider set up and nothing named starts offline on the bare `--offline-model` pick and says so on stderr.
 
@@ -101,7 +111,9 @@ ANTE_SERVE_TOKEN="your-secret-token" ante serve --ws 127.0.0.1:9000 --offline-mo
 
 See [Serve mode](/usage/serve).
 
-<img src="/assets/offline-serve.gif" alt="Serve mode with a shared offline model across WebSocket clients" style={{width: '100%', borderRadius: '8px', margin: '16px 0'}} />
+<a href="/assets/offline-serve.gif" target="_blank" rel="noreferrer">
+  <img src="/assets/offline-serve.gif" alt="ante serve loading the saved model once, then two clients connecting and asking at the same time" className="cookbook-demo" loading="lazy" />
+</a>
 
 ## After a load
 
