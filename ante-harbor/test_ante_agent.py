@@ -1101,9 +1101,12 @@ class AnteCommandTests(unittest.TestCase):
         self.assertNotIn("tee", command)
 
     def test_generated_command_returns_ante_status_and_removes_instruction(self):
-        for ante_exit in (0, 1):
+        for ante_exit, rust_log in (
+            (0, None), (1, None), (0, ""), (0, "ante=debug"),
+            (0, "ante=trace,reqwest=warn"),
+        ):
             with (
-                self.subTest(ante_exit=ante_exit),
+                self.subTest(ante_exit=ante_exit, rust_log=rust_log),
                 tempfile.TemporaryDirectory() as d,
             ):
                 root = Path(d)
@@ -1124,6 +1127,7 @@ class AnteCommandTests(unittest.TestCase):
                 stub_ante.write_text(
                     "#!/usr/bin/env bash\n"
                     f"printf '%s\\n' {shlex.quote(event_text)}\n"
+                    'printf \'%s\\n\' "$RUST_LOG" >&2\n'
                     f"exit {ante_exit}\n",
                     encoding="utf-8",
                 )
@@ -1142,6 +1146,9 @@ class AnteCommandTests(unittest.TestCase):
 
                 env = os.environ.copy()
                 env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+                env.pop("RUST_LOG", None)
+                if rust_log is not None:
+                    env["RUST_LOG"] = rust_log
                 result = subprocess.run(
                     ["bash", "-c", command],
                     capture_output=True,
@@ -1153,6 +1160,7 @@ class AnteCommandTests(unittest.TestCase):
 
                 self.assertEqual(result.returncode, ante_exit)
                 self.assertEqual(result.stdout.strip(), event_text)
+                self.assertEqual(result.stderr.strip(), rust_log or "ante=info")
                 self.assertFalse(instruction_path.exists())
 
     def test_command_omits_provider_and_effort_when_unset(self):

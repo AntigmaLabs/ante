@@ -252,7 +252,8 @@ def ante_command(
     """Build the final Ante invocation run inside the sandbox.
 
     ``hidden_skills`` is set when task skills were registered: skills are then
-    enabled with these names excluded.
+    enabled with these names excluded. Routine evals use INFO even with nightly
+    binaries; an explicit sandbox RUST_LOG overrides that default.
     """
     args = ["ante", "--model", model_name]
     if provider:
@@ -265,7 +266,7 @@ def ante_command(
     escaped_instruction_path = shlex.quote(str(_INSTRUCTION_PATH))
     return (
         f"trap 'rm -f {escaped_instruction_path}' EXIT && "
-        f"{command} < {escaped_instruction_path}"
+        f'RUST_LOG="${{RUST_LOG:-ante=info}}" {command} < {escaped_instruction_path}'
     )
 
 
