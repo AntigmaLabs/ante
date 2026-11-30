@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.4.1 - 2026-11-29
+
+Projects can bring their own MCP servers, which you can now manage with `ante mcp`. Folds and other background calls stop spending full reasoning budgets, and a crash during save can no longer delete a session.
+
+### Added
+- `ante mcp list [--json]`, `ante mcp add <name> -- <command>` / `ante mcp add <name> <url>`, and `ante mcp remove <name>`. `add` accepts lines published for `claude mcp add`, with the program name swapped
+- A project's `.mcp.json` is read (the nearest one above the cwd). A project's `.ante/settings.json` now applies `mcp_servers`, `permissions.allow`, `permission_mode` and `system_prompt`. For a server name, later files win: `~/.ante/mcp.json`, `~/.ante/settings.json`, the project's `.mcp.json`, then the project's `.ante/settings.json`. Project servers start without asking; turn one off by name with `disabled_mcp_servers` in your settings file
+- `/mcp` lists the project's servers, including ones that are off. Delete on a project server names the file that defines it
+
+### Changed
+- Folds always run at `min` effort: thinking is off where the model allows it, and the lowest level elsewhere. On generic OpenAI-compatible models, `min` now sends `low` instead of nothing, so it is no longer offered in the selector. Set `supported_efforts` to an empty list to send no reasoning field for a non-reasoning model
+- `WebSearch` on `openai`, `openai-subscription` and xAI runs as an Ante tool call that is shown, approved, recorded and cited, instead of OpenAI's hosted search
+- Verified offline models load with the sampling from their model cards (Ornith 9B, Ornith 35B and Qwen 3.8 27B change). Your saved `temperature` and `args` still override them
+- Terminal tab titles show just the session title, and the title resets on exit
+- Large Anthropic and OpenAI Responses requests are compressed
+- Faster wrapping of long highlighted lines and faster resume of sessions that have rewinds
+- The bundled `skill-creator` skill is removed
+
+### Fixed
+- Startup cleanup only removes session directories that are empty, so a save cut short by a full disk no longer loses the conversation
+- Two sessions can no longer start background installs of the same binary at once
+- WebSearch no longer multiplies HTTP retries
+- Raw model stream payloads are no longer written to debug logs
+- A session log with invalid UTF-8 skips the damaged rows on replay and in the agent panel
+
+### Crates
+- Public crates published as 0.4.1: ante-protocol-shape, ante-llm, ante-sdk
+
 ## v0.4.0 - 2026-11-28
 
 Offline mode, rebuilt: name any Hugging Face GGUF and it downloads and runs, from one list, on one engine shared by every Ante. Offline settings and MCP servers get their own files, and Ante updates itself in the background. Offline users have a few steps after upgrading: see Breaking.

@@ -189,8 +189,7 @@ impl OpenAiCompatProfile {
                 ..Default::default()
             },
             ThinkingDialect::ReasoningEffort => ThinkingParams {
-                reasoning_effort: requested
-                    .and_then(|r| effort::resolve(REASONING_EFFORT_RUNGS, r)),
+                reasoning_effort: requested.map(|r| effort::resolve(REASONING_EFFORT_RUNGS, r)),
                 ..Default::default()
             },
             ThinkingDialect::OpenRouterHighXHigh => ThinkingParams {
@@ -434,12 +433,13 @@ fn thinking_object(on: bool) -> ThinkingConfig {
 
 /// Generic `reasoning_effort` ladder. Capped at `high`: arbitrary
 /// OpenAI-compatible servers commonly reject values above it, so `xhigh` and
-/// `max` round down.
-const REASONING_EFFORT_RUNGS: &[(Effort, Option<ReasoningEffort>)] = &[
-    (Effort::Min, None),
-    (Effort::Low, Some(ReasoningEffort::Low)),
-    (Effort::Medium, Some(ReasoningEffort::Medium)),
-    (Effort::High, Some(ReasoningEffort::High)),
+/// `max` round down. No `min` rung: no value turns reasoning off on every
+/// such server, and sending none leaves the provider's default, which can
+/// exceed `low`. A `min` request rounds up to `low`.
+const REASONING_EFFORT_RUNGS: &[(Effort, ReasoningEffort)] = &[
+    (Effort::Low, ReasoningEffort::Low),
+    (Effort::Medium, ReasoningEffort::Medium),
+    (Effort::High, ReasoningEffort::High),
 ];
 
 /// OpenRouter normalizes effort across models and accepts the full range,
@@ -716,16 +716,17 @@ mod tests {
     #[test]
     fn generic_reasoning_effort_maps_levels_by_name_capped_at_high() {
         let cases = [
-            (Effort::Min, None),
-            (Effort::Low, Some(ReasoningEffort::Low)),
-            (Effort::Medium, Some(ReasoningEffort::Medium)),
-            (Effort::High, Some(ReasoningEffort::High)),
-            (Effort::XHigh, Some(ReasoningEffort::High)),
-            (Effort::Max, Some(ReasoningEffort::High)),
+            // No portable off switch: the least a generic model has is `low`.
+            (Effort::Min, ReasoningEffort::Low),
+            (Effort::Low, ReasoningEffort::Low),
+            (Effort::Medium, ReasoningEffort::Medium),
+            (Effort::High, ReasoningEffort::High),
+            (Effort::XHigh, ReasoningEffort::High),
+            (Effort::Max, ReasoningEffort::High),
         ];
         for (requested, expected) in cases {
             let params = profile("openai-compatible", "gpt-oss").thinking_params(Some(requested));
-            assert_eq!(params.reasoning_effort, expected, "generic {requested}");
+            assert_eq!(params.reasoning_effort, Some(expected), "generic {requested}");
         }
         assert!(
             profile("openai-compatible", "gpt-oss")
@@ -865,7 +866,7 @@ mod tests {
         );
         assert_eq!(
             effort_levels("openai-compatible", "gpt-oss", None),
-            vec![Effort::Min, Effort::Low, Effort::Medium, Effort::High],
+            vec![Effort::Low, Effort::Medium, Effort::High],
         );
         // The None dialect supports no effort values.
         assert!(effort_levels("openrouter", "minimax/minimax-m3", None).is_empty());
