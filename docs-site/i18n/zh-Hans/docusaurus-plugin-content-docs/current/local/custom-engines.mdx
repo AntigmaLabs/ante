@@ -6,78 +6,36 @@ description: "使用自编译的 llama.cpp 构建版本、调优托管推理或�
 
 # 自定义推理引擎
 
-[离线模式](/local/offline)支持开箱即用，由 Ante 自动安装并监管引擎。您可以替换二进制文件、自定义模型与 GPU 选项，或连接到自行运行的服务。
+[离线模式](/local/offline)支持开箱即用，由 Ante 自动安装并监管引擎。您可以替换引擎、为单个模型添加 llama.cpp 选项，或连接到自行运行的服务。
 
 ## 使用自编译的 llama.cpp 构建 {#use-your-own-llamacpp-build}
 
-Ante 解析引擎二进制的优先级如下：
+在[离线设置](/local/offline#configuration-reference)中将 `engine` 设为自编译构建中 `llama` 启动器的绝对路径或 `~` 路径，即提供 `llama serve` 与 `llama download` 的那个程序（不是 `llama-server`）：
 
-1. 在 `offline-config.json` 中锁定的二进制路径（见下文）
-2. 托管的 `~/.ante/llama.cpp/current/llama` 多路复用程序
-
-托管模式不会自动发现任意 PATH 安装。若要使用自己的构建，请在 `~/.ante/offline-config.json` 中将 `llama_cpp.binaries.server` 指向其 `llama` 多路复用程序：
-
-```json title="~/.ante/offline-config.json"
+```json title="~/.ante/offline.json"
 {
-  "llama_cpp": {
-    "binaries": {
-      "server": "/opt/llama.cpp/build/bin/llama"
-    }
-  }
+  "engine": "/opt/llama.cpp/build/bin/llama"
 }
 ```
 
-该文件必须存在并支持 `llama serve`。历史配置中以 `llama-server` 结尾的路径会自动解析为同目录的 `llama`，因此现有托管安装无需重写配置即可迁移。若对应多路复用程序不存在，请运行 `ante offline install` 安装受支持引擎，或更新自定义路径。
-
-:::note
-Ante 通常会在安装期间自行写入这些字段。若将其指向自定义构建版本，版本检查可能会提示“升级”回固定版本 —— 拒绝提示即可保留自定义构建。
-:::
+Ante 在启动时读取该设置，并用它替代已安装的引擎。Ante 不会为自定义引擎安装任何内容，因此路径不存在时启动会失败。`ante offline status` 会显示当前使用的引擎。
 
 ## 调优托管推理 {#tune-the-launch-command}
 
-可以通过以下两处旋钮调优托管推理：
-
-**模型专属额外参数。** 在模型的[偏好设置](/local/offline#model-preferences)中设置 `extra_args`，添加 llama.cpp 模型选项。字符串采用 Shell 语法解析并转换为该模型的路由器预设；提供的值会覆盖 Ante 模型默认值，无需重启共享服务：
-
-建议通过 CLI 设置，无需手写偏好键：
+使用 `--args` 为模型添加 llama.cpp 模型选项。字符串采用 Shell 语法解析（支持引号），并成为该模型的路由器预设，因此提供的值会覆盖 Ante 的默认值，无需重启共享路由器：
 
 ```bash
-ante offline use Qwen3.8-27B --args "--threads 12 --load-mode mmap --cache-type-k q8_0"
+ante offline use qwen3.8-27b --args "--threads 12 --load-mode mmap --cache-type-k q8_0"
+ante offline use qwen3.8-27b --args "--n-gpu-layers 20"
 ```
 
-直接编辑配置时，请使用模型的绝对文件路径或验证模型下载 URL 作为键（见 `ante offline list --json` 的 `reference`）；下方路径仅为示例。
+该命令会将 `args` 保存到 `offline.json` 的 `models.<id>` 下。除非在此设置 `--n-gpu-layers`，否则 GPU 卸载由引擎自行决定。
 
-```json title="~/.ante/offline-config.json"
-{
-  "model_preferences": {
-    "/models/Qwen3.6-27B-Q4_K_M.gguf": {
-      "model_id": "/models/Qwen3.6-27B-Q4_K_M.gguf",
-      "context_window": 32768,
-      "extra_args": "--threads 12 --load-mode mmap --cache-type-k q8_0"
-    }
-  }
-}
-```
-
-请使用已安装 llama.cpp 版本支持的选项。`ante offline use` 会检查基本语法，并拒绝 `--host`、`--port`、`--model`、`--alias` 等保留选项。其他无效选项或参数值可能到加载模型时才报错。
-
-Ante v0.3.9 固定使用 llama.cpp 版本：macOS 为 `b12606`，Linux 为 `b12607`。旧加载参数 `--mlock`、`--mmap`、`--no-mmap`、`--dio` / `--direct-io` 与 `--ndio` / `--no-direct-io` 已被拒绝。请将已保存的 `extra_args` 中这些参数替换为 `--load-mode` 与引擎支持的模式，例如上面的 `--load-mode mmap`。
-
-**GPU 卸载层数。** `llama_cpp.server_defaults.gpu_layers` 控制 `-ngl` 参数。默认 `-1` 代表将所有网络层卸载至 GPU；若显存紧张可适当调小数值：
-
-```json title="~/.ante/offline-config.json"
-{
-  "llama_cpp": {
-    "server_defaults": { "gpu_layers": 24 }
-  }
-}
-```
+请使用您的 llama.cpp 构建支持的选项。`ante offline use` 会检查基本语法，并拒绝 `--host`、`--port`、`--model`、`--alias` 等由 Ante 自行设置的选项。已移除的加载参数 `--mlock`、`--mmap`、`--no-mmap`、`--dio` / `--direct-io` 与 `--ndio` / `--no-direct-io` 会被拒绝，请改用 `--load-mode`。其他无效选项可能到加载模型时才报错。
 
 ## 连接到运行中的服务端 {#attach-to-a-running-server}
 
-您可以完全独立运行 `llama-server` —— 任意构建版本、任意参数 —— 并让 Ante 作为客户端连接。Ante 会自动扫描本地端口 **8080-8179**，也支持在 `/offline-mode` 中按 `Ctrl+A` 手动输入 `host:port` 接入。
-
-关于端点输入格式、Docker 示例、断开行为及远程主机数据流注意事项，请参见[接入现有服务](/local/existing-servers)。
+您可以完全独立运行 `llama-server`（任意构建版本、任意参数），并让 Ante 作为客户端连接。参见[接入现有服务](/local/existing-servers)。
 
 ## 使用其他完全不同的推理框架 {#a-different-engine-entirely}
 

@@ -61,11 +61,12 @@ Local models are a first-class way to run Ante. They sit in the same catalog as 
 Point Ante at a local model and the whole loop runs on your machine: no API key, no account, no internet.
 
 ```sh
-ante --offline-model ~/.ante/models/Qwen3.5-9B-Q4_K_M.gguf \
-  -p "add error handling to src/main.rs"
+ante --offline-model qwen3.8-27b -p "add error handling to src/main.rs"
 ```
 
-Set a reusable default with `ante offline use Qwen3.5-9B`, then launch it with `ante --offline-model` (interactive) or `ante --offline-model -p "your task"` (headless). Run `ante offline list` to see available models and `ante offline status` to inspect the engine. Verified models download on first load; install the engine with `ante offline install` before using the launch flag.
+![Ante starting on a local model with no sign-in, then adding a command to a small Rust project and running its tests](docs-site/static/assets/cookbook/offline-agent.gif)
+
+`--offline-model` takes a model id from `ante offline list`, a GGUF file, or any GGUF on Hugging Face as `<owner>/<repo>:<file>.gguf`. Ante installs the engine and downloads the model when they are missing. Save a default with `ante offline use qwen3.8-27b`, then launch it with `ante --offline-model` (interactive) or `ante --offline-model -p "your task"` (headless). Run `ante offline status` to inspect the engine.
 
 We think about the engine layer in public too. [**nanochat-rs**](https://github.com/AntigmaLabs/nanochat-rs) is a small GPT inference core we wrote in pure Rust on [candle](https://github.com/huggingface/candle): readable, runnable, and living in the same process as the code that calls it. It is a study project rather than part of the binary, published because in-process inference is where local models get interesting for agents.
 
@@ -191,8 +192,7 @@ git diff | ante -p "review this for security issues"
 ante --resume ses_01ARZ3NDEKTSV4RRFFQ69G5FAV -p "now add tests"
 
 # Run fully offline with a local model
-ante --offline-model ~/.ante/models/Qwen3.5-9B-Q4_K_M.gguf \
-  -p "add error handling to src/main.rs"
+ante --offline-model qwen3.8-27b -p "add error handling to src/main.rs"
 ```
 
 ### Update Ante

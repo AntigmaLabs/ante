@@ -1,217 +1,182 @@
 ---
-title: 离线与本地推理模式
+title: 离线模式
 sidebar_label: "离线模式"
-description: "通过 Ante 原生管理的 llama.cpp 推理引擎运行本地 GGUF 模型"
+description: "通过 Ante 原生管理的 llama.cpp 引擎运行 GGUF 模型"
 ---
 
-# 离线与本地推理模式
+# 离线模式
 
-Ante 通过原生管理的 [llama.cpp](https://github.com/ggml-org/llama.cpp) 引擎运行本地 GGUF 模型。无需 API 密钥，无需注册账号：指定模型文件，完整的智能体闭环即可在自有硬件上流畅运转。模型加载到本地磁盘后，推理过程完全无需任何网络连接。
+Ante 通过原生管理的 [llama.cpp](https://github.com/ggml-org/llama.cpp) 引擎运行 GGUF 模型。无需 API 密钥，无需账号：指定一个模型，完整的智能体循环即可在您自己的硬件上运行。模型下载到磁盘后，推理完全不需要网络连接。
 
-若需完全断开网络环境运行，请同时设置 `ANTE_TELEMETRY=off`。这会独立于本地推理禁用应用程序指标与日志上报；参见[遥测机制](/configuration/preference#telemetry)。
+若需完全断网运行，请同时设置 `ANTE_TELEMETRY=off`。这会禁用应用指标与日志上报，与本地推理互不影响；参见[遥测](/configuration/preference#telemetry)。
 
 :::info
-离线模式目前处于活跃开发中。
+离线模式仍在积极开发中，可能存在不完善之处，迭代也会较快。
 :::
 
 ## 工作原理 {#how-it-works}
 
-当您选择离线模式时，Ante 会自动：
+- **引擎。** Ante 会安装与您的硬件匹配、经校验和验证的官方 llama.cpp 固定版本。macOS 使用 Metal；Linux 选择兼容的最强 CPU/Vulkan 特性层级，优先采用与 NVIDIA 计算能力匹配的 CUDA 构建，若固定版本没有兼容的 CUDA 构件则回退到 Vulkan。在 Linux 上，Ante 会检查 CUDA 或 Vulkan 构建能否识别到设备，若不能则安装 CPU 构建并说明原因。Ante 固定的 llama.cpp 版本在 macOS 上为 `b12606`，在 Linux 上为 `b12607`；Linux CUDA 预编译包不包含 `sm_86`，因此这类 GPU 使用 Vulkan。如需运行自己的构建，参见[自定义引擎](/local/custom-engines)。
+- **路由器。** 每个 Ante 主目录运行一个 llama.cpp 路由器（`llama serve`），由该主目录上的所有 Ante 共享，且同一时间只保留一个模型：以最后一次加载为准。Ante 退出后它会继续运行；模型空闲 30 分钟后释放内存，并在下一次请求时唤醒。只有 `ante offline stop` 或 `/offline-mode` 中的 `Ctrl+S` 会终止它。
+- **下载。** 模型下载到 Hugging Face 缓存（`~/.cache/huggingface/hub`），与其他工具共享。
+- **提供商。** 模型就绪期间，目录中会有一个 `offline` 提供商，显示为 llama.cpp。其上下文、视觉支持、工具支持与思考深度等级均来自引擎。
 
-1. 检查 llama.cpp 运行时，并提供安装或升级服务：拉取与当前硬件架构（Apple Silicon Metal；Linux CUDA、Vulkan 或 CPU）严格匹配且经过校验和验证的官方固定版本。在 Linux 上，Ante 会检查 CUDA 或 Vulkan 构建能否识别到设备，若不能则改装 CPU 构建并说明原因
-2. 扫描并发现系统中的 GGUF 模型文件
-3. 检测本地端口上已在运行的 llama 服务端
-4. 根据模型文件大小与上下文窗口自动预估内存/显存需求
-5. 通过 `llama serve` 启动并监管单个共享 llama.cpp 路由器；切换托管模型时只加载或卸载 Worker，无需重启该进程
-6. 从引擎读取已加载模型的上下文、视觉支持、工具支持及思考深度等级
+## 快速开始 {#getting-started}
 
-v0.3.9 使用 llama.cpp 版本：macOS 为 `b12606`，Linux 为 `b12607`。Linux CUDA 预编译包不包含 `sm_86`；对应 GPU 会回退到兼容的 Vulkan 构建；如需其他构建，可配置[自定义引擎](/local/custom-engines)。
-
-若希望使用自定义的 llama.cpp 构建版本、指定专属启动参数或接入已启动的服务，请参见[自定义引擎](/local/custom-engines)。
-
-## 环境准备 {#setting-up}
-
-1. **启动 Ante 并打开离线模式** — 正常启动 Ante 并在 TUI 中使用离线模式选择器：
-   ```bash
-   ante
-
-   # 在 TUI 中执行
-   /offline-mode
-   ```
-
-2. **安装 llama.cpp** — 若尚未安装，Ante 会提示自动安装至 `~/.ante/llama.cpp`。当 Ante 新版本更新了固定引擎版本时，也会提示一键升级。在非交互环境下可直接运行 [`ante offline install`](/reference/cli-reference#ante-offline)：它会安装固定版本，替换不匹配或已损坏的版本，并在已是最新时直接退出。
-
-3. **选择模型** — 支持三种来源：
-   - **推荐验证模型** — 从 Hugging Face 直接下载[官方验证推荐的模型](/local/verified-models)
-   - **本地模型** — 自动发现系统磁盘中已有的 GGUF 文件
-   - **运行中的服务** — [直接接入](/local/existing-servers)已在本地端口或可达端点上运行的 llama 服务
-
-4. **或从命令行加载模型** — 不经过模型选择器，直接打开使用本地模型的 TUI：
-   ```bash
-   ante --offline-model /path/to/model.gguf
-   ```
-   使用 `-p "your prompt here"` 执行一次性无头任务。`--offline-model [MODEL]` 也接受已发现的文件名或验证模型名称/URL；与 `--model`、`--provider` 互斥。
-
-### 无需 TUI 完成配置 {#configure-without-the-tui}
+在 TUI 中运行 `/offline-mode` 并选择一个模型。从命令行启动：
 
 ```bash
-ante offline install
-ante offline status
-ante offline list
-ante offline use Qwen3.8-27B
-ante --offline-model
+ante --offline-model                  # the saved model, or a default
+ante --offline-model qwen3.8-27b      # a model id from `ante offline list`
+ante --offline-model unsloth/Qwen3.8-27B-GGUF:Qwen3.8-27B-UD-Q4_K_M.gguf
 ```
 
-`status` 和 `list` 支持 `--json`。`use` 只保存默认模型，不会启动或下载；验证模型在首次加载时下载。若希望直接复用命令输出中的精确模型引用，可读取 `ante offline list --json` 中的 `reference`。裸 `--offline-model` 启动已保存的默认模型，尚未设置时会报错并提示如何设置。
+无论哪种方式，Ante 都会在引擎或模型缺失时自动安装引擎、下载模型。首次启动时使用离线模型无需登录，登录对话框中也提供 **Run a model offline** 选项。
 
-模型加载成功后，会自动作为 `local` 提供商注册到目录中，您也可以通过 `/providers` 随时切换或使用 `--provider local` 调用。该条目仅在服务端注册期间存在：模型卸载或服务停止时，`local` 自动离开目录。在保存了 `local` 选择且无服务端运行时启动，会弹出提示拦截会话（运行 `/offline-mode` 以启动或连接服务）；无头运行会直接报错退出。参见[混合本地与前沿模型](/local/overview#mixing-local-and-frontier)。
+<a href="/assets/cookbook/offline-agent.gif" target="_blank" rel="noreferrer">
+  <img src="/assets/cookbook/offline-agent.gif" alt="Ante 无需登录即在本地模型上启动，随后为一个小型 Rust 项目添加命令并运行测试" className="cookbook-demo" loading="lazy" />
+</a>
 
-## 脚本自动化与服务端使用 {#scripted-and-server-usage}
+`<MODEL>` 可以是：
 
-### 无头模式（单会话） {#headless-single-session}
+- `ante offline list` 中的模型 id；
+- GGUF 文件的路径或文件名；
+- Hugging Face 上的任意 GGUF 文件，以 URL 或 `<owner>/<repo>:<file>.gguf` 的形式指定。
 
-传入 `--offline-model` 针对本地 GGUF 文件执行一次性任务 —— 无需启动 TUI：
+裸 `--offline-model` 会选用已保存的模型（由 `ante offline use` 或 TUI 中最近一次选择设置，存储为 `provider_model.offline`），否则选用磁盘上已有的验证模型，再否则下载最小的验证模型。`--offline-model` 与 `--model`、`--provider` 互斥。
+
+## 选择模型 {#choosing-a-model}
+
+`ante offline list` 与 `/offline-mode` 选择器显示同一份列表：[验证模型](/local/verified-models)在前，其中已下载的排在前面，然后是您自己的模型。每一行都带有标记：
+
+| 标记 | 含义 |
+|---|---|
+| `●` | 当前已加载到路由器中 |
+| `○` | 已在磁盘上 |
+| `↓` | 尚未下载 |
+
+选择器还会显示每个模型的大小及其所需内存。每个模型只有一个 id：验证模型使用其短 id（`qwen3.8-27b`），其他模型使用小写的文件名。
+
+<a href="/assets/cookbook/offline-mode.gif" target="_blank" rel="noreferrer">
+  <img src="/assets/cookbook/offline-mode.gif" alt="在 /offline-mode 选择器中选择另一个模型并加载，然后在同一会话中向它提问" className="cookbook-demo" loading="lazy" />
+</a>
+
+您自己的 GGUF 文件会在以下位置被发现：模型目录（默认为 `~/.ante/models`；在选择器中按 `Ctrl+F` 可设置）、下载缓存、`~/.cache/llama.cpp` 以及 `~/.llama/models`。分片 GGUF 请使用第一片（`*-00001-of-*.gguf`），并将全部分片保存在同一目录。模型必须支持至少 32,768 Token 的上下文。
+
+## `ante offline` 命令 {#the-ante-offline-command}
 
 ```bash
-ante --offline-model ~/.ante/models/Qwen3.8-27B-UD-Q4_K_M.gguf -p "Explain this code"
+ante offline install             # install the pinned engine
+ante offline status              # engine, settings file, models folder, cache, saved model, router
+ante offline list                # models and their ids
+ante offline fetch <MODEL>       # download only; a cut-short fetch resumes
+ante offline use <MODEL>         # save the model a bare --offline-model starts
+ante offline stop                # stop this home's router
 ```
 
-<img src="/assets/offline-headless.gif" alt="无头离线模式运行本地 GGUF 模型" style={{width: '100%', borderRadius: '8px', margin: '16px 0'}} />
+`status` 和 `list` 支持 `--json`。参见 [CLI 参考](/reference/cli-reference#ante-offline)。
 
-Ante 会启动 `llama serve` 路由器、加载模型并等待就绪，执行会话后自动关闭路由器。
+## 模型设置 {#model-settings}
 
-无头模式绝不会提示安装引擎。在尚未安装引擎的机器上，运行会快速失败并提示先执行 `ante offline install` —— 便于预置到脚本和 CI 镜像中。
+`ante offline use` 还会保存模型的加载方式：
 
-### 服务模式（WebSocket 服务器） {#serve-mode-websocket-server}
+```bash
+ante offline use qwen3.8-27b --context 65536 --temperature 0.7
+ante offline use qwen3.8-27b --args "--threads 12"
+ante offline use qwen3.8-27b --context 0 --temperature default --args ""
+```
 
-在运行 `ante serve` 时，可以加载一次模型并供所有接入客户端共享：
+| 选项 | 作用 |
+|---|---|
+| `--context <TOKENS>` | 加载上下文，最大为模型上限。`0` 表示清除：此时加载会使用 `ANTE_OFFLINE_CONTEXT`（若已设置），否则根据可用内存适配 |
+| `--temperature <T>` | 采样温度，范围 0 到 2；`default` 表示交由模型决定 |
+| `--args <OPTIONS>` | 额外的 llama.cpp 选项，采用 Shell 引号语法；留空表示清除。参见[自定义引擎](/local/custom-engines#tune-the-launch-command) |
+
+每个选项只替换自己的值。每次 `use` 都会输出 `Loads with:`。思考不是加载设置：请改在模型选择器中选择思考深度等级。
+
+## 无头与服务模式 {#headless-and-serve}
+
+```bash
+ante --offline-model -p "Explain this code"
+```
+
+<a href="/assets/offline-headless.gif" target="_blank" rel="noreferrer">
+  <img src="/assets/offline-headless.gif" alt="列出离线模型，不经 TUI 在已保存的模型上运行一条提示词，然后查看仍在运行的引擎" className="cookbook-demo" loading="lazy" />
+</a>
+
+下载与加载进度写入 stderr，因此 stdout 上的结果保持干净。若无头运行时既未配置任何提供商，也未指定任何模型，则会按裸 `--offline-model` 的选择以离线方式启动，并在 stderr 上说明。
+
+`ante serve` 会在接受连接之前加载一次模型，所有客户端共享该模型：
 
 ```bash
 ANTE_SERVE_TOKEN="your-secret-token" ante serve --ws 127.0.0.1:9000 --offline-model
 ```
 
-此示例使用上面 `ante offline use` 保存的默认模型。WebSocket 客户端必须在连接握手中发送相同 Token：`Authorization: Bearer <token>`；参见[服务模式](/usage/serve)。
+参见[服务模式](/usage/serve)。
 
-<img src="/assets/offline-serve.gif" alt="服务模式下多个 WebSocket 客户端共享离线模型" style={{width: '100%', borderRadius: '8px', margin: '16px 0'}} />
-
-`llama serve` 路由器会在 Ante 接受连接前启动并加载模型，每个 WebSocket 客户端均复用同一个运行进程。路由器会在收到 `Ctrl+C` 或 `SIGTERM` 时优雅关闭。
-
-## 加载进度展示 {#loading-progress}
-
-在下载模型或将其加载到内存中时，Ante 会在 TUI 中实时展示进度条并显示状态信息：
-
-- **下载阶段** — 进度追踪已接收字节数与总文件大小
-- **元数据** — 正在从 GGUF 文件中读取模型元数据
-- **张量加载** — 正在将权重加载至 RAM/VRAM
-- **GPU 卸载** — 正在将网络层传输至 GPU（若可用）
-
-通过 `--offline-model` 启动时，下载与加载进度写入 stderr，使无头结果与服务协议的 stdout 保持独立。
-
-## 模型自动扫描发现 {#model-discovery}
-
-Ante 会自动扫描以下目录中的 GGUF 模型文件：
-
-| 目录 | 说明 |
-|---|---|
-| `~/.ante/models` | 默认模型存储目录（可配置） |
-| `~/.cache/llama.cpp` | llama.cpp 缓存目录 |
-| `~/.cache/huggingface/hub` | Hugging Face 缓存目录 |
-| `~/.llama/models` | 常见的 llama 模型目录 |
-
-分片 GGUF 请指定第一片（`*-00001-of-*.gguf`），并将全部分片保存在同一目录。发现、直接路径与默认模型加载都会检查完整分片集并汇总大小；缺失分片或指定非第一片时会拒绝加载。模型本身必须支持至少 32,768 Token 的上下文，但实际加载窗口可调得更小。
-
-## 模型专属偏好设置 {#model-preferences}
-
-按模型配置的参数，会自动保存在离线配置文件中：
-
-| 设置项 | 说明 |
-|---|---|
-| `context_window` | 加载上下文窗口，最大为模型上限。未设置（`0`）时由 llama.cpp 根据可用内存自动适配上下文 |
-| `temperature` | 采样温度（0–2）；未设置时采用模型默认值 |
-| `extra_args` | 额外的 llama.cpp 模型选项，会转换为共享路由器的按模型预设 —— 参见[自定义引擎](/local/custom-engines#tune-the-launch-command) |
-
-也可通过 CLI 保存偏好，供下次 TUI、无头或 `serve` 加载时使用：
-
-```bash
-ante offline use Qwen3.8-27B --context 65536 --temperature 0.7
-ante offline use Qwen3.8-27B --args "--threads 12"
-ante offline use Qwen3.8-27B --context 0 --temperature default --args ""
-```
-
-每个选项只替换自己的值，其余保存值保留。`--context 0` 清除上下文，`--temperature default` 清除温度覆盖，`--args ""` 清除额外参数。每次 `use` 都会输出 `Loads with:`，即使没有传入偏好选项。
-
-保存前会检查 `--context` 和 `--temperature` 的取值范围；超过模型最大值的上下文会被拒绝。`--args` 只进行基本语法检查，并拒绝保留或已移除的选项；其他无效选项或参数值可能到加载模型时才报错。
-
-配置中的偏好键为本地文件绝对路径或验证模型下载 URL，可从 `list --json` 的 `reference` 字段取得。
-
-思考不是加载偏好。请改在模型选择器中选择思考深度等级：选择器会列出模型聊天模板声明的等级；未选择时使用模板的默认值。
+<a href="/assets/offline-serve.gif" target="_blank" rel="noreferrer">
+  <img src="/assets/offline-serve.gif" alt="ante serve 只加载一次已保存的模型，随后两个客户端接入并同时提问" className="cookbook-demo" loading="lazy" />
+</a>
 
 ## 加载之后 {#after-a-load}
 
-模型加载后，Ante 从引擎获取其上下文、视觉支持、工具支持及思考深度等级。会话使用 llama.cpp 报告的单槽（per-slot）上下文，可能小于请求的窗口。
+会话使用 llama.cpp 报告的单槽（per-slot）上下文，可能小于请求的窗口。未设置上下文时，llama.cpp 会根据内存确定其大小；若适配出的上下文低于 32,768 Token（若模型最大值更低，则以其为准），加载会被拒绝。您自行设置的上下文始终会被采用。若模型的聊天模板未描述工具，模型仍会加载，但会警告它看不到 Ante 的工具。
 
-未设置上下文时，llama.cpp 会根据内存自动确定其大小。若适配出的上下文对智能体而言过小（32,768 Token，若模型最大值更低则以其为准），加载会被拒绝；请释放内存或改选更小的模型。您自行设置的上下文始终会被采用。若模型的聊天模板未描述工具，模型仍会加载，但会警告其看不到 Ante 的工具。
-
-## 视觉多模态模型 {#vision-models}
-
-若模型文件同级目录下存在多模态投影文件（`mmproj-*.gguf`），Ante 会在启动时自动挂载。当引擎报告支持视觉时，模型可在对话中接收图片。
-
-## 内存显存考量 {#memory-considerations}
-
-Ante 根据模型文件大小、KV 缓存（随上下文窗口伸缩）及分片数量综合估算内存占用。
+若模型文件旁存在多模态投影文件（`mmproj-*.gguf`），Ante 会自动挂载，模型即可接收图片。
 
 :::tip
-未设置上下文时，llama.cpp 会根据可用内存自动适配上下文。如需限制大模型的内存占用，可通过 `ante offline use <MODEL> --context 32768` 设置窗口。`list` 的内存适配估算按 32K 上下文计算，不反映逐模型保存的加载窗口。
+如需限制大模型的内存占用，请设置窗口：`ante offline use <MODEL> --context 32768`。
 :::
 
-## 本地服务管理 {#server-management}
+## `/offline-mode` 中的按键 {#keys-in-offline-mode}
 
-| 快捷键 | 功能 |
+| 按键 | 操作 |
 |---|---|
-| `Ctrl+E` | 停止当前连接的本地推理服务 |
-| `Ctrl+G` | 展开/折叠推理日志面板 |
-| `Ctrl+K` / `Ctrl+J` | 在日志面板展开时向上/向下滚动日志 |
-
-在退出 Ante 时若仍有本地服务运行，界面会询问：
-- **`s`** — 停止服务端并退出
-- **`k`** — 保持服务端在后台继续运行并退出（打印 PID）
-- **`Esc`** — 取消并留在 Ante 中
-
-保留的路由器会在下次离线启动时被复用。`ante offline status` 的 `Router:` 行显示其 PID、端点和当前模型。运行 `ante offline stop` 可停止当前 Ante 主目录的路由器，包括其他会话仍在使用的进程；该操作影响所有共享它的会话。
+| `Enter` | 加载所选模型，必要时先下载 |
+| `Ctrl+S` | 停止路由器（或从[已附加的服务端](/local/existing-servers)断开） |
+| `Ctrl+U` | 当已安装的引擎与固定版本不同时，将其升级到固定版本 |
+| `Ctrl+A` | 附加到您自行运行的服务端 |
+| `Ctrl+F` | 设置存放您自己的 GGUF 文件的目录 |
+| `Ctrl+G` | 展开/折叠引擎日志面板（`Ctrl+K` / `Ctrl+J` 滚动日志） |
 
 ## 配置参考 {#configuration-reference}
 
-所有离线模式配置保存在 `~/.ante/offline-config.json` 中：
+离线设置保存在 `~/.ante/offline.json` 中，由所有 Profile 共享。`settings.json` 中的 `offline` 键包含相同的字段，并优先于该文件。
 
-```json title="~/.ante/offline-config.json"
+```json title="~/.ante/offline.json"
 {
-  "version": "1.0.0",
-  "model_directory": "~/.ante/models",
-  "port": 8080,
-  "default_model": "/models/model.gguf",
-  "model_preferences": {
-    "/models/model.gguf": {
-      "model_id": "/models/model.gguf",
-      "context_window": 32768,
-      "temperature": 0.7,
-      "extra_args": "--threads 12"
-    }
+  "models_dir": "~/models",
+  "models": {
+    "qwen3.8-27b": { "context": 65536, "temperature": 0.7, "args": "--threads 12" },
+    "my-model": { "source": "~/models/My-Model-Q4_K_M.gguf" }
   }
 }
 ```
 
-| 字段 | 说明 | 默认值 |
-|---|---|---|
-| `model_directory` | 扫描本地 GGUF 模型的目录 | `~/.ante/models` |
-| `port` | 托管 llama.cpp 路由器或外部服务端的起始端口号 | `8080` |
-| `default_model` | 裸 `--offline-model` 启动的模型，由 `ante offline use` 设置 | — |
-| `model_preferences` | 各模型的专属偏好设置（见上文） | — |
-| `llama_cpp` | 引擎安装详情、二进制路径及服务端默认配置 —— 参见[自定义引擎](/local/custom-engines) | 由 Ante 管理 |
+| 字段 | 说明 |
+|---|---|
+| `engine` | 您自己的 llama.cpp `llama` 启动器路径，用于替代已安装的引擎。参见[自定义引擎](/local/custom-engines) |
+| `models_dir` | 扫描您自己的 GGUF 文件的目录。默认值：`~/.ante/models` |
+| `models.<id>.source` | 将 `<id>` 定义为您自己的模型：绝对路径或 `~` 路径、Hugging Face 文件 URL，或 `<owner>/<repo>:<file>.gguf`。之后即可使用 `--offline-model <id>` |
+| `models.<id>.context` | 加载上下文（Token 数） |
+| `models.<id>.temperature` | 采样温度 |
+| `models.<id>.args` | 额外的 llama.cpp 选项 |
 
-模型偏好在发现阶段读取。修改 `offline-config.json` 后，关闭并重新打开 `/offline-mode` 即可加载新值。
+相同的字段也可以放在 `settings.json` 的 `offline` 键下，例如为某个 [Profile](/configuration/profiles) 指定独立的模型目录。存在该键时，不会读取 `offline.json`：
+
+```json title="~/.ante/work.settings.json"
+{
+  "offline": {
+    "models_dir": "~/work-models"
+  }
+}
+```
+
+`ante offline use` 会替您写入这些设置。已保存的模型即 `settings.json` 中的 `provider_model.offline`。
 
 ### 环境变量 {#environment-variables}
 
 | 环境变量 | 说明 |
 |---|---|
-| `ANTE_OFFLINE_CONTEXT` | 用于未保存上下文的模型的上下文窗口（Token 数）；超过模型最大值时忽略。未设置时由 llama.cpp 根据内存自动适配上下文。如需按模型保存上下文，请使用 `ante offline use <MODEL> --context <TOKENS>` |
+| `ANTE_OFFLINE_CONTEXT` | 用于未保存上下文的模型的上下文窗口（Token 数）；超过模型最大值时忽略。未设置时由 llama.cpp 根据内存适配上下文 |
+| `ANTE_OFFLINE_PROVIDER_PORT` | 无可用提供商时，会话回退使用的离线路由器端口（默认 `9931`） |

@@ -27,10 +27,11 @@ Ante 将配置与状态持久化保存在本地文件系统中。本页面为 An
 | 系统临时目录 | 一次性暂存文件与中间下载数据 |
 | `~/.ante/logs/<YYYY-MM-DD>/` | 应用程序与崩溃日志，按 UTC 日期归档（`ante.<pid>.log` 与 `ante.<pid>.crash.log`） |
 | `~/.ante/logs/llama-server.log` | 本地推理服务器日志 |
-| `~/.ante/models/` | 本地 GGUF 模型的默认存放目录 |
+| `~/.ante/models/` | 您自己的 GGUF 模型的默认存放目录 |
+| `~/.cache/huggingface/hub/` | 离线模型的下载位置（Hugging Face 缓存，与其他工具共用） |
 | `~/.ante/llama.cpp/` | 托管的 llama.cpp 运行时安装目录 |
-| `~/.ante/offline-config.json` | 离线模式引擎、模型与服务端偏好设置 |
-| `~/.ante/verified_models.json` | 用户可选添加与覆盖的验证本地模型列表 |
+| `~/.ante/offline.json` | [离线模式](/local/offline#configuration-reference)设置，所有 Profile 共用；`settings.json` 中的 `offline` 键优先 |
+| `~/.ante/mcp.json` | `mcpServers` 格式的 [MCP 服务器](/extend/mcp)，所有 Profile 共用；Ante 只读取该文件 |
 | `~/.ante/channels.json` | Slack 与 Discord 机器人网关配置 |
 | `~/.ante/versions.json` | 缓存的版本更新检查与发布说明状态 |
 | `~/.ante/user_input_history.jsonl` | TUI 历史输入提示词记录 |
@@ -137,8 +138,8 @@ WebFetch 溢出文件使用系统缓存目录：macOS 为 `~/Library/Caches/ante
 ├── tip_history.json    # 加载提示历史
 ├── versions.json       # 更新缓存与发布说明状态
 ├── channels.json       # 机器人网关配置
-├── offline-config.json # 离线模式配置
-├── verified_models.json # 可选的本地验证模型目录覆盖
+├── offline.json        # 离线模式设置
+├── mcp.json            # MCP 服务器（只读）
 ├── .system/            # Ante 管理的内置技能与子智能体
 ├── skills/             # 用户级全局技能
 ├── agents/             # 用户级全局子智能体

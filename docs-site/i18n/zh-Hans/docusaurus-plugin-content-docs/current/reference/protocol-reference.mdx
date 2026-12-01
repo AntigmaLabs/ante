@@ -414,35 +414,6 @@ Project (项目)
 { "op": "Shutdown", "id": "op_..." }
 ```
 
-### RegisterLocalProvider {#registerlocalprovider}
-
-将运行中的本地推理端点（例如 Ante 托管的 `llama serve` 路由器，或外部运行的 `llama-server`）注册为此守护进程的 `local` 提供商。模型参数为可选 —— 提供时将本地提供商锁定为特定的 `ModelSpec`；否则本地提供商托管该端点提供的任意模型。
-
-```json
-{
-  "op": {
-    "RegisterLocalProvider": {
-      "port": 8080,
-      "model": null
-    }
-  },
-  "id": "op_..."
-}
-```
-
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `port` | `u16` | 本地推理服务器或路由器监听的端口号 |
-| `model` | `ModelSpec?` | 可选的模型规格，用于锁定提供商 |
-
-### RestoreLocalProvider {#restorelocalprovider}
-
-在会话级提供商切换后恢复此前注册的本地提供商配置。当守护进程需要还原到之前注册的本地服务端而无需重新提供端口和模型时非常有用。
-
-```json
-{ "op": "RestoreLocalProvider", "id": "op_..." }
-```
-
 ## 状态事件（守护进程 → 客户端） {#events-daemon--client}
 
 ### 会话事件 {#session-events}
@@ -862,38 +833,15 @@ Skills 技能、子智能体或 MCP 服务器刷新时触发。`SessionStart` �
 
 #### Info {#info}
 
-通用信息提示。
-
-```json
-{ "event": { "Info": "正在压缩对话历史记录..." } }
-```
-
-#### InfoBlockStart {#infoblockstart}
-
-开启带标题的分组信息块。后续具有相同 `id` 的 `InfoBlockAppend` 事件会作为树状缩进的子行展示 —— 适用于多阶段后台通知（如 MCP 预热）。当 `loading` 为 true 时，在收到首条 `InfoBlockAppend` 之前标题会展示 `.`/`..`/`...` 加载动画。
+在对话之外报告的信息，以 `Notice` 形式给出：单行的 `headline`、作为其下子行展示的 `details`（可为空），以及可选的稳定 `kind`，供客户端据此处理。MCP 预热时若有服务连接失败，会发送一条 `kind: "mcp_failed"` 的 `Info`。也接受裸字符串，视为仅含该 headline 的 notice。
 
 ```json
 {
   "event": {
-    "InfoBlockStart": {
-      "id": "mcp-warmup-ses_01ARZ...",
-      "header": "正在后台预热 4 个 MCP 服务 — 工具将在连接建立后就绪。",
-      "loading": true
-    }
-  }
-}
-```
-
-#### InfoBlockAppend {#infoblockappend}
-
-向相同 `id` 的 `InfoBlockStart` 追加一行子详情。若对应 block 不存在则静默忽略。
-
-```json
-{
-  "event": {
-    "InfoBlockAppend": {
-      "id": "mcp-warmup-ses_01ARZ...",
-      "detail": "MCP 就绪: 4/4 服务已连接，已注册 60 个工具。"
+    "Info": {
+      "kind": "mcp_failed",
+      "headline": "MCP: 3 of 4 servers connected",
+      "details": ["github failed: connection refused"]
     }
   }
 }
@@ -901,10 +849,10 @@ Skills 技能、子智能体或 MCP 服务器刷新时触发。`SessionStart` �
 
 #### Error {#error}
 
-错误提示信息。
+错误信息，以与 `Info` 结构相同的 `Notice` 形式给出。
 
 ```json
-{ "event": { "Error": "认证失败: API 密钥无效" } }
+{ "event": { "Error": { "headline": "Authentication failed: invalid API key", "details": [] } } }
 ```
 
 #### Goodbye {#goodbye}
@@ -950,9 +898,9 @@ Skills 技能、子智能体或 MCP 服务器刷新时触发。`SessionStart` �
 
 ### 离线模式与协议边界 {#offline-mode-and-the-protocol}
 
-本地模型管理（引擎安装、模型发现及本地路由器生命周期）属于**客户端侧职责**。它是通过进程内的 `OfflineSubsystem` API 驱动的，而非通过守护进程协议。离线模式面向守护进程的唯一接口是 `RegisterLocalProvider` / `RestoreLocalProvider` —— 客户端启动托管的 `llama serve` 路由器（或连接外部服务器），随后向守护进程注册其端口号及可选的 `ModelSpec`。
+离线模式（引擎安装、模型下载、llama.cpp 路由器）在客户端中运行，不经过协议。`ante serve --offline-model` 会在接受连接前加载模型。模型就绪期间，目录中会有一个 `offline` 提供商，会话可像选择其他提供商一样选择它。
 
-关于面向用户的工作流及 `--offline-model` CLI 参数，请参阅[离线模式](/local/offline)。
+关于面向用户的工作流，请参阅[离线模式](/local/offline)。
 
 ## 传输层 {#transport}
 

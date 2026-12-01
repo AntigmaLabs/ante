@@ -12,11 +12,16 @@ Ante 支持连接至 [Model Context Protocol (MCP)](https://modelcontextprotocol
 
 ## 配置 {#configuration}
 
-MCP 服务器在 `~/.ante/settings.json` 的 `mcp_servers` 映射表中声明。Key 为本地服务标识；Value 描述如何启动或连接该服务。
+Ante 从两处读取 MCP 服务器配置：
 
-```json title="~/.ante/settings.json"
+- `~/.ante/mcp.json`，采用 Claude Code 和 Cursor 使用的 `mcpServers` 格式，因此从其他工具复制来的条目可直接使用。Ante 只读取该文件，从不写入。
+- `~/.ante/settings.json` 中的 `mcp_servers`（也会读取 `mcpServers`）。此处的服务会替换 `mcp.json` 中的同名服务。
+
+Key 为服务名称；Value 描述如何启动或连接该服务。
+
+```json title="~/.ante/mcp.json"
 {
-  "mcp_servers": {
+  "mcpServers": {
     "filesystem": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]
@@ -24,7 +29,7 @@ MCP 服务器在 `~/.ante/settings.json` 的 `mcp_servers` 映射表中声明。
     "github": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-github"],
-      "env": { "GITHUB_TOKEN": "ghp_..." }
+      "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
     },
     "remote": {
       "url": "https://mcp.example.com/mcp"
@@ -37,17 +42,32 @@ MCP 服务器在 `~/.ante/settings.json` 的 `mcp_servers` 映射表中声明。
 |---|---|---|
 | `command` | stdio 必填 | 启动服务进程的可执行程序；与 `url` 互斥 |
 | `url` | Streamable HTTP 必填 | 服务的 Streamable HTTP 端点；与 `command` 互斥 |
-| `transport` | 否 | `stdio`、`streamable-http` 或 `http`（`streamable-http` 的别名）。省略时根据 `command` 或 `url` 推断 |
 | `args` | 否 | 传递给命令的参数列表（仅 stdio） |
 | `env` | 否 | 注入给服务进程的环境变量（仅 stdio） |
-| `headers` | 否 | 每个请求都会携带的 HTTP 请求头（仅 Streamable HTTP）。值支持 `${NAME}`、`${NAME:-default}` 和 `${session_id}`。参见[认证](#authentication) |
+| `headers` | 否 | 每个请求都会携带的 HTTP 请求头（仅 Streamable HTTP）。参见[认证](#authentication) |
 | `enabled_tools` | 否 | 显式白名单工具列表。若为空或省略，则默认暴露该服务的所有工具 |
+| `timeout` | 否 | 单次工具调用允许运行的时长，单位为毫秒。未设置或为 `0` 时保持 10 分钟默认值 |
+
+传输方式由条目本身决定：`command` 表示通过 stdio 通信的本地进程，`url` 表示 Streamable HTTP。两者必须且只能设置一个。其他键（例如其他工具写入的 `type`、`transport` 和 `oauth`）会被忽略。`url` 服务不接受 `args` 或 `env`，stdio 服务不接受 `headers`；有问题的条目只会使该服务在预热时失败，并在提示中指出具体字段。
+
+每个值（`command`、`args` 的每一项、`env` 与 `headers` 的值、`url`）都支持 `${NAME}` 和 `${NAME:-default}`，在服务连接时从环境变量填充；还支持 `${session_id}`，即当前会话的 ID。若某个 `${NAME}` 既无值也无默认值，该服务会失败，并指出缺失的变量。文件中的引用保持原样。
+
+同样的条目也可写在 `settings.json` 的 `mcp_servers` 下。下例中，未设置 `SEARCH_URL` 时 URL 会回退到默认值：
+
+```json title="~/.ante/settings.json"
+{
+  "mcp_servers": {
+    "search": {
+      "url": "${SEARCH_URL:-https://search.example.com/mcp}",
+      "headers": { "Authorization": "Bearer ${SEARCH_TOKEN}" }
+    }
+  }
+}
+```
 
 使用 **stdio** 时，Ante 启动命令子进程，通过其 stdin/stdout 进行 MCP 协议通信，并将 stderr 转发至日志。
 
-使用 **Streamable HTTP** 时（需 Ante v0.2.12 或更新版本），Ante 直接连接 `url`。请将上方示例 URL 替换为服务的 Streamable HTTP 端点。无需 `mcp-remote` 等桥接程序，远程连接也不依赖 Node.js。迁移已有桥接配置时，将 `command` 和 `args` 替换为 `url`，并移除 `env` 条目；若使用工具白名单，可保留 `enabled_tools`。
-
-`command` 与 `url` 必须且只能设置一个。显式指定的 `transport` 必须与之匹配。旧版 HTTP+SSE（`transport: "sse"`）不受支持。配置冲突、不支持的传输方式，或 URL 服务中非空的 `args`、`env`，会使该服务在预热时失败并显示具体原因。
+使用 **Streamable HTTP** 时，Ante 直接连接 `url`。无需 `mcp-remote` 等桥接程序。旧版 HTTP+SSE 不受支持。
 
 请直接填写端点 URL：Ante 不会跟随 HTTP 重定向。
 
@@ -65,9 +85,9 @@ Ante 会自动发现该服务的登录方式，打开浏览器，并以服务名
 
 **在 `headers` 中提供 Token。** 对于使用 API 密钥或个人访问令牌的服务，设置 `Authorization` 请求头即可。Ante 会原样发送，并跳过 OAuth 登录。建议从环境变量读取 Token，避免写入设置文件：
 
-```json title="~/.ante/settings.json"
+```json title="~/.ante/mcp.json"
 {
-  "mcp_servers": {
+  "mcpServers": {
     "linear": { "url": "https://mcp.linear.app/mcp" },
     "github": {
       "url": "https://api.githubcopilot.com/mcp/",
@@ -77,17 +97,15 @@ Ante 会自动发现该服务的登录方式，打开浏览器，并以服务名
 }
 ```
 
-其他请求头同样会被发送，`${session_id}` 会替换为当前会话的 ID。若某个 `${NAME}` 既无值也无默认值，该服务会在连接时失败，并指出缺失的变量。
-
 ## 工具命名规范 {#tool-naming}
 
 由服务端提供的每个工具在智能体中会统一命名为 `mcp__<server>__<tool>`。非字母数字字符会自动替换为下划线 `_`。例如名为 `my-server` 的服务中名为 `do.thing` 的工具将暴露为 `mcp__my_server__do_thing`。
 
 MCP 工具同样遵循 `--tools` / `--include-tools` / `--exclude-tools` 命令行过滤。若基础 `--tools` 未声明 MCP 工具则会被剔除。若想独立控制每个服务暴露哪些工具而不受会话过滤影响，请使用 `enabled_tools`：
 
-```json title="~/.ante/settings.json"
+```json title="~/.ante/mcp.json"
 {
-  "mcp_servers": {
+  "mcpServers": {
     "filesystem": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
@@ -106,14 +124,14 @@ MCP 工具同样遵循 `--tools` / `--include-tools` / `--exclude-tools` 命令�
 3. 所有服务的发现流程完成后，成功发现的工具会一起注册，并在**下一轮 Turn** 中可用（当前正在运行的轮次保持工具 Schema 冻结快照）。
 4. 预热完成后触发第二次 `ExtensionRefreshed`，使得 `/mcp` 面板填充展示每个服务发现的工具列表。
 
-进度通过分组信息通知展示给用户（`InfoBlockStart` 加上后续的 `InfoBlockAppend` 事件 —— 参见[协议参考手册](/reference/protocol-reference#infoblockstart)）：
+连接失败或获取工具列表失败的服务端会被记录到日志并跳过。所有失败会汇总在一条通知中：
 
 ```
-* Warming up 4 MCP servers — tools become available as servers connect.
-  └ MCP ready: 4/4 servers connected, 60 tools registered.
+* MCP: 3 of 4 servers connected
+  └ github failed: connection refused
 ```
 
-连接失败（或获取工具列表失败）的服务端会被记录到日志并跳过，作为预热通知块下的子行提示。本地服务进程在整个会话期间保持存活，并在守护进程退出时终止。
+本地服务进程在整个会话期间保持存活，并在守护进程退出时终止。
 
 无头运行（`ante -p`）与 `ante serve` 会在首轮开始前等待 MCP 预热完成，使工具定义从首次请求起保持稳定，并避免因工具集在后续轮次变化而破坏推理续接或缓存复用。轮次的工具 Schema 在轮次开始时冻结。`ante doctor` 完全跳过 MCP 预热。
 
@@ -125,13 +143,17 @@ Ante 会响应服务端 ping，但不会声明 sampling、elicitation 或 roots 
 
 ### 工具调用超时 {#tool-call-timeout}
 
-每个 MCP 工具调用设有 10 分钟截止时间，防止外部服务卡死导致轮次无限挂起。设置环境变量 `ANTE_MCP_TOOL_TIMEOUT` 为正整数秒数可修改该超时：
+每个 MCP 工具调用设有 10 分钟截止时间，防止外部服务卡死导致轮次无限挂起。在某个服务的条目中设置 `timeout`（毫秒）可修改该服务的超时：
 
-```bash
-ANTE_MCP_TOOL_TIMEOUT=120 ante
+```json title="~/.ante/mcp.json"
+{
+  "mcpServers": {
+    "search": { "url": "https://search.example.com/mcp", "timeout": 120000 }
+  }
+}
 ```
 
-零、负数或无法解析的值保持 600 秒默认值。该配置仅针对 `tools/call`；不改变上述的初始化或工具列表获取超时。
+该配置仅针对 `tools/call`；不改变上述的初始化或工具列表获取超时。
 
 调用超时或被中断时，Ante 会尽力针对该请求发送 `notifications/cancelled`，同时保留共享服务连接。取消通知并不保证服务端已停止执行任务。
 
@@ -141,9 +163,19 @@ ANTE_MCP_TOOL_TIMEOUT=120 ante
 
 ## `/mcp` 命令面板 {#the-mcp-command}
 
-在 TUI 中输入 `/mcp` 可查看已配置的所有 MCP 服务。选择器列出每个服务的连接状态、暴露工具数量与启动命令或远程 URL。在服务上按 `Enter` 可查看工具详情（说明与参数），按 `d` 可从 `settings.json` 中移除该服务。
+在 TUI 中输入 `/mcp` 可查看已配置的所有 MCP 服务。选择器列出每个服务的连接状态、暴露工具数量与启动命令或远程 URL。在服务上按 `Enter` 可查看工具详情（说明与参数），按 `Space` 可停用或启用该服务，按 `d` 可从 `settings.json` 中删除其条目（不会删除 `mcp.json` 中的条目）。更改在下一个会话生效。新增服务需编辑 `~/.ante/mcp.json` 或 `settings.json`。
 
-新增服务需直接编辑 `~/.ante/settings.json`；当前选择器暂不包含在 TUI 内新增的流程。
+### 停用或启用服务 {#turn-a-server-off-or-on}
+
+若想停用某个服务而不删除其条目，可在 `/mcp` 中对其按 `Space`，或将其名称列入 `settings.json` 的 `disabled_mcp_servers`。无论服务定义在哪个文件中，此方式都有效。假设 `github` 定义在 `mcp.json` 中：
+
+```json title="~/.ante/settings.json"
+{
+  "disabled_mcp_servers": ["github"]
+}
+```
+
+下一个会话启动时不会加载 `github`，其在 `mcp.json` 中的条目保持原样。若要重新启用，再按一次 `Space`，或将该名称从列表中移除。
 
 ## 权限审批 {#approval}
 

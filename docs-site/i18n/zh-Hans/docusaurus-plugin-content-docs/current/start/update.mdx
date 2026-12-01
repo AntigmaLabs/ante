@@ -4,48 +4,48 @@ sidebar_label: "更新与通道"
 description: "保持 Ante 为最新版本，并选择符合需求的发布通道"
 ---
 
-Ante 以单一二进制文件分发并支持原地自我更新 —— 首次安装使用的 `install.sh` 脚本会被 `ante update` 针对当前二进制追踪的通道重新运行。
+Ante 以单一二进制文件分发并支持原地自我更新：运行中的会话会在后台安装新版本，`ante update` 则立即安装。两者都会针对当前二进制追踪的通道，重新运行首次安装使用的同一个 `install.sh` 脚本。
 
-本指南对应 **v0.3.9**。运行 `ante --version` 可查看已安装版本。
+本指南对应 **v0.4.0**。运行 `ante --version` 可查看已安装版本。
 
-## 检查与更新 {#update}
+## 后台更新 {#background-updates}
 
-检查当前通道是否有更新的 Ante 发行版并在可用时安装：
+运行中的 TUI 会话会检查所在通道是否有新版本，并在后台完成安装。安装就绪后，输入框上方会显示 `✓ Update installed · Restart to update`，对话中会显示发布说明；下次启动即运行新版本。安装失败时，会显示安装程序的最后一行错误信息以及可手动运行的命令。
+
+如需关闭，可在 `/config` 中关闭 **Auto-update**，或在 `settings.json` 中设置 `auto_update`：
+
+```json title="~/.ante/settings.json"
+{
+  "auto_update": false
+}
+```
+
+关闭后，Ante 只提示有新版本，不会安装任何内容。只有正式发布的构建会自我更新；您自行构建的二进制文件不受影响。
+
+## 立即更新 {#update-now}
 
 ```bash
 ante update
 ```
 
-若存在新版本，Ante 会运行对应通道的安装程序，并在安装就绪后打印新版本号。重启 Ante 即可使用新版本。
+若存在新版本，Ante 会运行对应通道的安装程序，并在安装就绪后打印新版本号。重启 Ante 即可使用新版本。如果当前已是最新版本，Ante 会打印确认信息并退出，不会修改二进制文件。
 
 安装程序会在下载前显示发布版本、平台和下载大小，确认 SHA256 校验结果，并在验证新二进制文件后替换现有文件。下载或验证失败时，现有二进制文件会保留。
 
-如果当前已是最新版本，Ante 会打印确认信息并退出，不会修改二进制文件。
-
 ### Homebrew 安装 {#homebrew-installs}
 
-如果 Ante 是通过 `brew install antigmalabs/tap/ante` 安装的，`ante update` 和退出时的自动更新会运行 `brew upgrade antigmalabs/tap/ante` 而非安装脚本，因此不会在 `~/.ante/bin` 中再落下第二个二进制文件。Homebrew 安装仅跟踪 `stable`；`--version` 及其他通道会被拒绝。如需锁定版本或跟随 `nightly`，请改用下文的独立安装脚本。
-
-### 在 TUI 终端界面中更新 {#update-from-the-tui}
-
-有新版本时，TUI 会在会话标题下方的对话中显示更新提示和发布说明摘要。
-
-- `/update`：安排在退出 Ante 时自动安装该版本
-- `/update cancel`：保留更新提示，但取消退出时自动安装的计划
-- `/update skip`：永久忽略当前版本；后续有更新的版本时仍会提示
-
-安装选择仅作用于当前运行的会话。Ante 在退出并恢复终端后完成更新应用，下次启动即进入新版本。
+如果 Ante 是通过 `brew install antigmalabs/tap/ante` 安装的，后台更新和 `ante update` 会运行 `brew upgrade antigmalabs/tap/ante` 而非安装脚本，因此不会在 `~/.ante/bin` 中再落下第二个二进制文件。Homebrew 安装仅跟踪 `stable`；`--version` 及其他通道会被拒绝。如需锁定版本或跟随 `nightly`，请改用下文的独立安装脚本。
 
 ## 锁定或回滚版本 {#pin-or-roll-back}
 
 使用 `--version` 安装指定版本：
 
 ```bash
-ante update --version v0.3.9
-ante update --version 0.3.9
+ante update --version v0.4.0
+ante update --version 0.4.0
 ```
 
-该方式会跳过通道的“版本更新校验”，因此可用于升级、重新安装当前版本，或回滚到已发布的历史版本。回滚时，Ante 会记录您回滚前的版本，避免后台更新提示立即建议重新安装。
+该方式会跳过通道的“版本更新校验”，因此可用于升级、重新安装当前版本，或回滚到已发布的历史版本。回滚时，Ante 会记录您回滚前的版本，避免后台更新立即将其重新安装。
 
 ## 发布通道 {#channels}
 
@@ -56,7 +56,7 @@ ante update --version 0.3.9
 | `stable` | 推荐日常使用。经过发布流程验证的稳定标签版本。 |
 | `nightly` | 基于开发主分支构建。新功能与 Bug 修复首先在这里发布。 |
 
-默认通道为 `stable`。二进制追踪的通道保存在所选设置文件的 `channel` 字段中。`ante update` 默认读取 `~/.ante/settings.json`；传入进程级 `--profile` 参数可选择已有的[命名 Profile](/configuration/profiles)。TUI 的更新提示也会使用同一 Profile。
+默认通道为 `stable`。二进制追踪的通道保存在所选设置文件的 `channel` 字段中。`ante update` 默认读取 `~/.ante/settings.json`；传入进程级 `--profile` 参数可选择已有的[命名 Profile](/configuration/profiles)。TUI 的后台更新也会使用同一 Profile。
 
 ```json title="~/.ante/settings.json"
 {
@@ -116,31 +116,26 @@ curl -fsSL https://ante.run/install.sh | NO_MODIFY_PATH=true bash
 
 ## 更新检查机制 {#how-update-checks-work}
 
-在启动以及长会话运行期间，Ante 会在后台异步检查更新缓存。针对通道清单的网络请求由所有运行中的 Ante 进程共享，最多每小时检查一次；检查结果和发布说明会缓存在 `~/.ante/versions.json` 中。当有新版本时，TUI 会显示上述轻量提示。`ante update` 命令行会忽略本地缓存，实时重新拉取清单。
+在启动以及长会话运行期间，Ante 会在后台异步检查更新缓存。针对通道清单的网络请求由所有运行中的 Ante 进程共享，最多每小时检查一次；检查结果和发布说明会缓存在 `~/.ante/versions.json` 中。当有新版本时，TUI 会按上文所述进行安装。`ante update` 命令行会忽略本地缓存，实时重新拉取清单。
 
-## 升级到 v0.3 {#upgrading-to-v03}
+## 升级到 v0.4 {#upgrading-to-v04}
 
-v0.3.0 修改了 `~/.ante/catalog.json` 中的凭据配置方式，以及 `~/.ante/settings.json` 中 MCP 服务器的凭据配置方式。旧设置不会自动转换。按旧方式编写的目录条目会在启动时被跳过，并提示应替换为何种写法（`ante doctor` 会列出这些条目）；带有旧 `oauth` 配置块的 MCP 服务器会连接失败，并说明处理方法。
+v0.4.0 将离线设置移至新文件，并重命名了若干项。旧的离线设置不会自动转换。
 
-**最简单的方式：** 运行 `ante`，让它帮你完成迁移，例如输入 *“把我的 catalog.json 和 settings.json 更新到 v0.3”*。Ante 内置的指南了解这些变更，会直接为你改写文件。
-
-已存储的 API 密钥和登录状态会自动保留。MCP 服务器的登录不会保留：请为每个服务器运行一次 `ante auth login <server>`。
+**最简单的方式：** 运行 `ante`，让它帮你完成迁移，例如输入 *“把我的设置更新到 v0.4”*。Ante 内置的指南了解这些变更，会直接为你改写文件。
 
 手动迁移对照表：
 
-| 旧写法 | v0.3 |
+| 旧写法 | v0.4 |
 |---|---|
-| `"auth": { "bearer": { "env_key": "MY_KEY" } }` | `"credential": "env:MY_KEY"` |
-| `"auth": { "header": { "name": "x-api-key", "env_key": "MY_KEY" } }` | `"credential": "env:MY_KEY", "credential_header": "x-api-key"` |
-| `"auth": { "bearer": { "oauth_preset": "anthropic" } }` | `"credential": "oauth:anthropic"` |
-| `"auth": { "query": { … } }` | 不再支持 |
-| `"auth": null`，或无需密钥的提供商未设置 `auth` | `"credential": null`（省略 `credential` 时，现在会读取通过 `ante auth add <provider>` 存储的密钥） |
-| `"http_headers": { … }` | `"headers": { … }` |
-| 请求头中的 `"{session_id}"` | `"${session_id}"` |
-| 顶层 `"models": { "<id>": { … } }` | `"providers": { "<provider>": { "preferred_models": [{ "id": "<id>", … }] } }` |
-| `--provider antix-api-key` | `--provider antix`（同样会读取 `ANTIX_API_KEY`） |
-| MCP 服务器上的 `"oauth": { … }` | 删除该配置，并运行 `ante auth login <server>` |
-| `ante mcp login <server>` / `ante mcp logout <server>` | `ante auth login <server>` / `ante auth logout <server>` |
-| `ante auth login`（默认 Antix）、`--force` | `ante auth login antix`；再次运行 `login` 总会重新登录 |
-
-新设置请参阅[凭据](/reference/catalog-reference#credentials)与 [MCP 认证](/extend/mcp#authentication)。
+| `~/.ante/offline-config.json` | `~/.ante/offline.json`，或 `settings.json` 中的 `offline` 键。需重新设置模型文件夹（在 `/offline-mode` 中按 `Ctrl+F`），并重新运行 `ante offline use <MODEL>`。参见[离线模式](/local/offline#configuration-reference) |
+| `~/.ante/verified_models.json` | 带有 `source` 的 `offline.models.<id>` 条目 |
+| 提供商 `local` | 提供商 `offline`；已保存的 `local` 选择会回退并显示通知 |
+| 以 `_local` 结尾的模型 ID | 验证模型的短 ID（`qwen3.8-27b`），否则为小写的文件名 |
+| `~/.ante/models` 中的下载文件 | Hugging Face 缓存。如需保留旧副本：`mv ~/.ante/models/models--* ~/.cache/huggingface/hub/` |
+| `ANTE_LOCAL_PROVIDER_PORT` | `ANTE_OFFLINE_PROVIDER_PORT` |
+| MCP 服务器上的 `transport`、`type` 或 `oauth` | 删除它们：`command` 表示 stdio，`url` 表示 HTTP |
+| `ANTE_MCP_TOOL_TIMEOUT` | 按服务设置的 `timeout`，单位为毫秒。参见 [MCP 服务器](/extend/mcp) |
+| `ANTE_FILE_SEARCH_TIMEOUT` | 删除它：Glob 和 Grep 的超时为 20 秒 |
+| `/models` | `/model` |
+| `/update` | 新版本在后台安装；`ante update` 立即安装 |

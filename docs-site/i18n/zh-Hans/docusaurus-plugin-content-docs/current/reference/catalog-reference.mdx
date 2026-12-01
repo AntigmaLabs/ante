@@ -18,7 +18,7 @@ ante catalog | jq '.providers[] | {id, credential}'
 
 ## 查找模型 {#models-by-provider}
 
-打开 `/models` 可查看当前提供商的预设。要列出本机 Ante 中的 Antix 预设，可运行：
+打开 `/model` 可查看当前提供商的预设。要列出本机 Ante 中的 Antix 预设，可运行：
 
 ```bash
 ante catalog | jq -r '.providers[] | select(.id == "antix") | .preferred_models[]?.id'
@@ -101,6 +101,8 @@ ante --provider together --model moonshotai/Kimi-K2-Instruct
 ```bash
 ante --provider ollama --model qwen2.5-coder:7b
 ```
+
+`offline` 这个 ID 保留给[离线模式](/local/offline)运行的模型；`catalog.json` 中使用该 ID 的提供商会被拒绝。
 
 ### 覆盖内置提供商配置 {#patch-a-built-in-provider}
 
@@ -564,7 +566,7 @@ OAuth Profile 是一次登录的配置方案。内置的有 `anthropic`、`opena
 
 ## 容错处理 {#error-handling}
 
-单个无效条目不会破坏整个配置文件。Ante 对 `catalog.json` 进行宽容解析：任何加载失败的提供商、Profile 或 helper 条目会被跳过，其余条目仍正常加载。采用旧版本写法的设置会被跳过，并提示其替代写法（参见[升级到 v0.3](/start/update#upgrading-to-v03)）。跳过的条目会在启动时以及 `ante doctor` 中报告，例如：
+单个无效条目不会破坏整个配置文件。Ante 对 `catalog.json` 进行宽容解析：任何加载失败的提供商、Profile 或 helper 条目会被跳过，其余条目仍正常加载。采用旧版本写法的设置会被跳过，并提示其替代写法。跳过的条目会在启动时以及 `ante doctor` 中报告，例如：
 
 ```
 Skipped 1 entry in ~/.ante/catalog.json:

@@ -34,7 +34,7 @@ ante --yolo "run cargo clippy and fix all warnings"
 ante --permission-mode auto "update docs and run tests"
 ```
 
-在 TUI 中，按 **Shift+Tab** 可实时循环切换模式：`strict` → `auto` → `yolo` → `strict`。变动立即生效，适用于当前正在运行轮次中的后续工具调用。切换到 `strict` 或 `auto` 还会自动将其保存为 `~/.ante/settings.json` 的全局默认值；切换到 `yolo` 仅对当前会话生效，确保未来的新会话不会在无保护状态下静默启动。
+在 TUI 中，按 **Shift+Tab** 可实时循环切换模式：`strict` → `auto` → `yolo` → `strict`。变动立即生效，适用于当前正在运行轮次中的后续工具调用。切换到 `strict` 或 `auto` 还会自动将其保存为 `~/.ante/settings.json` 的全局默认值；切换到 `yolo` 仅对当前会话生效，确保未来的新会话不会在无保护状态下静默启动。若确实想将 `yolo` 设为默认模式，请在 `/config` 或 `settings.json` 中设置。
 
 在 TUI 内恢复或回退会话时，会保留您当前使用的权限模式，包括仅在当前会话生效的 `yolo` 选择。从命令行恢复时，`--permission-mode` 或 `--yolo` 同样生效。客户端未指定模式时，Ante 使用当前设置。旧对话快照保存的模式不会覆盖这一选择。恢复时会重新加载当前设置中的权限规则。
 
@@ -79,10 +79,14 @@ ante --permission-mode auto "update docs and run tests"
 | `Glob` | Allow |
 | `Grep` | Allow |
 | `Agent` | Allow |
+| `AskUser` | Allow |
 | `TodoWrite` | Allow |
 | `WebFetch` | Ask |
 | `WebSearch` | Ask |
 | `ViewImage` | Allow |
+| MCP 工具 | Allow |
+
+`TodoWrite` 和 `ViewImage` 默认关闭；可通过 `--include-tools` 添加。除非有规则另行规定，MCP 工具无需确认即可运行；如需管控某个 MCP 工具，请添加指明该工具的 `ask` 或 `deny` 规则。
 
 在 `strict` 模式下，对于未配置规则的 Shell 命令，若属于经过安全审计的纯只读程序（包括仅由它们构建的管道或 `&&` / `||` / `;` 序列），Ante 会在最终回退阶段自动放行；任何包含重定向、命令替换或未知命令的调用仍会弹出提示。
 
@@ -159,7 +163,7 @@ Glob 模式 `safe-cmd:*` **不会**匹配 `safe-cmd --flag`。请使用 `safe-cm
 单命令通配符**不能**直接为多阶段复合命令担保。`Bash(npm run *)` 可以匹配 `npm run build`，但**绝不能**匹配 `npm run build && rm -rf /` 或 `npm run build | sh` —— `&&` / `||` / `;` / 管道序列中的每一个阶段都必须独立满足规则，防止通过命令拼接将未经授权的阶段夹带执行。
 :::
 
-格式错误的权限规则会被单独跳过，并在会话中提示 `Skipping invalid permission rule ...`。同一文件中的其他有效规则仍会正常加载。
+格式错误的权限规则会被单独跳过，并在会话中提示 `Skipping invalid permission rule ...`。同一文件中的其他有效规则和其他设置仍会正常加载，因此一条错误规则不会导致整个文件被隔离。
 
 ## 工具过滤与权限的区别 {#tool-filtering}
 
@@ -167,11 +171,18 @@ Glob 模式 `safe-cmd:*` **不会**匹配 `safe-cmd --flag`。请使用 `safe-cm
 # 精确指定基础工具集
 ante --tools Read,Glob,Grep -p "analyze the code"
 
+# 在默认（或 --tools）工具集之上添加默认关闭的工具
+ante --include-tools ViewImage -p "describe the screenshot"
+
 # 剔除指定工具
 ante --exclude-tools Bash,Write -p "read-only analysis"
 ```
 
-每个过滤参数接收一个逗号分隔的值并可重复使用；`--tools Read Glob` 这类空格分隔列表不被接受。在这些列表中接受 `Bash(cargo test *)` 匹配器语法，但仅会按工具名进行过滤 —— 仍保留整个 `Bash` 工具。若要精确控制工具允许运行的内容，请结合使用 `allow`/`ask`/`deny` 权限规则。
+`--exclude-tools` 优先于 `--tools` 和 `--include-tools`。
+
+每个过滤参数接收一个逗号分隔的值并可重复使用；`--tools Read Glob` 这类空格分隔列表不被接受。
+
+在这些列表中接受 `Bash(cargo test *)` 匹配器语法，但仅会按工具名进行过滤 —— 仍保留整个 `Bash` 工具。若要精确控制工具允许运行的内容，请结合使用 `allow`/`ask`/`deny` 权限规则。
 
 :::tip
 工具过滤（Filtering）与权限系统（Permissions）相互独立。工具过滤控制会话中**存在**哪些工具；权限系统控制已存在的工具**是否需要确认审批**。

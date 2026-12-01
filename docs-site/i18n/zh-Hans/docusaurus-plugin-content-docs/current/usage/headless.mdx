@@ -48,7 +48,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 |---|---|
 | `-p`, `--prompt <PROMPT>` | 要执行的任务提示词 |
 | `-m`, `--model <MODEL>` | 覆盖使用的模型名称 |
-| `--provider <PROVIDER>` | 覆盖 API 模型提供商（例如 `anthropic`、`openai`、`gemini`、`xai`、`openrouter`、`local`） |
+| `--provider <PROVIDER>` | 覆盖 API 模型提供商（例如 `anthropic`、`openai`、`gemini`、`xai`、`openrouter`） |
 | `--profile <NAME>` | 使用 `~/.ante/<name>.settings.json` 替代默认的 `settings.json`；也可通过环境变量 `ANTE_PROFILE` 指定；内置的 `bare` Profile 会禁用环境感知特性、技能、MCP 服务器、会话持久化与自动记忆 |
 | `--effort <LEVEL>` | 覆盖模型的[思考深度等级](/usage/models-and-thinking#effort)：`min`、`low`、`medium`、`high`、`xhigh` 或 `max` |
 | `--yolo` | 使用 `yolo` 权限模式，自动批准工具调用 |
@@ -68,7 +68,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `-r`, `--resume <SESSION_ID>` | 根据会话 ID 恢复之前保存的历史会话 |
 | `--session-save` / `--no-session-save` | 保存或跳过会话持久化（覆盖 `session_save` 设置）。使用 `--no-session-save` 时不写入记录快照；与 `--resume` 互斥 |
 | `--check` | 在主任务完成后自动执行一轮自我验证检查 |
-| `--offline-model [MODEL]` | 通过 `llama serve` 加载本地或验证模型并使用 `local` 提供商，退出时关闭路由器。接受路径、已发现的文件名或验证模型名称/URL；省略值则使用已保存的默认模型。与 `--model`、`--provider` 互斥 |
+| `--offline-model [MODEL]` | 通过 llama.cpp 运行[离线模型](/local/offline)：可传模型 ID、GGUF 路径或文件名，或 Hugging Face 上的 GGUF 文件。省略值时使用已保存的模型。引擎和模型缺失时会自动安装和下载。与 `--model`、`--provider` 互斥 |
 
 无头模式恢复会话时保留已保存的系统提示词及提示词模式；提示词参数只作用于全新会话。模型调用与 TUI 共用流式传输及空闲超时，即使选定输出格式只显示完整消息也是如此。
 
