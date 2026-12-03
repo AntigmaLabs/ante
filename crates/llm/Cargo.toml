@@ -1,19 +1,54 @@
 [package]
 name = "ante-llm"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
 rust-version = "1.88"
-description = "OpenAI-compatible provider and model profiles for agent runtimes"
+description = "Streaming LLM client for Anthropic, OpenAI, Gemini and Chat Completions servers, from the Ante coding agent"
 authors = ["Antigma Labs, Inc."]
 license = "Apache-2.0"
 repository = "https://github.com/AntigmaLabs/ante"
 homepage = "https://antigma.ai"
 documentation = "https://docs.rs/ante-llm"
-keywords = ["llm", "openai", "ai-agent", "agent-runtime"]
-categories = ["api-bindings"]
+keywords = ["llm", "anthropic", "openai", "gemini", "streaming"]
+categories = ["api-bindings", "asynchronous"]
 readme = "README.md"
 
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["rustls"]
+# TLS for the OpenAI Responses WebSocket transport (`wss://`). HTTP requests
+# use the caller's `reqwest::Client`, which brings its own TLS. `rustls`
+# selects its crypto provider (aws-lc-rs) explicitly, so it works whatever
+# else the consumer's dependency graph enables on rustls.
+rustls = ["tokio-tungstenite/rustls-tls-webpki-roots", "dep:rustls", "dep:webpki-roots"]
+native-tls = ["tokio-tungstenite/native-tls"]
+
 [dependencies]
-ante-protocol-shape = { version = "=0.4.1", path = "../protocol-shape" }
-serde = { version = "1.0", features = ["derive"] }
+ante-protocol-shape = { version = "=0.4.2", path = "../protocol-shape" }
+anyhow = "1.0"
+async-trait = "0.1"
+chrono = { version = "0.4", features = ["serde"] }
+eventsource-stream = "0.2"
+flate2 = "1"
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"], optional = true }
+serde = { version = "1.0", features = ["derive", "rc"] }
 serde_json = "1.0"
+sha2 = "0.11.0"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+tokio-tungstenite = "0.30"
+tokio-util = { version = "0.7.18", features = ["rt"] }
+tracing = "0.1"
+url = "2.5"
+webpki-roots = { version = "1.0.10", optional = true }
+zstd = { version = "0.14", default-features = false }
+
+[dev-dependencies]
+tempfile = "3.27"
+tokio = { version = "1", features = ["full", "test-util"] }
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
+wiremock = "0.6"

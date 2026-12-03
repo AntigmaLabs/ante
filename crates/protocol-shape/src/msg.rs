@@ -84,7 +84,7 @@ pub enum Op {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         exclude_tools: Option<Vec<String>>,
         /// A credential to pin for this resume, with the meaning of
-        /// `SessionRequest::credential`; absent uses configured precedence.
+        /// `SessionRequest::credential`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         credential: Option<String>,
         /// The permission mode for this resume, with the meaning of
@@ -232,6 +232,17 @@ pub enum Evt {
         /// Number of turn-loop steps attempted before the turn ended.
         #[serde(default)]
         steps: usize,
+    },
+    /// The turn is in a step that has no output to show yet, such as the
+    /// model reading a long prompt. `message` names the step; `percent`
+    /// (0–100) is how far along it is, absent while that is not known. Each
+    /// one replaces the last. A `percent` of 100 ends the step, and so does
+    /// the turn's next message, thinking or tool event, or `TurnEnd`. Never
+    /// part of a resume replay; a client may ignore it.
+    Progress {
+        message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        percent: Option<u8>,
     },
     UsageUpdate {
         usage: Usage,
@@ -499,7 +510,7 @@ pub struct SubagentMetadata {
     pub scope: Scope,
 }
 
-/// The resolved provider and its explicit credential choice.
+/// The resolved provider and the credential in use.
 /// The endpoint includes environment overrides. Model lists are published by
 /// `ante catalog`; unknown fields are ignored.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -508,11 +519,18 @@ pub struct ProviderSpec {
     pub id: String,
     pub display_name: String,
     pub base_url: String,
-    /// This provider's explicit credential choice, as a qualified reference
-    /// such as `oauth:antix/work`, never a token. Absent uses configured precedence.
+    /// The credential requests are sent with as of this announcement, as a
+    /// qualified reference such as `oauth:antix/work`, never a token: the
+    /// session's explicit choice when it has one, else the one configured
+    /// precedence resolves to. Absent when the provider needs none or none
+    /// is available.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credential: Option<String>,
 }
+
+/// The `credential` value that asks for configured precedence: no explicit
+/// choice, and no remembered one.
+pub const CREDENTIAL_AUTO: &str = "auto";
 
 /// A session's announced state: its identity and mutable settings
 /// (`SessionStart`, `SessionUpdated`) plus the capabilities it was equipped
@@ -561,8 +579,10 @@ pub struct SessionUpdate {
     pub provider: Option<String>,
     /// Pin a qualified credential reference on the resulting provider for this
     /// session. Refused if it is outside that provider's pool, unavailable, or
-    /// a turn is running. Absent keeps the current provider's choice; another
-    /// provider starts from configured precedence.
+    /// a turn is running. [`CREDENTIAL_AUTO`] drops the choice instead. Absent
+    /// keeps the current provider's choice; another provider starts from the
+    /// choice the user's settings remember for it while that is usable, else
+    /// from configured precedence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credential: Option<String>,
     /// Model change, taking effect on the next turn. The spec carries the
@@ -634,8 +654,10 @@ pub struct SessionRequest {
     pub provider: Option<String>,
     /// Pin a qualified credential reference on the session's provider from
     /// its first request, under the rules of `SessionUpdate::credential`: the
-    /// start is refused if it is outside that provider's pool or unavailable.
-    /// Absent uses configured precedence.
+    /// start is refused if it is outside that provider's pool or unavailable,
+    /// and [`CREDENTIAL_AUTO`] asks for configured precedence. Absent uses the
+    /// choice the user's settings remember for the provider while that is
+    /// usable, else configured precedence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credential: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1451,6 +1473,21 @@ mod tests {
         let decoded: SessionInfo = serde_json::from_value(json).unwrap();
         assert!(decoded.provider.credential.is_none());
         assert!(serde_json::to_value(decoded).unwrap()["provider"].get("credential").is_none());
+    }
+
+    #[test]
+    fn progress_omits_an_unknown_percent_on_the_wire() {
+        let known = Evt::Progress { message: "Reading prompt".into(), percent: Some(42) };
+        let json = serde_json::to_string(&known).unwrap();
+        assert_eq!(json, r#"{"Progress":{"message":"Reading prompt","percent":42}}"#);
+
+        let unknown = Evt::Progress { message: "Reading prompt".into(), percent: None };
+        let json = serde_json::to_string(&unknown).unwrap();
+        assert_eq!(json, r#"{"Progress":{"message":"Reading prompt"}}"#);
+        assert!(matches!(
+            serde_json::from_str::<Evt>(&json).unwrap(),
+            Evt::Progress { percent: None, .. }
+        ));
     }
 
     #[test]

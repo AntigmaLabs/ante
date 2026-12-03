@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.4.2 - 2026-12-03
+
+Ante's model layer is now open source: `ante-llm`, the client Ante uses for every model call, is published on crates.io. Offline models show their progress while they read a long prompt, and a credential you pick in `/providers` is remembered.
+
+### Added
+- Offline models show prompt-reading progress before the first token, instead of a bare "Running…" during a long uncached read
+- The credential you choose in `/providers` is saved to `settings.json` and survives relaunch, `/clear`, resume and provider switches. You can return to the configured order, and the session shows which credential it is using
+
+### Changed
+- Anthropic requests use the current API version (`2026-10-21`). The 5.5 models get system messages mid-conversation natively. Web search on Anthropic's own API filters results on the server. Tool-call input streams as it is generated for every Anthropic credential, not only the subscription
+- OpenRouter's Inkling models run folds with reasoning off
+- Ante leaves updates to the package manager when it cannot write beside its own binary (for example an AUR install as `/usr/bin/ante`): no update notice, and `ante update` no longer installs a second copy
+- Lower memory use when sending large requests, and one fewer model scan when choosing an offline model
+
+### Fixed
+- "request exceeds the context window" errors from OpenAI-compatible providers trigger compaction instead of ending the turn
+- Dependency updates
+
+### Crates
+- Public crates published as 0.4.2: ante-protocol-shape, ante-llm, ante-sdk
+- `ante-llm` is now the full model layer: streaming clients for Anthropic Messages, OpenAI Responses (HTTP or WebSocket), OpenAI Chat Completions and compatible servers, and Gemini. It replaces the profiles-only 0.4.1 API
+
 ## v0.4.1 - 2026-11-29
 
 Projects can bring their own MCP servers, which you can now manage with `ante mcp`. Folds and other background calls stop spending full reasoning budgets, and a crash during save can no longer delete a session.
