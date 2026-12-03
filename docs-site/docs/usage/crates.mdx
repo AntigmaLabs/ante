@@ -1,0 +1,78 @@
+---
+title: Rust Crates
+sidebar_label: "Rust Crates"
+description: "Ante's open-source Rust crates: ante-llm, the streaming model layer, plus ante-sdk and ante-protocol-shape"
+---
+
+Parts of Ante are published as Apache-2.0 crates. They are synced from the code Ante ships and versioned together with the app.
+
+| Crate | What it is for | Links |
+|---|---|---|
+| `ante-llm` | Ante's model layer: one request type and one event stream over Anthropic Messages, OpenAI Responses, OpenAI Chat Completions and Gemini | [crates.io](https://crates.io/crates/ante-llm) · [docs.rs](https://docs.rs/ante-llm) · [source](https://github.com/AntigmaLabs/ante/tree/main/crates/llm) |
+| `ante-sdk` | Rust client that drives Ante sessions over stdio, Unix sockets or WebSocket. See [SDK](/usage/sdk) | [crates.io](https://crates.io/crates/ante-sdk) · [docs.rs](https://docs.rs/ante-sdk) · [source](https://github.com/AntigmaLabs/ante/tree/main/crates/ante-sdk) |
+| `ante-protocol-shape` | The wire messages (`Op`, `Evt`) spoken by `ante serve`. See [Protocol Reference](/reference/protocol-reference) | [crates.io](https://crates.io/crates/ante-protocol-shape) · [docs.rs](https://docs.rs/ante-protocol-shape) · [source](https://github.com/AntigmaLabs/ante/tree/main/crates/protocol-shape) |
+
+## ante-llm
+
+`ante-llm` is the code Ante runs for every model call, in the released binary and in its public [Terminal-Bench runs](https://antigma.ai/eval). It is not a second implementation kept for the crate. It does not need Ante installed.
+
+| Wire format | Client |
+|---|---|
+| Anthropic Messages | `anthropic::Anthropic` |
+| OpenAI Responses, over HTTP streaming or a WebSocket | `openai::OpenAi` |
+| OpenAI Chat Completions and compatible servers | `openai_compatible::OpenAiCompatible` |
+| Gemini | `gemini::Gemini` |
+
+The Chat Completions client carries per-provider profiles for DeepSeek, GLM, Kimi, MiniMax, Qwen, OpenRouter and llama.cpp, so each gets its own reasoning parameters.
+
+### Example
+
+```bash
+cargo add ante-llm reqwest futures-util
+cargo add tokio --features macros,rt-multi-thread
+```
+
+```rust
+use ante_llm::auth::{AuthedClient, Placement};
+use ante_llm::client::{ChatClient, Client};
+use ante_llm::error::LlmError;
+use ante_llm::openai::{self, OpenAi};
+use ante_llm::types::{ChatRequest, StreamEvent};
+use futures_util::StreamExt;
+
+#[tokio::main]
+async fn main() -> Result<(), LlmError> {
+    let key = std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY");
+    let http = AuthedClient::static_key(reqwest::Client::new(), Placement::Bearer, key);
+    let client = OpenAi::new(Client::new(openai::BASE_URL, http));
+
+    let request = ChatRequest::new("gpt-6-luna")
+        .with_system("Answer in one line.")
+        .with_user_text("Say hello in five words.");
+
+    let mut stream = client.stream_chat(request).await?;
+    while let Some(event) = stream.next().await {
+        match event? {
+            StreamEvent::TextDelta(text) => print!("{text}"),
+            StreamEvent::MessageStop { usage, .. } => {
+                println!("\n{} output tokens", usage.output_tokens)
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+```
+
+`client.chat(request)` returns the same call as one complete response. The other providers follow the same pattern: `anthropic::Anthropic` with `anthropic::BASE_URL` and `Placement::Header("x-api-key".into())`, `gemini::Gemini` with `gemini::BASE_URL` and `Placement::Header("x-goog-api-key".into())`, and `openai_compatible::OpenAiCompatible` with any Chat Completions server's base URL. A local server needs no key: build the client with `AuthedClient::unauthenticated`. A credential that changes, such as an OAuth token, is a `TokenSource` passed to `AuthedClient::new`.
+
+### What it handles
+
+- **Streaming with one idle timeout.** Every call streams. One timeout covers opening the stream and silence between reads, so a provider that accepts a request and never answers still fails.
+- **Errors by remedy.** `LlmErrorKind` says what a failure calls for (rate limited, overloaded, context overflow, bad credential, out of quota, blocked by policy) in the same terms for every provider. The provider's own status, code and message stay on the error.
+- **Compressed uploads.** Requests of 16 KiB or more go gzip-compressed to Anthropic Messages and zstd-compressed to OpenAI Responses.
+- **Reasoning.** One `effort` setting maps onto each provider's levels, and reasoning a provider needs back on the next call (signatures, encrypted content) is replayed.
+- **Credentials.** A `TokenSource` gets one chance to recover when the server rejects a token, such as an OAuth refresh.
+- **Tools.** `normalize_tool_schema` rewrites a JSON Schema into the subset every provider accepts. Arguments that are not valid JSON arrive as `malformed_args` instead of losing the turn.
+
+It leaves the prompt, conversation store, context budget, compaction, turn-level retry, and model choice to the caller. Ante is one answer to all of those. The [crate README](https://github.com/AntigmaLabs/ante/tree/main/crates/llm) has the full list.

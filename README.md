@@ -27,7 +27,8 @@ ante --offline-model qwen3.8-27b -p "add error handling"        # zero API keys,
 ```
 
 > **Already using Claude Code or Codex?** Give them the [`ante` skill](curated/skills/ante/SKILL.md) for cross-model second opinions or to [keep sensitive files local](#keep-sensitive-data-local).  
-> **For AI agents:** [`llms.txt`](https://docs.antigma.ai/llms.txt) · [`llms-full.txt`](https://docs.antigma.ai/llms-full.txt) · [`SKILL.md`](curated/skills/ante/SKILL.md)
+> **For AI agents:** [`llms.txt`](https://docs.antigma.ai/llms.txt) · [`llms-full.txt`](https://docs.antigma.ai/llms-full.txt) · [`SKILL.md`](curated/skills/ante/SKILL.md)  
+> **For Rust developers:** Ante's model layer is open source as [`ante-llm`](crates/llm): streaming clients for Anthropic, OpenAI, Gemini and Chat Completions servers, the same code behind our Terminal-Bench runs.
 
 We care about **the harness, not a co-trained model or a secret prompt**. The harness and the model are a dynamic duo: they should evolve together without being bound together, and prompts belong to the user. In Ante, [one settings profile](#one-binary-many-agents) can define the whole agent, replacement system prompt included.
 
@@ -287,7 +288,7 @@ A profile replaces the settings file (omitted keys fall back to defaults; explic
   - [`crates/ante-sdk`](crates/ante-sdk) — Async Rust SDK for controlling Ante over stdio or Unix domain sockets.
 - **Core Primitives:**
   - [`crates/exec`](crates/exec) — Bounded async process execution.
-  - [`crates/llm`](crates/llm) — LLM provider profiles and shared primitives.
+  - [`crates/llm`](crates/llm) — Streaming LLM client for Anthropic, OpenAI, Gemini and Chat Completions servers ([`ante-llm`](https://crates.io/crates/ante-llm)).
 - **Evaluation:**
   - [`ante-harbor/`](ante-harbor) — Harbor agent adapter behind our [Terminal-Bench results](https://antigma.ai/eval).
 - **Profiles, Skills & Docs:**
