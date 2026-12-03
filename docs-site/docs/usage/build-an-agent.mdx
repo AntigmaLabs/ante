@@ -1,0 +1,103 @@
+---
+title: Build an Agent with ante-llm
+sidebar_label: "Build an Agent"
+description: "Pick the layer of Ante you build on, then write a coding agent loop in one file with ante-llm"
+---
+
+Ante is opening up in layers, so you can build on the one that fits and leave the rest to us. The crates behind the bottom two layers are Apache-2.0 and are the same code the `ante` binary runs, not copies kept for the public.
+
+| Layer | You write | Ante handles | Start from |
+|---|---|---|---|
+| The whole agent | Prompts, settings and skills | Everything else | [Profiles](/configuration/profiles), [`curated/`](https://github.com/AntigmaLabs/ante/tree/main/curated) |
+| The runtime | Your interface: a TUI, a bot, an editor | The agent loop, tools, approvals, context, providers | [SDK](/usage/sdk), [`mini-tui`](https://github.com/AntigmaLabs/ante/tree/main/examples/mini-tui) |
+| The model layer | The agent loop and its tools | Model calls on four wire formats | [`ante-llm`](/usage/crates), [`mini-ante`](https://github.com/AntigmaLabs/ante/tree/main/examples/mini-ante) |
+
+This page is about the bottom layer. [`mini-ante`](https://github.com/AntigmaLabs/ante/tree/main/examples/mini-ante) is a coding agent in one file, about 200 lines: a model, three tools, and the loop between them.
+
+## Run it
+
+```bash
+git clone https://github.com/AntigmaLabs/ante
+cd ante
+ANTHROPIC_API_KEY=... cargo run --manifest-path examples/mini-ante/Cargo.toml -- "what does mini-tui do?"
+```
+
+It works in the directory you run it from. Set `OPENAI_API_KEY` or `GEMINI_API_KEY` instead to use those providers, or `LLM_BASE_URL` for any Chat Completions server, such as a local llama.cpp. `MODEL` picks the model.
+
+## The loop
+
+An agent loop is short: call the model, run the tools it asks for, send back the results, and repeat until it answers without asking for any.
+
+```rust
+let mut request =
+    ChatRequest::new(model).with_system(SYSTEM).with_tools(tools()).with_user_text(task);
+
+for _ in 0..MAX_STEPS {
+    // 1. Call the model, printing text as it streams in.
+    let stream = client.stream_chat(request.clone()).await?;
+    let response = streaming::collect(stream, |event| {
+        if let StreamEvent::TextDelta(text) = event {
+            print!("{text}");
+            let _ = std::io::stdout().flush();
+        }
+    })
+    .await
+    .into_result()?;
+
+    // 2. Keep the model's message as it came back. It can carry
+    //    reasoning the provider needs replayed on the next call.
+    let calls: Vec<ToolUse> = response.message.content.tool_uses().cloned().collect();
+    request = request.with_message(response.message);
+
+    // 3. No tool calls means the model is done.
+    if calls.is_empty() {
+        println!();
+        return Ok(());
+    }
+
+    // 4. Run every call and answer them all in one user message.
+    let mut results = Vec::new();
+    for call in &calls {
+        results.push(ContentPart::ToolResult(run_tool(call).await));
+    }
+    request = request.with_message(Message::user(Content::Parts(results)));
+}
+```
+
+`ChatRequest` carries the whole conversation, and each step appends to it. `streaming::collect` drains the stream into a complete message while the callback sees every event, so the reply prints as it arrives.
+
+The same loop drives Anthropic, OpenAI, Gemini, or a local server. `client` is a `dyn ChatClient`, and the wire format is the client's concern:
+
+```rust
+let auth = AuthedClient::static_key(http, Placement::Header("x-api-key".into()), key);
+let client = Anthropic::new(Client::new(anthropic::BASE_URL, auth));
+```
+
+## The parts that usually go wrong
+
+These are the places a hand-rolled loop tends to break, and what `ante-llm` does about each:
+
+- **Reasoning replay.** Some providers need their reasoning, signatures or encrypted content, back on the next call. Pushing `response.message` back as it came keeps it.
+- **Malformed tool arguments.** A model sometimes sends arguments that are not JSON. They arrive on `call.malformed_args` instead of failing the stream, and `mini-ante` returns them as an error result so the model can try again:
+
+  ```rust
+  let outcome = if let Some(bad) = &call.malformed_args {
+      Err(format!("arguments were not valid JSON: {}", bad.error))
+  } else { /* run the tool */ };
+  ```
+
+- **Tool schemas.** Providers accept different subsets of JSON Schema. `normalize_tool_schema` rewrites one schema into the subset all of them accept.
+- **Silent providers.** One idle timeout covers opening the stream and every gap between reads, so a provider that accepts a request and never answers still fails.
+- **Errors.** `LlmError` classifies a failure the same way for every provider: rate limited, overloaded, context window exceeded, authentication error, quota exceeded. A bad key prints `error: authentication error: ...` whichever provider you use.
+
+## Where to take it
+
+`mini-ante` leaves out what makes an agent hold up over a long task: permissions beyond a y/N prompt, a context budget and compaction, sessions you can resume, and retrying a whole turn. Ante is our answer to each of those. If you would rather write them yourself, start here.
+
+## Build it with us
+
+- **Show what you built.** Post it in [Show and tell](https://github.com/AntigmaLabs/ante/discussions/categories/show-and-tell).
+- **Send an example.** A PR to [`examples/`](https://github.com/AntigmaLabs/ante/tree/main/examples) is merged in this repository.
+- **Improve `ante-llm`.** Open an [issue](https://github.com/AntigmaLabs/ante/issues/new/choose) or a PR against [`crates/llm`](https://github.com/AntigmaLabs/ante/tree/main/crates/llm). A maintainer ports crate PRs to the source repository, and the fix ships in the next release of both the crate and Ante.
+
+See [CONTRIBUTING.md](https://github.com/AntigmaLabs/ante/blob/main/CONTRIBUTING.md) for how PRs are reviewed.

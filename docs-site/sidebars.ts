@@ -103,7 +103,7 @@ const sidebars: SidebarsConfig = {
       className: 'sidebar-section sidebar-section--api',
       link: { type: 'generated-index' },
       collapsed: true,
-      items: ['usage/headless', 'usage/serve', 'usage/sdk', 'usage/crates', 'usage/gateway'],
+      items: ['usage/headless', 'usage/serve', 'usage/sdk', 'usage/crates', 'usage/build-an-agent', 'usage/gateway'],
     },
     {
       type: 'category',

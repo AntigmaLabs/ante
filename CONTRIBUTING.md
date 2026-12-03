@@ -41,7 +41,7 @@ uv run --no-project --python 3.12 --with "harbor==0.27.0" \
   python -m unittest discover -s ante-harbor -p "test_*.py" -v
 ```
 
-Docs site, on Node 24. When you change a page, update its `zh-Hans` translation under `docs-site/i18n/` too.
+Docs site, on Node 24:
 
 ```sh
 cd docs-site

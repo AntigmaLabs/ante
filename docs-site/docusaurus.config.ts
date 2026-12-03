@@ -165,7 +165,8 @@ const config: Config = {
       {
         title: 'Ante',
         description:
-          'Ante is a ghost in your shell: self-contained, self-organizing, benchmarked in public.',
+          'Ante is a ghost in your shell: self-contained, self-organizing, benchmarked in public. ' +
+          'Build on it at any layer: profiles and skills, the runtime via ante-sdk, or the model layer via ante-llm.',
         // Mirrors the docs preset's routeBasePath: '/' — without this the
         // plugin assumes docs are served under /docs and mislinks the root page.
         docsDir: [{ path: 'docs', routeBasePath: '/' }],

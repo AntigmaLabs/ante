@@ -53,6 +53,9 @@ jobs:
           - crate: mini-tui
             manifest: examples/mini-tui/Cargo.toml
             workspace: examples/mini-tui
+          - crate: mini-ante
+            manifest: examples/mini-ante/Cargo.toml
+            workspace: examples/mini-ante
 
     steps:
       - uses: actions/checkout@v7

@@ -28,7 +28,7 @@ ante --offline-model qwen3.8-27b -p "add error handling"        # zero API keys,
 
 > **Already using Claude Code or Codex?** Give them the [`ante` skill](curated/skills/ante/SKILL.md) for cross-model second opinions or to [keep sensitive files local](#keep-sensitive-data-local).  
 > **For AI agents:** [`llms.txt`](https://docs.antigma.ai/llms.txt) · [`llms-full.txt`](https://docs.antigma.ai/llms-full.txt) · [`SKILL.md`](curated/skills/ante/SKILL.md)  
-> **For Rust developers:** Ante's model layer is open source as [`ante-llm`](crates/llm): streaming clients for Anthropic, OpenAI, Gemini and Chat Completions servers, the same code behind our Terminal-Bench runs.
+> **Build on any layer:** [profiles & skills](curated) to shape the whole agent · [`ante-sdk`](crates/ante-sdk) to drive the runtime from your own interface · [`ante-llm`](crates/llm) to write your own loop on Ante's model layer · [how to pick →](https://docs.antigma.ai/usage/build-an-agent)
 
 We care about **the harness, not a co-trained model or a secret prompt**. The harness and the model are a dynamic duo: they should evolve together without being bound together, and prompts belong to the user. In Ante, [one settings profile](#one-binary-many-agents) can define the whole agent, replacement system prompt included.
 
@@ -294,9 +294,10 @@ A profile replaces the settings file (omitted keys fall back to defaults; explic
 - **Profiles, Skills & Docs:**
   - [`curated/`](curated) — Reusable settings profiles (`pi`, `plan`, `rea`, web-search MCPs) and Agent Skills (`ante`, `harbor`, `simplify`).
   - [`docs-site/`](docs-site) — Source for [docs.antigma.ai](https://docs.antigma.ai).
-- **Examples** (built on the published [`ante-sdk`](https://crates.io/crates/ante-sdk)):
-  - [`examples/mini-tui`](examples/mini-tui) — One-file chat TUI: a starting point for your own harness.
-  - [`examples/ante-gateway`](examples/ante-gateway) — Slack and Discord gateway for Ante.
+- **Examples:**
+  - [`examples/mini-tui`](examples/mini-tui) — One-file chat TUI on [`ante-sdk`](https://crates.io/crates/ante-sdk): a starting point for your own harness.
+  - [`examples/ante-gateway`](examples/ante-gateway) — Slack and Discord gateway for Ante, on `ante-sdk`.
+  - [`examples/mini-ante`](examples/mini-ante) — One-file coding agent loop on [`ante-llm`](https://crates.io/crates/ante-llm): own the loop, keep Ante's model layer.
 
 ### Installing the companion apps
 
