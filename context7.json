@@ -1,0 +1,28 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Ante",
+  "description": "Self-contained Rust terminal coding agent with native local inference, a JSONL server protocol, an ACP server for editors, and the ante-sdk and ante-llm crates.",
+  "folders": [
+    "docs-site/docs",
+    "crates",
+    "ante-acp",
+    "examples",
+    "curated"
+  ],
+  "excludeFolders": [
+    "docs-site/i18n",
+    "docs-site/src",
+    "docs-site/static",
+    "ante-harbor"
+  ],
+  "excludeFiles": [
+    "CHANGELOG.md"
+  ],
+  "rules": [
+    "Install Ante with `curl -fsSL https://ante.run/install.sh | bash`; the binary lands in `~/.ante/bin`.",
+    "Run a one-shot task headlessly with `ante -p \"<task>\"`; run fully offline with `ante --offline-model <model>`.",
+    "Drive Ante from your own program over the JSONL protocol of `ante serve` with the `ante-sdk` crate; use `ante-llm` only when you want your own agent loop on Ante's model layer.",
+    "Use Ante from Zed or JetBrains through the Agent Client Protocol with `ante acp` (install `ante-acp` with `cargo install ante-acp`).",
+    "Configure providers and models in catalog.json (see docs-site/docs/reference/catalog-reference.mdx); store an API key with `ante auth add <provider>` or sign in with `ante auth login anthropic|openai|antix`. Never put a plain key in catalog.json."
+  ]
+}

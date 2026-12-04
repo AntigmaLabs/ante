@@ -7,6 +7,7 @@
   <a href="https://antigma.ai/eval"><img src="https://img.shields.io/badge/Terminal--Bench_4.1-live_results-2ea44f?logo=speedtest&logoColor=white" /></a>
   <a href="https://docs.antigma.ai"><img src="https://img.shields.io/badge/Docs-docs.antigma.ai-orange?logo=safari&logoColor=white" /></a>
   <a href="https://docs.antigma.ai/llms.txt"><img src="https://img.shields.io/badge/AI_Docs-llms.txt-0a7ea4" /></a>
+  <a href="https://deepwiki.com/AntigmaLabs/ante"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
   <a href="https://discord.gg/CbAsUR434B"><img src="https://img.shields.io/badge/Discord-Join%20Us-5865F2?logo=discord&logoColor=white" /></a>
 </p>
 

@@ -1,0 +1,22 @@
+{
+  "repo_notes": [
+    {
+      "content": "This repository holds the open-source parts of Ante: the Rust crates (protocol-shape, ante-sdk, llm, exec), the ACP server ante-acp, the Slack and Discord gateway example, curated profiles and skills, and the docs site. The `ante` agent binary itself is closed source and distributed under BINARY-TERMS.md, so describe its behavior from docs-site/docs rather than inferring internals. crates/, ante-harbor/ and CHANGELOG.md are synced from internal repositories."
+    }
+  ],
+  "pages": [
+    { "title": "Overview", "purpose": "What Ante is, how to install it, and how the open crates, ACP server, gateway and docs relate to the closed agent binary." },
+    { "title": "Getting Started", "purpose": "Installation, first run, headless `-p` mode, providers and API keys, based on docs-site/docs/start and docs-site/docs/usage." },
+    { "title": "Configuration and Model Catalog", "purpose": "Preferences, profiles, provider catalog entries and authentication, based on docs-site/docs/configuration and docs-site/docs/reference." },
+    { "title": "Local and Offline Inference", "purpose": "The built-in llama.cpp-based engine, `--offline-model`, `ante offline` commands and adaptive context, based on docs-site/docs/local." },
+    { "title": "Server Protocol and protocol-shape", "purpose": "The JSONL protocol spoken by `ante serve` and its wire types in crates/protocol-shape." },
+    { "title": "ante-sdk", "purpose": "Driving the Ante runtime over stdio or Unix sockets from Rust with crates/ante-sdk, with examples/mini-tui as the reference harness." },
+    { "title": "ante-llm", "purpose": "The streaming LLM client in crates/llm: Anthropic, OpenAI, Gemini and Chat Completions servers, OpenAI-compatible provider profiles, and examples/mini-ante." },
+    { "title": "ante-exec", "purpose": "Bounded async process execution in crates/exec." },
+    { "title": "ACP Server", "purpose": "How ante-acp bridges the Agent Client Protocol to `ante serve` for Zed and JetBrains: sessions, prompts, tool rendering and permission prompts." },
+    { "title": "Gateway Example", "purpose": "Running Ante from Slack and Discord with examples/ante-gateway." },
+    { "title": "Curated Profiles and Skills", "purpose": "The profiles and skills under curated/, including the `ante` skill for other coding agents." },
+    { "title": "Extending Ante", "purpose": "MCP servers, skills and building agents on Ante, based on docs-site/docs/extend and docs-site/docs/usage/build-an-agent." },
+    { "title": "Benchmarks and Evaluation", "purpose": "Terminal-Bench results and the ante-harbor adapter." }
+  ]
+}
