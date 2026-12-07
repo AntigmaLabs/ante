@@ -48,7 +48,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `-p`, `--prompt <PROMPT>` | The prompt to run |
 | `-m`, `--model <MODEL>` | Override the model name |
 | `--provider <PROVIDER>` | Override the API provider (e.g. `anthropic`, `openai`, `gemini`, `xai`, `openrouter`) |
-| `--profile <NAME>` | Process-wide selection of an existing `~/.ante/<name>.settings.json`; `ANTE_PROFILE` is equivalent, an unknown name falls back to `settings.json`, and the built-in `bare` profile disables ambient features, skills, MCP servers, session saving, and auto-memory |
+| `--profile <NAME>` | Process-wide selection of an existing `~/.ante/<name>.settings.json`; `ANTE_PROFILE` is equivalent, an unknown name falls back to `settings.json`, and the built-in `bare` profile disables ambient features, skills, session saving, and auto-memory |
 | `--effort <LEVEL>` | Override the model's [effort level](/usage/models-and-thinking#effort): `min`, `low`, `medium`, `high`, `xhigh`, or `max` |
 | `--yolo` | Use `yolo` permission mode, auto-approving tool calls |
 | `--permission-mode <MODE>` | Use `strict`, `auto`, or `yolo`. Headless defaults to `yolo`; under `strict` or `auto`, a call that would require an interactive approval is denied immediately instead of pausing forever |

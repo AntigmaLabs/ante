@@ -77,7 +77,7 @@ ante --provider together --model moonshotai/Kimi-K2-Instruct
 ]
 ```
 
-若请求的档位低于所有可用档位，则取最低档；介于两档之间时取较低档。支持 `min` 的模型在 Responses API 中发送 `none`，在 Gemini API 中发送 `MINIMAL`。
+若请求的档位低于所有可用档位，则取最低档；介于两档之间时取较低档。支持 `min` 的模型在 Responses API 中发送 `none`，在 Gemini API 中发送 `MINIMAL`。 通用 OpenAI 兼容端点将 `min` 发送为 `reasoning_effort: "low"`，选择器不将它列为单独级别。非推理模型请设置 `"supported_efforts": []`，以省略推理字段。
 
 空列表（`"supported_efforts": []`）表示该模型完全不接受思考深度设置。端点没有报告支持档位的标准 API；不确定时可让 `/add-provider` 自动探测。
 
@@ -283,7 +283,7 @@ ANTE_OPENAI_TRANSPORT=websocket_auto ante --provider openai --model gpt-6-luna
 | `extra_body` | — | 合并到每个 Chat 和 Streaming 请求体顶层的专属 JSON 字段（参见[额外请求字段](#extra-request-fields)）。字符串值支持[模板](#templates) |
 | `thinking_display` | — | 可读推理输出：`off`、`concise` 或 `detailed`，与思考深度独立（参见[推理显示](#thinking-display)） |
 | `max_request_images` | — | 非负整数，限制该提供商所有模型的每次请求图片数。保留最新图片，将较早图片替换为文本标记；`0` 表示不发送图片，`null` 清除上限。参见[请求图片上限](#request-image-limits)。自 v0.3.2 起可用 |
-| `supports_web_search` | 设为 `true` 时，会话默认提供 `WebSearch`。提供商端点需支持相应搜索请求。新提供商默认关闭。网关仅支持聊天时的配置示例见 [DeepSeek](#deepseek)。 |
+| `supports_web_search` | — | 设为 `true` 时，会话默认提供 `WebSearch`。提供商端点需支持相应搜索请求。新提供商默认关闭。网关仅支持聊天时的配置示例见 [DeepSeek](#deepseek)。 |
 | `preferred_models` | — | 在选择器中展示并作为默认模型的推荐列表（参见[模型字段](#model-fields)）。对于内置提供商，匹配的模型 ID 会被合并修改，新 ID 会被追加；省略时保持内置列表不变 |
 | `stream_idle_timeout_secs` | — | 超时秒数，默认 `300`。打开流时，响应头、错误响应体、OAuth 刷新、传输重试与退避，以及 WebSocket 到 HTTP 的回退共用一次预算；非流式 HTTP 调用还需在此预算内读完响应体。流建立后，同一时长限制连续静默，每次底层读取均重置计时，包括 keepalive、生命周期事件和工具参数片段。所有模型生成调用（包括压缩、目标判定和环境提示）都使用流式传输。慢速本地或代理端点可调高该值，需更快发现停滞时可调低。 |
 
@@ -311,15 +311,14 @@ ANTE_OPENAI_TRANSPORT=websocket_auto ante --provider openai --model gpt-6-luna
 }
 ```
 
-针对内置提供商，仅需填写希望修改的字段。设置的 `credential` 会整体替换预设列表。将 Anthropic 指向无需密钥的本地代理，并去掉内置的 beta 请求头：
+针对内置提供商，仅需填写希望修改的字段。设置的 `credential` 会整体替换预设列表。将 Anthropic 指向无需密钥的本地代理：
 
 ```json title="~/.ante/catalog.json"
 {
   "providers": {
     "anthropic": {
       "base_url": "http://localhost:8080/v1",
-      "credential": null,
-      "headers": { "anthropic-beta": null }
+      "credential": null
     }
   }
 }
@@ -352,13 +351,17 @@ ANTE_OPENAI_TRANSPORT=websocket_auto ante --provider openai --model gpt-6-luna
 }
 ```
 
-Ante 按请求顺序保留最新图片，并将较早的图片替换为文本，说明其因提供商图片上限而被省略。四种通信协议格式均在发送请求前应用这一限制，已保存的对话仍保留图片。设置为 `0` 可停止发送所有图片。内置预设没有上限；省略字段保留提供商已有设置，`null` 清除上限。修改目录后需重启 Ante。
+Ante 按请求顺序保留最新图片，并将较早的图片替换为文本，说明其因提供商图片上限而被省略。四种通信协议格式均在发送请求前应用这一限制，已保存的对话仍保留图片。设置为 `0` 可停止发送所有图片。原生 MiniMax 预设最多发送最新的 200 张图片，其他内置预设不设上限。省略字段保留提供商已有设置，`null` 清除上限。修改目录后需重启 Ante。
 
 达到上限后，每张新图片都可能使发送请求中的较早消息有一张图片被替换。这会改变提示词前缀，可能降低从该位置开始的缓存复用率。
 
+### Anthropic API 行为 {#anthropic-api-behavior}
+
+Anthropic 协议使用 API 版本 `2026-10-21`。Claude 5.5 模型原生接收对话中的系统消息，不支持此功能的模型在需要时接收提醒文本。API 密钥与订阅凭据均支持工具输入流式传输。Anthropic 自有 API 的搜索使用服务端结果筛选。
+
 ### Anthropic 提示词缓存 {#anthropic-prompt-caching}
 
-使用 `AnthropicMessage` 协议时，Ante 会自动在最后一个工具定义和最后一个系统提示词块上标记临时缓存，与对话缓存分开处理。工具与系统提示词相同的会话可以跨项目目录复用这些前缀；环境信息与记忆索引通过独立的对话上下文提供。无需添加目录配置即可启用这一行为。
+使用 `AnthropicMessage` 协议时，Ante 会自动在最后一个工具定义和最后一个系统提示词块上标记临时缓存，与对话缓存分开处理。工具与系统提示词相同的会话可以跨项目目录复用这些前缀；环境信息与记忆索引通过独立的对话上下文提供。有人参与的会话请求一小时缓存有效期，无头运行与子智能体请求五分钟。无需添加目录配置即可启用这一行为。
 
 ### OpenAI Responses 缓存与推理续接 {#openai-responses-caching}
 
@@ -428,7 +431,7 @@ Skipped 1 entry in ~/.ante/catalog.json:
 | `oauth:PROFILE` | 通过 `ante auth login PROFILE` 完成的登录。`PROFILE` 为 `anthropic`、`openai`、`antix`，或您的某个 [`oauth_profiles`](#oauth-profiles)。 |
 | `helper:NAME` | [`helpers`](#helpers) 中某个命令的输出。 |
 
-- **列表**按顺序尝试，发送第一个有值的引用。在 `/providers` 中可为当前会话改选其他引用。
+- **列表**按顺序尝试，发送第一个有值的引用。在 `/providers` 中可改选并记住其他引用，或选择 `auto` 恢复配置顺序。选择保存在用户设置的 `providers.<id>.credential`；已保存的选择不可用时回退到配置顺序。
 - **省略**时，新增提供商的 `credential` 读取 `secret:<提供商 key>`，因此只需运行 `ante auth add <提供商 key>` 即可完成配置。
 - **`null`** 表示不发送凭据。
 - **拒绝明文密钥。** `"credential": "sk-..."` 会报错，以免密钥出现在 `catalog.json` 中。请用 `ante auth add` 存储，并以 `secret:NAME` 引用。
@@ -512,7 +515,7 @@ OAuth Profile 是一次登录的配置方案。内置的有 `anthropic`、`opena
 | `display_name` | 友好展示名称 |
 | `description` | 在模型选择器中展示的简短说明 |
 | `temperature` | 采样温度。Anthropic Messages 在思考开启时要求为 `1`，Claude Haiku 5.5 始终要求为 `1`。Responses API 在推理关闭（`none`）或未设置推理时发送配置的温度，启用推理时省略该参数。 Gemini 协议不发送温度等采样参数。 |
-| `max_tokens` | 单轮最大输出 Token 数。在需要显式思考预算的 `AnthropicMessage` 提供商上，设置思考等级时必须大于 1024 —— API 的最低预算要求 |
+| `max_tokens` | 单轮最大输出 Token 数。`AnthropicMessage` 协议中的 `glm-` 模型在启用思考时使用 Token 预算，要求 `max_tokens` 大于 1024。其他模型采用自适应思考，不设置显式预算（Sonnet 5.5 的最低档使用 between-tools 思考） |
 | `stop_sequences` | 停止生成的标记字符串列表 |
 | `context_limit` | 上下文窗口上限（Token 数） |
 | `compact_at` | 开始自动压缩时的上下文占用量（Token 数）。默认值和上限均为 `context_limit` 的 90%；压缩目标随之按比例缩小。内置 Gemini 4 模型设为 `500000`。该值不做校验：设得过低会导致每一步都进行压缩。 |

@@ -38,6 +38,7 @@ Ante persists configuration and state on the local filesystem. This page is a re
 | `~/.ante/installation-id` | Installation label written when Ante first initializes telemetry export. To reset or customize it, see [Identity](/configuration/preference#identity). |
 | `AGENTS.md` | Project instructions injected alongside global instructions (`CLAUDE.md` as a fallback) |
 | `.ante/settings.json` | [Project settings](/configuration/preference#project-settings) layered over the user's, resolved from the nearest ancestor of the session directory |
+| `.mcp.json` | Project MCP servers in `mcpServers` format; found independently in the nearest ancestor of the session directory |
 | `.ante/` | Project-local configuration (skills, sub-agents) |
 | `.agents/`, `.claude/` | Additional project-local skill/sub-agent directories |
 
@@ -68,8 +69,8 @@ Stores user preferences. All fields are optional.
     "claude-sonnet-5-5": "medium",
     "gpt-6.1-sol": "high"
   },
-  "provider_model": {
-    "anthropic": "claude-sonnet-5-5"
+  "providers": {
+    "anthropic": { "model": "claude-sonnet-5-5" }
   },
   "mcp_servers": {
     "filesystem": {
@@ -82,7 +83,7 @@ Stores user preferences. All fields are optional.
 
 Named profile files have the same schema but replace `settings.json` wholesale for that run; they do not inherit missing values from it. See [Profiles](/configuration/profiles) for profile behavior and [Preferences](/configuration/preference) for the full field reference.
 
-A project's `.ante/settings.json` uses the same schema but *layers* over the user file: only the keys it sets are overridden. As repository content it may pin or narrow only, so `permission_mode`, `permissions.allow`, `mcp_servers`, `system_prompt`, `model`, and `provider` are dropped with a notice. See [Project settings](/configuration/preference#project-settings).
+A project's `.ante/settings.json` layers session settings over the user file, including MCP servers, permission rules and mode, and system prompts. `model`, `provider`, `providers`, UI settings, and offline device settings remain per user. The nearest `.mcp.json` supplies additional servers; `.ante/settings.json` wins on name collisions. See [Project settings](/configuration/preference#project-settings).
 
 ## Saved conversations
 

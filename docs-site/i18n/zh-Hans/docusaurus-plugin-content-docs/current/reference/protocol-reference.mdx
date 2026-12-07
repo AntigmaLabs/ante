@@ -119,8 +119,8 @@ Project (项目)
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `model` | `string?` | 模型名称（如 `"claude-sonnet-5-5"`）；`null` 使用主机默认值 |
-| `provider` | `string?` | 提供商名称（如 `"anthropic"`、`"openai"`、`"gemini"`、`"xai"`、`"openrouter"`、`"local"`）；`null` 使用主机默认值 |
-| `credential` | `string?` | 从首次请求起固定一个[凭据引用](/reference/catalog-reference#credentials)，例如在 `anthropic-subscription` 上使用 `"oauth:anthropic/work"`。引用格式无效、不可用或不被提供商接受时，启动会被拒绝。省略或为 `null` 时按已配置的凭据优先级选择。自 v0.3.1 起可用 |
+| `provider` | `string?` | 提供商名称（如 `"anthropic"`、`"openai"`、`"gemini"`、`"xai"`、`"openrouter"`、`"offline"`）；`null` 使用主机默认值 |
+| `credential` | `string?` | 从首次请求起固定一个[凭据引用](/reference/catalog-reference#credentials)。显式引用无效、不可用或不被接受时拒绝启动。省略或为 `null` 时使用可用的 `providers.<id>.credential`，否则按配置优先级选择。`"auto"` 跳过已保存的选择，使用配置优先级 |
 | `permission_mode` | `PermissionMode?` | 工具审批模式：`"strict"`、`"auto"` 或 `"yolo"`；`null` 使用主机默认值 |
 | `system_prompt` | `string?` | 完全覆盖默认系统提示词 |
 | `append_system_prompt` | `string?` | 向默认系统提示词末尾追加内容 |
@@ -141,7 +141,7 @@ Project (项目)
 
 `SessionRequest` 在 `v0.preview.92` 中取代旧名称 `SessionOverrides`。JSON 字段名保持不变，但对 `StartSession` 而言，缺省值现在只有一个明确含义：立即解析主机默认值，而不是“保留上一会话不变”。实现 `/clear` 的客户端应自行保留并重新发送其请求，同时合并用户做过的模型或权限模式变更；协议中没有独立的重启操作。
 
-使用 [`ante auth list --json`](/reference/cli-reference#json-credential-inventory) 可查看已存储的凭据引用及接受它们的提供商。固定凭据仅作用于当前会话，不随对话保存；恢复时需再次传入引用。引用被拒绝时不会回退到其他凭据。
+使用 [`ante auth list --json`](/reference/cli-reference#json-credential-inventory) 查看已保存的引用及接受它们的提供商。协议中的固定选择只作用于当前会话，不随对话保存，主机也不会将其写入设置。客户端若需在恢复时使用同一凭据，应再次传入引用。TUI 会另行将确认过的选择保存为 `providers.<id>.credential`。显式引用被拒绝时不会回退；不可用的已保存选择则会回退。`"auto"` 与已保存选择的行为自 v0.4.2 起可用。
 
 #### 根据交接摘要继续 {#rollover}
 
@@ -188,7 +188,7 @@ Project (项目)
 | `model` | `ModelSpec?` | 要使用的新模型规格。携带完整请求参数（包含 `effort`）：设置的 `effort` 将覆盖目录默认值；未设置的字段从目录中解析。在会话的提供商上解析——同时设置 `provider` 时即为其指定的提供商 |
 | `permission_mode` | `PermissionMode?` | 新的权限模式（`"strict"`、`"auto"` 或 `"yolo"`） |
 | `title` | `string?` | 重命名会话。文本两端会被裁剪；传入空字符串或仅含空白的字符串即清除标题 |
-| `credential` | `string?` | 在切换后的提供商上为本会话固定一个[凭据引用](/reference/catalog-reference#credentials)，例如 `"oauth:openai/work"`。若提供商不接受该引用、引用没有值或有轮次正在运行，则拒绝。缺省时沿用当前提供商的选择；切换到其他提供商时按其配置顺序重新开始。自 v0.3.0 起可用 |
+| `credential` | `string?` | 为切换后的提供商固定凭据；引用无效、不可用或有轮次正在运行时拒绝。`"auto"` 清除会话中的固定选择。省略则保留当前提供商的选择；切换提供商时采用其可用的已保存选择，否则使用配置优先级 |
 
 ### ResumeSession {#resumesession}
 
@@ -210,7 +210,7 @@ Project (项目)
 | `tools` | `string[]?` | 本次恢复的基础工具集，替换默认集合，同时限制 MCP 工具。省略或为 `null` 时使用当前设置。自 v0.3.1 起可用 |
 | `include_tools` | `string[]?` | 本次恢复时添加到基础集合的工具。省略或为 `null` 时不添加。自 v0.3.1 起可用 |
 | `exclude_tools` | `string[]?` | 本次恢复时移除的工具，优先于 `tools` 和 `include_tools`。省略或为 `null` 时不移除。自 v0.3.1 起可用 |
-| `credential` | `string?` | 首次恢复请求前固定的凭据引用，校验规则与 `StartSession.credential` 相同。省略或为 `null` 时按已配置的优先级选择。自 v0.3.1 起可用 |
+| `credential` | `string?` | 首次恢复请求前使用的凭据，校验与 `StartSession.credential` 相同。省略或为 `null` 时使用可用的已保存选择，否则使用配置优先级。`"auto"` 跳过已保存的选择 |
 
 例如，使用 `work` 账户和受限工具集恢复一个保存在 `anthropic-subscription` 提供商上的对话：
 
@@ -416,6 +416,8 @@ Project (项目)
 
 ## 状态事件（守护进程 → 客户端） {#events-daemon--client}
 
+自 v0.4.0 起，`Info`、`Error` 和失败的 `TurnEnd` 使用 `Notice` 对象。`InfoBlockStart`、`InfoBlockAppend`、`RegisterLocalProvider` 和 `RestoreLocalProvider` 已移除。恢复含旧 `InfoBlock*` 记录的日志时，会跳过这些记录并提示损坏记录数量，对话仍可恢复。
+
 ### 会话事件 {#session-events}
 
 #### SessionStart {#sessionstart}
@@ -466,7 +468,7 @@ Project (项目)
 | `id` | `string` | 提供商 Key，例如 `"anthropic"`（兼容支持历史别名 `name`） |
 | `display_name` | `string` | 展示名称 |
 | `base_url` | `string` | 当前会话实际使用的端点地址 —— 环境变量覆盖可能会使其不同于目录默认值 |
-| `credential` | `string?` | 会话显式选定的凭据，以引用形式给出，例如 `"oauth:antix/work"`，绝不包含令牌本身。提供商使用其配置顺序时省略。自 v0.3.0 起可用 |
+| `credential` | `string?` | 此次通知时实际使用的凭据，以 `"oauth:antix/work"` 等完整引用表示，绝不包含令牌。按配置优先级解析出的凭据也会给出；只有不需要或没有可用凭据时才省略 |
 
 该载荷类型在 `v0.preview.94` 之前名为 `SessionInitialized`，现已更名为 `SessionInfo`。这仅是 Rust 类型名称的变更 —— 事件名（`SessionStart`、`SessionUpdated`）与 JSON 均保持不变，客户端无需适配。
 
@@ -592,6 +594,16 @@ Project (项目)
 ```json
 { "event": { "TurnResume": { "turn_id": "op_01ARZ..." } } }
 ```
+
+#### Progress
+
+轮次中的步骤尚无输出时，可发送可选的实时进度，例如离线模型正在读取提示词。自 v0.4.2 起可用，客户端可以忽略。
+
+```json
+{ "event": { "Progress": { "message": "Reading prompt", "percent": 42 } } }
+```
+
+`message` 为步骤名称，`percent` 为 0–100 的百分比，未知时省略。每条事件替换上一条进度状态；达到 100%、收到下一条消息、思考或工具事件，或收到 `TurnEnd` 时清除。恢复回放中不包含此事件。
 
 #### TurnEnd {#turnend}
 

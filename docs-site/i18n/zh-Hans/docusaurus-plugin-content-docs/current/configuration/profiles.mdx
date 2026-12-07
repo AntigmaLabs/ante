@@ -21,7 +21,7 @@ ANTE_PROFILE=review ante -p "审查本次改动"
 ante update --profile work
 ```
 
-选定 Profile 后，Ante 只读写该文件，因此在 `/config` 中的修改会保存到该 Profile。Profile 名称可包含小写 ASCII 字母、数字、`-` 和 `_`。未知名称会打印警告并回退使用 `settings.json`，不会自动创建新文件。
+使用 Profile 时，`/config` 的更改保存到所选设置文件。`mcp.json` 与 `offline.json` 仍由所有 Profile 共享，详见下文。名称可包含小写 ASCII 字母、数字、`-` 与 `_`。未知名称会警告并回退到 `settings.json`，不会创建新文件。
 
 运行 `ante doctor --profile <name>` 可检查 Profile 能否正常加载，并查看其解析到的提供商与模型。
 
@@ -33,7 +33,7 @@ Profile 会整体替换 `settings.json`。Profile 中未指定的字段回退到
 
 ## 内置 `bare` Profile {#the-built-in-bare-profile}
 
-首次运行 `--profile bare` 会生成 `~/.ante/bare.settings.json`，默认禁用欢迎引导与环境感知 UI 功能，并将 `auto_memory`、`skills` 和 `session_save` 设为 `false`（且不包含任何 MCP 服务器）。此后其行为与其他 Profile 一致。显式传入的运行参数（如 `--enable-auto-memory`）仍可按次覆盖。
+首次运行 `--profile bare` 会生成 `~/.ante/bare.settings.json`，默认禁用欢迎引导与环境感知 UI 功能，并将 `auto_memory`、`skills` 和 `session_save` 设为 `false`。共享的 `~/.ante/mcp.json` 及项目 MCP 文件中的服务器仍会加载；将名称加入此 Profile 的 `disabled_mcp_servers` 可停用。共享的 `offline.json` 也会生效，除非 Profile 定义了自己的 `offline` 段。此后其行为与其他 Profile 一致。显式传入的运行参数（如 `--enable-auto-memory`）仍可按次覆盖。
 
 ## 精选 Profile {#curated-profiles}
 

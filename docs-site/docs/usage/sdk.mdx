@@ -5,6 +5,8 @@ description: "Build your own harness on Ante from Rust with the ante-sdk crate"
 
 `ante-sdk` is the Rust client for Ante. Your program sends ops and receives events, while Ante runs the agent loop, tools, approvals, and providers. The SDK handles JSONL framing and the host process, so you write the harness and Ante stays the core.
 
+To call models directly and keep the agent loop in your own code, use [`ante-llm`](/usage/crates#ante-llm) instead.
+
 The crate is published on [crates.io](https://crates.io/crates/ante-sdk) (API docs on [docs.rs](https://docs.rs/ante-sdk)), with source in [`crates/ante-sdk`](https://github.com/AntigmaLabs/ante/tree/main/crates/ante-sdk).
 
 ```bash

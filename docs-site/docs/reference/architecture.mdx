@@ -31,7 +31,7 @@ The [Protocol Reference](/reference/protocol-reference) defines every operation 
 
 Ante is provider-agnostic. At session startup it resolves the provider, model, and credential from CLI options or saved preferences. The provider adapter translates the conversation and tool calls into the provider's API format and converts responses back into session events.
 
-Transient mid-stream failures reconnect within the turn. A stalled call times out after a per-provider idle window, set with [`stream_idle_timeout_secs`](/reference/catalog-reference#provider-fields). See [Connect a provider](/usage/providers) for sign-in and keys.
+If a stream drops after answer text has arrived, Ante keeps the partial answer and asks the model to continue within the same turn. Transient failures before any answer text reconnect without keeping a partial message. A stalled call times out after a per-provider idle window, set with [`stream_idle_timeout_secs`](/reference/catalog-reference#provider-fields). See [Connect a provider](/usage/providers) for sign-in and keys.
 
 ## Tool system
 

@@ -39,6 +39,7 @@ Ante 将配置与状态持久化保存在本地文件系统中。本页面为 An
 | `~/.ante/installation-id` | 安装标识，首次初始化遥测导出时写入。重置或自定义标签的方法见[身份标识](/configuration/preference#identity)。 |
 | `AGENTS.md` | 与全局指引一同注入的项目级行为规范（回退到 `CLAUDE.md`） |
 | `.ante/settings.json` | 叠加在用户设置之上的[项目设置](/configuration/preference#project-settings)，从会话目录最近的上级目录解析得到 |
+| `.mcp.json` | 项目 MCP 服务器，使用 `mcpServers` 格式；从会话目录独立向上查找最近的文件 |
 | `.ante/` | 项目本地配置（技能、子智能体） |
 | `.agents/`, `.claude/` | 兼容的项目本地技能/子智能体目录 |
 
@@ -69,8 +70,8 @@ WebFetch 溢出文件使用系统缓存目录：macOS 为 `~/Library/Caches/ante
     "claude-sonnet-5-5": "medium",
     "gpt-6.1-sol": "high"
   },
-  "provider_model": {
-    "anthropic": "claude-sonnet-5-5"
+  "providers": {
+    "anthropic": { "model": "claude-sonnet-5-5" }
   },
   "mcp_servers": {
     "filesystem": {
@@ -83,7 +84,7 @@ WebFetch 溢出文件使用系统缓存目录：macOS 为 `~/Library/Caches/ante
 
 命名 Profile 文件具有相同的 Schema，但在运行时全量替换 `settings.json`；它们不会从 `settings.json` 继承缺失的字段。Profile 机制请参阅 [Profile](/configuration/profiles)，完整字段参考请参阅[偏好设置](/configuration/preference)。
 
-项目的 `.ante/settings.json` 使用同一 Schema，但以*叠加*方式作用于用户设置文件：只有它显式设置的键会被覆盖。由于它属于仓库内容，只能收紧或固定、不能放宽，因此 `permission_mode`、`permissions.allow`、`mcp_servers`、`system_prompt`、`model`、`provider` 会被丢弃并给出提示。参见[项目设置](/configuration/preference#project-settings)。
+项目的 `.ante/settings.json` 将会话设置叠加到用户文件上，包括 MCP 服务器、权限规则与模式以及系统提示词。`model`、`provider`、`providers`、UI 设置和离线设备设置仍由用户决定。最近的 `.mcp.json` 补充服务器，同名时 `.ante/settings.json` 优先。参阅[项目设置](/configuration/preference#project-settings)。
 
 ## 已保存的对话 {#saved-conversations}
 

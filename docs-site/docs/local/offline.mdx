@@ -11,6 +11,8 @@ For a fully disconnected run, set `ANTE_TELEMETRY=off` as well. This disables ap
 Offline mode is under active development. Expect rough edges and rapid iteration.
 :::
 
+While a model reads a long prompt, the TUI shows **Reading prompt** progress before the first generated token. Verified models load with their model-card sampling defaults; saved `temperature` and `args` overrides still take precedence.
+
 ## How it works
 
 - **Engine.** Ante installs a pinned, checksum-verified official llama.cpp build matched to your hardware. macOS uses Metal; Linux chooses the strongest compatible CPU/Vulkan feature tier, prefers a CUDA build matched to the NVIDIA compute capability, and falls back to Vulkan when the pinned release has no compatible CUDA artifact. On Linux, Ante checks that a CUDA or Vulkan build can see a device and otherwise installs the CPU build, reporting why. Ante pins llama.cpp `b12606` on macOS and `b12607` on Linux; Linux CUDA prebuilts do not cover `sm_86`, so those GPUs use Vulkan. To run your own build, see [Custom Engines](/local/custom-engines).
@@ -40,7 +42,7 @@ Either way, Ante installs the engine and downloads the model when they are missi
 - a GGUF file's path or name;
 - any GGUF file on Hugging Face, by URL or as `<owner>/<repo>:<file>.gguf`.
 
-A bare `--offline-model` picks the saved model (set by `ante offline use` or the last pick in the TUI, stored as `provider_model.offline`), else a verified model on disk, else the smallest verified model to download. `--offline-model` conflicts with `--model` and `--provider`.
+A bare `--offline-model` picks the saved model (set by `ante offline use` or the last pick in the TUI, stored as `providers.offline.model`), else a verified model on disk, else the smallest verified model to download. `--offline-model` conflicts with `--model` and `--provider`.
 
 ## Choosing a model
 
@@ -169,7 +171,7 @@ The same fields can sit under an `offline` key in `settings.json`, for example t
 }
 ```
 
-`ante offline use` writes these for you. The saved model is `provider_model.offline` in `settings.json`.
+`ante offline use` writes these for you. The saved model is `providers.offline.model` in `settings.json`.
 
 ### Environment variables
 

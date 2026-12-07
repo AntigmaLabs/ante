@@ -56,14 +56,16 @@ ante --provider anthropic
 ante auth add anthropic
 ```
 
-**在 TUI 中粘贴密钥。** 输入 `/providers`，选中提供商，按 `m`，然后选择 **Add or replace API key**（添加或替换 API 密钥）。Ante 会向提供商验证密钥，然后将其保存到 `~/.ante/auth/`，仅允许当前用户访问。对于内置提供商，环境变量中的密钥优先于已保存的密钥。在同一视图中也可以删除已保存的密钥。
+**在 TUI 中粘贴密钥。** 输入 `/providers`，选中提供商，按 `m`，然后选择 **Add or replace API key**（添加或替换 API 密钥）。Ante 会向提供商验证密钥，然后将其保存到 `~/.ante/auth/`，仅允许当前用户访问。内置提供商的默认凭据顺序优先使用环境变量中的密钥；在 `/providers` 中显式选择凭据会覆盖该顺序。在同一视图中也可以删除已保存的密钥。
 
 </TabItem>
 </Tabs>
 
 ## 选择模型并开始工作 {#selecting-a-provider}
 
-在 `/providers` 中选择已连接的提供商并确认模型。如果保存了多个账户，可先用 `←` 或 `→` 选择本次会话要使用的账户。
+在 `/providers` 中选择已连接的提供商并确认模型。如果保存了多个账户，先用 `←` 或 `→` 选择凭据，再确认。Ante 会为该提供商记住选择，在重启、`/clear`、恢复会话和切换提供商后继续使用。选择 `auto` 可清除固定选择，恢复配置中的凭据顺序。面板会显示当前会话实际使用的凭据。
+
+如果记住的凭据已不可用，Ante 会回退到配置顺序。按 `m` 或使用 [`ante auth`](/reference/cli-reference#ante-auth) 管理已保存的账户。
 
 在输入框中提问，例如“项目在哪里处理配置文件缺失的情况？” 然后按 `Enter`。您可以继续[检查代码并审阅修改](/usage/tui)，也可以在会话中用 `/model` 切换模型。
 

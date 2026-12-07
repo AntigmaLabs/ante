@@ -15,6 +15,7 @@ ante [OPTIONS] [COMMAND]
 |---|---|
 | `ante` | Start the interactive TUI. If `-p` / `--prompt` is provided, run in headless mode instead. |
 | `ante auth` | Sign in, store API keys, and manage stored credentials without starting a session. |
+| `ante mcp` | List effective MCP servers, or add/remove entries in your user settings. |
 | `ante usage` | Report Claude Code and Codex subscription quotas without starting a session. |
 | `ante serve` | Run a long-lived protocol server over stdio, a Unix socket, or WebSocket. |
 | `ante gateway` | Run the Slack / Discord channel gateway. |
@@ -27,7 +28,7 @@ ante [OPTIONS] [COMMAND]
 
 ## Global option
 
-`--profile <NAME>` selects an existing `~/.ante/<name>.settings.json` as the settings file for the whole process, reads and writes alike. It can appear before or after any subcommand, and `ANTE_PROFILE` is equivalent. An unknown profile warns and falls back to `~/.ante/settings.json` rather than creating a new file. The bundled `bare` profile is seeded as a real file on first use and disables skills, MCP servers, session saving, auto-memory, and ambient UI features.
+`--profile <NAME>` selects an existing `~/.ante/<name>.settings.json` as the settings file for the whole process, reads and writes alike. It can appear before or after any subcommand, and `ANTE_PROFILE` is equivalent. An unknown profile warns and falls back to `~/.ante/settings.json` rather than creating a new file. The bundled `bare` profile is seeded as a real file on first use and disables skills, session saving, auto-memory, and ambient UI features.
 
 ```bash
 ante --profile work
@@ -97,6 +98,28 @@ ante -p "summarize this repo" --enable-auto-memory
 When resuming, the saved system prompts and prompt mode take precedence over `--system-prompt`, `--system-prompt-file`, `--append-system-prompt`, and `--short-prompt`. These flags apply to fresh sessions from this launch, including a later `/clear`.
 
 Since v0.3.1, `--resume` also honors `--tools`, `--include-tools`, and `--exclude-tools`. Without `--tools`, the base set comes from the current `tools` setting or the default tool set; it is not restored from the saved conversation. See [resuming a headless session](/usage/headless#resuming-a-session) for examples.
+
+## `ante mcp`
+
+Manage MCP servers without starting a session. `list` merges user and project files for the current directory; it shows configuration, not a live connection test. `add` and `remove` write only the selected user settings file (`--profile` applies).
+
+| Command / option | Description |
+|---|---|
+| `list [--json]` | List servers, their `user` or `project` source, and whether each is off. JSON is `{ "servers": [...] }`; entries include `name`, `source`, `off`, and the applicable `command`, nonempty `args`, or `url`. Environment and header values are omitted. |
+| `add <name> -- <command> [args...]` | Add a stdio server. Names use ASCII letters, digits, `-`, or `_`. |
+| `add <name> <url>` | Add a Streamable HTTP server using an `http://` or `https://` URL. |
+| `-e`, `--env KEY=VALUE` | Repeatable environment variable for a stdio server. |
+| `-H`, `--header 'Name: value'` | Repeatable HTTP header for a URL server. |
+| `remove <name>` | Remove a user-settings entry. If another file still defines it, report that file; shared and project files are never edited. |
+
+```bash
+ante mcp add --env 'GITHUB_TOKEN=${GITHUB_TOKEN}' github -- npx -y @modelcontextprotocol/server-github
+ante mcp add --header 'Authorization: Bearer ${SEARCH_TOKEN}' search https://search.example.com/mcp
+ante mcp list --json
+ante mcp remove search
+```
+
+Single quotes keep environment references in the file for expansion when the server connects. `add` refuses to overwrite an existing settings entry. For OAuth servers, follow with `ante auth login <name>`. New entries start in the next session. See [MCP Servers](/extend/mcp) for file precedence and disabling a server.
 
 ## `ante auth`
 
@@ -255,7 +278,7 @@ The update command checks for a newer Ante release and installs it when one is a
 | Flag | Description |
 |---|---|
 | `--channel <CHANNEL>` | Release channel to update from. Equivalent to the positional form. |
-| `--version <VERSION>` | Install an exact release instead of the channel's newest release. Accepts values with or without a leading `v`, such as `v0.4.0` or `0.4.0`. Conflicts with channel arguments. |
+| `--version <VERSION>` | Install an exact release instead of the channel's newest release. Accepts values with or without a leading `v`, such as `v0.4.2` or `0.4.2`. Conflicts with channel arguments. |
 | `-h`, `--help` | Print command help. |
 
 ### Examples
@@ -264,7 +287,7 @@ The update command checks for a newer Ante release and installs it when one is a
 ante update
 ante update nightly
 ante update --channel stable
-ante update --version v0.4.0
+ante update --version v0.4.2
 ante --profile work update
 ```
 

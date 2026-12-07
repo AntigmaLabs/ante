@@ -6,7 +6,7 @@ description: "Keep Ante up to date and pick the release channel that fits your a
 
 Ante ships as a single binary and updates itself in place: a running session installs new releases in the background, and `ante update` installs one now. Both re-run the same `install.sh` script that performs the first install, against the channel this binary tracks.
 
-This guide targets **v0.4.0**. Check your installed version with `ante --version`.
+This guide targets **v0.4.2**. Check your installed version with `ante --version`.
 
 ## Background updates
 
@@ -20,7 +20,7 @@ To turn this off, switch **Auto-update** off in `/config`, or set `auto_update` 
 }
 ```
 
-With it off, Ante announces a new release and installs nothing. Only published builds update themselves; a binary you built yourself is left alone.
+With it off, Ante announces a new release and installs nothing. Only published builds in a writable installation directory update themselves; a binary you built yourself is left alone. Package-managed installations are handled as described below.
 
 ## Update now
 
@@ -36,13 +36,17 @@ The installer shows the release version, platform, and download size before down
 
 If Ante was installed with `brew install antigmalabs/tap/ante`, background updates and `ante update` run `brew upgrade antigmalabs/tap/ante` instead of the installer, so no second binary lands in `~/.ante/bin`. Homebrew installs track `stable`; `--version` and other channels are refused. To pin a version or follow `nightly`, switch to the standalone installer below.
 
+### Other package-managed installs
+
+If Ante cannot write beside its binary, for example an AUR package installed as `/usr/bin/ante`, it leaves updates to the package manager or administrator that installed it. The TUI shows no update notice, and `ante update` explains how the installation is managed instead of installing a second copy. Update through that package manager.
+
 ## Pin or roll back
 
 Install an exact release with `--version`:
 
 ```bash
-ante update --version v0.4.0
-ante update --version 0.4.0
+ante update --version v0.4.2
+ante update --version 0.4.2
 ```
 
 This bypasses the channel's "newer than current" check, so it can upgrade, reinstall the current version, or roll back to an older published release. When rolling back, Ante remembers the version you left so background updates do not immediately reinstall it.

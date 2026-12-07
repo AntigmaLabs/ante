@@ -43,3 +43,5 @@ ante --effort high -p "Investigate why this test fails intermittently."
 ## View reasoning summaries {#readable-reasoning}
 
 Press `Ctrl+O` in chat to open the transcript and inspect the reasoning the model returned. How much you can see depends on the provider. To change the detail requested for summaries, see [Thinking display](/reference/catalog-reference#thinking-display).
+
+Compaction summaries always run at `min` effort, independently of your selected effort: reasoning is off where the model supports that, and uses its lowest level otherwise.

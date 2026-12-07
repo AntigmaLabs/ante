@@ -76,7 +76,7 @@ Set `supported_efforts` on a model when your endpoint accepts different levels f
 ]
 ```
 
-A request below the supported range uses the lowest level. Between two supported levels, Ante uses the lower one. For a model that accepts `min`, Responses sends `none` and Gemini sends `MINIMAL`.
+A request below the supported range uses the lowest level. Between two supported levels, Ante uses the lower one. For a model that accepts `min`, Responses sends `none` and Gemini sends `MINIMAL`. On generic OpenAI-compatible endpoints, `min` sends `reasoning_effort: "low"` and is not offered as a separate picker level. For a non-reasoning model, use `"supported_efforts": []` to omit the reasoning field.
 
 An empty list (`"supported_efforts": []`) declares that the model takes no effort setting at all. There is no API that reports supported levels, so when in doubt let `/add-provider` probe the endpoint for you.
 
@@ -287,7 +287,7 @@ A `providers` entry whose key matches a built-in (e.g. `openai`) patches that pr
 | `extra_body` | — | Provider-specific JSON fields merged into every chat and streaming request body (see [Extra request fields](#extra-request-fields)). String values take [templates](#templates). |
 | `thinking_display` | — | Readable reasoning output: `off`, `concise`, or `detailed`, independent of reasoning effort (see [Thinking display](#thinking-display)). |
 | `max_request_images` | — | Non-negative integer limiting images per request across all models on this provider. Keeps the newest images and replaces older ones with text markers; `0` omits all images, `null` clears the cap. See [Request image limits](#request-image-limits). Available since v0.3.2. |
-| `supports_web_search` | When `true`, sessions offer `WebSearch` by default. The endpoint must support the corresponding search request. Defaults to `false` for new providers. For a chat-only gateway, see [DeepSeek](#deepseek). |
+| `supports_web_search` | — | When `true`, sessions offer `WebSearch` by default. The endpoint must support the corresponding search request. Defaults to `false` for new providers. For a chat-only gateway, see [DeepSeek](#deepseek). |
 | `preferred_models` | — | Models shown for this provider in the picker and used as provider defaults (see [Model fields](#model-fields)). For built-in provider overlays, matching model ids are patched and new ids are appended; omitted leaves the preset list unchanged. |
 | `stream_idle_timeout_secs` | — | Timeout in seconds; defaults to `300`. Opening a stream uses one shared budget for response headers, error bodies, OAuth refresh, transport retries and backoff, and WebSocket-to-HTTP fallback. Buffered HTTP calls also read their body within that budget. Once streaming, the same duration limits consecutive transport silence; every read resets it, including keepalives, lifecycle events, and partial tool arguments. All model-generation calls stream, including compaction, goal judging, and ambient hints. Raise it for slow local or proxied endpoints; lower it to detect stalls sooner. |
 
@@ -317,15 +317,14 @@ A `providers` entry whose key matches a built-in (e.g. `openai`) patches that pr
 
 For built-in providers, include only the fields you want to change. A
 `credential` you set replaces the preset's list whole. To repoint Anthropic
-at a local proxy that takes no key and drop its built-in beta header:
+at a local proxy that takes no key:
 
 ```json title="~/.ante/catalog.json"
 {
   "providers": {
     "anthropic": {
       "base_url": "http://localhost:8080/v1",
-      "credential": null,
-      "headers": { "anthropic-beta": null }
+      "credential": null
     }
   }
 }
@@ -358,13 +357,17 @@ Use `max_request_images` when an endpoint limits how many images it accepts in o
 }
 ```
 
-Ante retains the newest images in request order and replaces older ones with text explaining that they were omitted to fit the provider's image limit. It applies this just before sending the request on all four wire styles; the saved conversation keeps its images. Set `0` to send no images. Built-in presets are uncapped; omitting the field preserves the provider's existing setting, and `null` clears it. Restart Ante after editing the catalog.
+Ante retains the newest images in request order and replaces older ones with text explaining that they were omitted to fit the provider's image limit. It applies this just before sending the request on all four wire styles; the saved conversation keeps its images. Set `0` to send no images. The native MiniMax preset caps requests at the newest 200 images; other built-in presets are uncapped. Omitting the field preserves the provider's existing setting, and `null` clears it. Restart Ante after editing the catalog.
 
 Once the cap is reached, each new image can replace an image in an earlier message in the outgoing request. That changes the prompt prefix and can reduce cache reuse from that point onward.
 
+### Anthropic API behavior
+
+The Anthropic wire uses API version `2026-10-21`. Claude 5.5 models receive mid-conversation system messages natively; models without native support receive reminder text where needed. Tool input streams for both API-key and subscription credentials. Search on Anthropic's own API uses server-side result filtering.
+
 ### Anthropic prompt caching
 
-On the `AnthropicMessage` wire, Ante automatically marks the final tool definition and final system-prompt block for ephemeral caching, separately from conversation caching. Sessions with matching tools and system prompts can reuse those prefixes across project directories; environment details and the memory index travel in separate conversation context. No catalog setting is needed to enable this behavior.
+On the `AnthropicMessage` wire, Ante automatically marks the final tool definition and final system-prompt block for ephemeral caching, separately from conversation caching. Sessions with matching tools and system prompts can reuse those prefixes across project directories; environment details and the memory index travel in separate conversation context. Attended sessions request a one-hour cache lifetime; headless runs and subagents request five minutes. No catalog setting is needed to enable this behavior.
 
 ### OpenAI Responses caching and reasoning {#openai-responses-caching}
 
@@ -434,7 +437,7 @@ A provider's `credential` says which credential it sends. It is a reference, a l
 | `oauth:PROFILE` | A sign-in made with `ante auth login PROFILE`. `PROFILE` is `anthropic`, `openai`, `antix`, or one of your [`oauth_profiles`](#oauth-profiles). |
 | `helper:NAME` | The output of a command in [`helpers`](#helpers). |
 
-- **A list** is tried in order, and the first reference that has a value is sent. In `/providers` you can pick another one for the session.
+- **A list** is tried in order, and the first reference that has a value is sent. In `/providers` you can pick and remember a different one, or choose `auto` to return to this order. The choice is saved as `providers.<id>.credential` in your settings; an unusable saved choice falls back to the configured order.
 - **Omitted** on a new provider, `credential` reads `secret:<provider key>`, so `ante auth add <provider key>` is all the setup it needs.
 - **`null`** sends no credential.
 - **A plain key is refused.** `"credential": "sk-..."` is an error, so a key never sits in `catalog.json`. Store it with `ante auth add` and refer to it as `secret:NAME`.
@@ -518,7 +521,7 @@ A model is described inside a provider's `preferred_models`. On a built-in provi
 | `display_name` | Friendly name. |
 | `description` | Short description shown in the model picker. |
 | `temperature` | Sampling temperature. Anthropic Messages requires `1` while thinking is active, and Claude Haiku 5.5 always requires `1`. The Responses API sends a configured temperature when reasoning is `none` or unset and omits it while reasoning is active. The Gemini wire sends no sampling parameters, including temperature. |
-| `max_tokens` | Maximum output tokens per turn. On `AnthropicMessage` providers that take an explicit thinking budget, it must exceed 1024 — the API's minimum budget — when an effort level is set. |
+| `max_tokens` | Maximum output tokens per turn. For `glm-` models on the `AnthropicMessage` wire, enabled thinking uses a token budget and requires `max_tokens` above 1024. Other models use adaptive thinking without an explicit token budget (Sonnet 5.5 uses between-tools thinking at its lowest level). |
 | `stop_sequences` | List of strings that end generation. |
 | `context_limit` | Context window size, in tokens. |
 | `compact_at` | Context occupancy, in tokens, at which auto-compact starts. Defaults to, and is capped at, 90% of `context_limit`; compaction targets scale down with it. Built-in Gemini 4 models set `500000`. Not validated: a very low value compacts on every step. |

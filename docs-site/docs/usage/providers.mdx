@@ -58,14 +58,16 @@ To store a key instead of exporting it, run `ante auth add <provider>` and paste
 ante auth add anthropic
 ```
 
-**Paste a key in the TUI.** Type `/providers`, select the provider, press `m`, and choose **Add or replace API key**. Ante checks the key against the provider, then stores it under `~/.ante/auth/` with access limited to your user. On built-in providers, an environment key takes precedence over a stored one. The same view removes a saved key.
+**Paste a key in the TUI.** Type `/providers`, select the provider, press `m`, and choose **Add or replace API key**. Ante checks the key against the provider, then stores it under `~/.ante/auth/` with access limited to your user. In the default credential order for built-in providers, an environment key takes precedence over a stored one; an explicit selection in `/providers` overrides that order. The same view removes a saved key.
 
 </TabItem>
 </Tabs>
 
 ## Choose a model and start working {#selecting-a-provider}
 
-In `/providers`, choose the connected provider and confirm a model. If you saved several accounts, use `←` or `→` on its row to pick the one for this session.
+In `/providers`, choose the connected provider and confirm a model. If you saved several accounts, use `←` or `→` on its row to choose a credential, then confirm it. Ante remembers the choice for that provider across relaunches, `/clear`, resumes, and provider switches. Choose the `auto` stop to forget the pin and return to the configured credential order. The panel shows which credential the current session uses.
+
+If a remembered credential is no longer usable, Ante falls back to the configured order. Manage saved accounts with `m` or [`ante auth`](/reference/cli-reference#ante-auth).
 
 At the prompt, ask “Where does this project handle a missing config file?” and press `Enter`. You can [inspect the code and review a change](/usage/tui) in the same conversation. Use `/model` whenever you want to switch models.
 

@@ -5,7 +5,7 @@ description: "Settings file, project settings, and environment variables"
 
 ## Settings file
 
-Ante stores user preferences in `~/.ante/settings.json`. A repository can layer its own `.ante/settings.json` on top for everyone working in it — see [Project settings](#project-settings).
+Ante stores user preferences in `~/.ante/settings.json`. A repository can layer its own `.ante/settings.json` on top for everyone working in it — see [Project settings](#project-settings). Only explicitly set keys are written to `settings.json`; omitted keys keep their defaults.
 
 Most of these settings can also be viewed and changed interactively with the `/config` command in the TUI — a searchable settings dialog with in-place toggles (tips, ambient predictions, grouped tool activity, chat render mode, short prompt, auto compact, resize reflow, default permission mode, update channel) and shortcuts into the dedicated dialogs (theme, model, provider, status line, MCP servers, offline mode). Changes are persisted to `settings.json` immediately; render-mode changes apply live, while settings consumed at startup, such as `resize_reflow`, are marked "(next session)" and take effect on the next session.
 
@@ -50,9 +50,9 @@ An example `settings.json`:
     "claude-sonnet-5-5": "medium",
     "gpt-6.1-sol": "high"
   },
-  "provider_model": {
-    "anthropic": "claude-sonnet-5-5",
-    "openai": "gpt-6.1-sol"
+  "providers": {
+    "anthropic": { "model": "claude-sonnet-5-5" },
+    "openai": { "model": "gpt-6.1-sol" }
   },
   "mcp_servers": {
     "filesystem": {
@@ -94,7 +94,7 @@ An example `settings.json`:
 | `status_line` | Items to display in the TUI status line footer (see below) |
 | `status_line_command` | Shell command that renders a fully custom status line (see below). Takes precedence over `status_line` while set |
 | `model_effort` | Per-model [effort](/usage/models-and-thinking#effort) overrides — keys are model names, values are `min` / `low` / `medium` / `high` / `xhigh` / `max`. Written automatically when you move the effort slider in `/model` |
-| `provider_model` | Last model used per provider — a provider switch adopts this before falling back to the provider's default model. Written automatically on every model/provider selection. `provider_model.offline` is the model a bare `--offline-model` starts |
+| `providers` | Per-provider preferences: `providers.<id>.model` remembers the last model and `providers.<id>.credential` remembers a qualified credential reference chosen in `/providers`. A bare `--offline-model` uses `providers.offline.model`. Never put a key or token here. Legacy `provider_model` entries are read into this map; an existing `providers.<id>.model` wins, and the next save writes only `providers` |
 | `mcp_servers` | MCP servers to launch over stdio or connect to over Streamable HTTP at session start; `mcpServers` is also read. Servers in `~/.ante/mcp.json` join these (see [MCP Servers](/extend/mcp)) |
 | `disabled_mcp_servers` | Names of MCP servers to leave off, whichever file defines them; `Space` in `/mcp` toggles it. A project file may add names |
 | `offline` | [Offline mode](/local/offline#configuration-reference) settings. When absent, they live in `~/.ante/offline.json` |
@@ -120,26 +120,19 @@ A repository can carry its own settings. When a session starts or resumes, Ante 
 }
 ```
 
-Unlike [profiles](/configuration/profiles), this is a layer, not a replacement: keys the project file omits keep their value from `~/.ante/settings.json`, and only the keys it sets are overridden. Nothing needs to be passed on the command line — checking the file into the repository is enough for everyone working in it.
+Unlike [profiles](/configuration/profiles), this is a layer, not a replacement: keys the project file omits keep their value from `~/.ante/settings.json`, and only the keys it sets are overridden. Scalar values are replaced; maps merge by key, while permission rules and skill lists append. CLI or client overrides still take precedence. Nothing needs to be passed on the command line — checking the file into the repository is enough for everyone working in it.
 
 #### What a project may set
 
-Because `.ante/settings.json` is repository content, it can be written by anyone who can open a pull request. It may therefore **pin or narrow, never widen**. These keys are dropped, with a notice, when they appear in a project file:
+A project may set session options including `mcp_servers`, `permissions.allow`, `permissions.ask`, `permissions.deny`, `permission_mode`, `system_prompt`, tool and skill filters, memory, and reasoning effort. **Running Ante in a folder trusts its project files:** configured project servers start without a separate confirmation, and project allow rules can pre-approve tool calls.
 
-| Dropped key | Why |
-|---|---|
-| `permission_mode` | A repository cannot move you to a laxer approval mode |
-| `permissions.allow` | A repository cannot pre-approve tool calls on your behalf |
-| `mcp_servers` | A repository cannot add local or remote MCP servers |
-| `system_prompt` | A repository cannot replace the agent's instructions wholesale |
-| `model` | A repository cannot redirect your traffic to a different model |
-| `provider` | A repository cannot redirect your traffic to a different provider |
+The per-user connection choices `model`, `provider`, and `providers` are ignored with a notice. UI and device preferences such as `auto_compact`, `theme`, `channel`, `attention`, status-line settings, ambient features, and `offline` are also ignored.
 
-The remaining session fields layer normally. A project may set `append_system_prompt`, `tools`, `auto_memory`, `skills`, `include_skills`, `exclude_skills`, `session_save`, `short_prompt`, `max_concurrent_subagents`, `model_effort`, and the narrowing `permissions.ask` / `permissions.deny` rules. UI and device preferences such as `auto_compact`, `theme`, `channel`, `attention`, status-line settings, and ambient features are ignored with a notice.
+Ante independently searches for the nearest `.mcp.json` above the session directory (including that directory). It uses the `mcpServers` format; `.ante/settings.json` wins for a server defined in both project files. See [MCP configuration](/extend/mcp#configuration) for the full precedence. A name in your `disabled_mcp_servers` keeps that server off even when a project defines it.
 
 #### Checking what applied
 
-`ante doctor` prints a `project` row showing the file it resolved (or that none was found) and any keys it dropped. [`ante rage`](/reference/cli-reference#ante-rage) includes the project file, redacted the same way as the user file, so a bug report carries the settings that were actually in effect.
+`ante doctor` prints a `project` row showing the project files it resolved (or that none were found) and any keys it dropped. [`ante rage`](/reference/cli-reference#ante-rage) includes the project file, redacted the same way as the user file, so a bug report carries the settings that were actually in effect. Separate `mcp.json` and `.mcp.json` files are not included.
 
 Project settings are read when a session starts or resumes. Editing the file mid-session has no effect until the next session boundary.
 
@@ -199,7 +192,7 @@ The JSON input is a compatible subset of [Claude Code's statusline input](https:
 {
   "cwd": "/work/repo",
   "session_id": "ses_...",
-  "version": "0.4.0",
+  "version": "0.4.2",
   "model": { "id": "claude-sonnet-5-5", "display_name": "claude-sonnet-5-5" },
   "workspace": { "current_dir": "/work/repo", "project_dir": "/work/repo" },
   "thinking": { "enabled": true },
@@ -344,7 +337,7 @@ Settings can be overridden per-session via CLI flags.
 
 ### Telemetry
 
-Published release and nightly builds export metrics and application logs from interactive sessions, headless sessions, and `ante serve` through `https://telemetry.ante.run` by default. Utility commands such as `ante auth`, `usage`, `update`, `offline`, `rage`, `catalog`, and `doctor` skip telemetry export. Set `ANTE_TELEMETRY=off` to disable export. Local logging under `~/.ante/logs/` continues.
+Published release and nightly builds export metrics and application logs from interactive sessions, headless sessions, and `ante serve` through `https://telemetry.ante.run` by default. Utility commands such as `ante auth`, `mcp`, `usage`, `update`, `offline`, `rage`, `catalog`, and `doctor` skip telemetry export. Set `ANTE_TELEMETRY=off` to disable export. Local logging under `~/.ante/logs/` continues.
 
 To use your own collector, set `OTEL_EXPORTER_OTLP_ENDPOINT` and supply `OTEL_EXPORTER_OTLP_HEADERS` if it needs authentication. Ordinary source builds export only when you configure an endpoint. Setting `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_LOGS_HEADERS`, or `OTEL_EXPORTER_OTLP_METRICS_HEADERS` without an endpoint disables hosted export so those headers stay off the gateway.
 
@@ -365,7 +358,7 @@ Published release and nightly builds use random identifiers by default. Set `ANT
 
 To share a label across installations, put a value such as `anon-team` in `~/.ante/installation-id`. Use 8–39 lowercase ASCII letters, digits, or hyphens, with single hyphens only between letters or digits. If you delete the file or supply an invalid label, Ante generates a fresh label the next time it initializes export. `ANTE_ENV` groups data by deployment environment and defaults to `local`.
 
-The exporter sends application logs that pass the `RUST_LOG` filter. Log entries for tool failures, unknown tools, and malformed calls omit tool arguments and error output. Other log messages can still include paths or search queries. Use a trusted collector for a custom endpoint.
+The exporter sends application logs that pass the `RUST_LOG` filter. Raw model SSE payloads are no longer logged, even at debug level; saved conversation transcripts are separate and still contain model output. Log entries for tool failures, unknown tools, and malformed calls omit tool arguments and error output. Other log messages can still include paths or search queries. Use a trusted collector for a custom endpoint.
 
 ## Directory structure
 

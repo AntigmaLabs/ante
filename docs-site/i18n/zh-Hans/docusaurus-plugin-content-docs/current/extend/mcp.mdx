@@ -10,12 +10,29 @@ Ante 支持连接至 [Model Context Protocol (MCP)](https://modelcontextprotocol
 
 <img src="/assets/mcp-demo.gif" alt="在 Ante TUI 中查看 MCP 服务并调用工具" style={{width: '100%', borderRadius: '8px', margin: '16px 0'}} />
 
+## 添加服务器 {#add-a-server}
+
+在项目目录中运行：
+
+```bash
+ante mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem /tmp
+ante mcp add linear https://mcp.linear.app/mcp
+ante auth login linear
+ante mcp list
+```
+
+`add` 写入所选用户设置文件，在下一会话生效。如果该文件已有同名条目，则拒绝覆盖。服务器发布的 `claude mcp add` 命令可将 `claude` 替换为 `ante` 使用，传输方式由目标决定。使用 `ante mcp remove <name>` 删除用户设置中的条目。环境变量、请求头和 JSON 输出见 [`ante mcp`](/reference/cli-reference#ante-mcp)。
+
 ## 配置 {#configuration}
 
-Ante 从两处读取 MCP 服务器配置：
+Ante 按以下顺序读取文件，后者的同名服务器条目完整替换前者：
 
-- `~/.ante/mcp.json`，采用 Claude Code 和 Cursor 使用的 `mcpServers` 格式，因此从其他工具复制来的条目可直接使用。Ante 只读取该文件，从不写入。
-- `~/.ante/settings.json` 中的 `mcp_servers`（也会读取 `mcpServers`）。此处的服务会替换 `mcp.json` 中的同名服务。
+1. `~/.ante/mcp.json` 中的 `mcpServers`。
+2. 所选用户设置文件（`~/.ante/settings.json` 或 [Profile](/configuration/profiles)）中的 `mcp_servers`（也接受 `mcpServers`）。
+3. 项目最近的 `.mcp.json` 中的 `mcpServers`。
+4. 项目最近的 `.ante/settings.json` 中的 `mcp_servers`（也接受 `mcpServers`）。
+
+两个项目文件分别从会话目录独立向上查找，包含该目录本身。**项目服务器直接启动，不另行确认。**要停用某个服务器，将名称加入用户设置的 `disabled_mcp_servers`；项目不能重新启用在此停用的名称。Ante 只写入所选用户设置文件，不写入 `mcp.json`、`.mcp.json` 或项目设置。
 
 Key 为服务名称；Value 描述如何启动或连接该服务。
 
@@ -163,7 +180,7 @@ Ante 会响应服务端 ping，但不会声明 sampling、elicitation 或 roots 
 
 ## `/mcp` 命令面板 {#the-mcp-command}
 
-在 TUI 中输入 `/mcp` 可查看已配置的所有 MCP 服务。选择器列出每个服务的连接状态、暴露工具数量与启动命令或远程 URL。在服务上按 `Enter` 可查看工具详情（说明与参数），按 `Space` 可停用或启用该服务，按 `d` 可从 `settings.json` 中删除其条目（不会删除 `mcp.json` 中的条目）。更改在下一个会话生效。新增服务需编辑 `~/.ante/mcp.json` 或 `settings.json`。
+在 TUI 中运行 `/mcp` 可查看合并后的用户与项目服务器，包括已停用的条目。面板显示连接状态、工具数量、命令或 URL。按 `Enter` 查看工具详情，`Space` 启用或停用，`d` 删除所选用户设置文件中的条目。若其他文件仍定义该服务器，Ante 会指出文件位置；请在那里编辑或直接停用。更改在下一会话生效。可用 `ante mcp add` 或编辑配置文件添加服务器。
 
 ### 停用或启用服务 {#turn-a-server-off-or-on}
 

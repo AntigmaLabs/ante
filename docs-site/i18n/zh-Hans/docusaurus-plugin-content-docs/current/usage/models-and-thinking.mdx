@@ -43,3 +43,5 @@ ante --effort high -p "分析这个间歇性失败的测试，找出可能的原
 ## 查看推理摘要 {#readable-reasoning}
 
 在聊天中按 `Ctrl+O` 打开会话记录，查看模型返回的推理内容。可见内容的多少取决于提供商。若要更改请求的摘要详细程度，请参阅[推理显示设置](/reference/catalog-reference#thinking-display)。
+
+上下文压缩摘要始终使用 `min` 思考深度，不受当前选择影响：模型支持关闭推理时关闭，否则使用最低级别。

@@ -118,8 +118,8 @@ Initialize a new session, replacing any session already running. A field supplie
 | Field | Type | Description |
 |---|---|---|
 | `model` | `string?` | Model name (e.g. `"claude-sonnet-5-5"`); `null` uses the host default |
-| `provider` | `string?` | Provider name (e.g. `"anthropic"`, `"openai"`, `"gemini"`, `"xai"`, `"openrouter"`, `"local"`); `null` uses the host default |
-| `credential` | `string?` | Pin a [credential reference](/reference/catalog-reference#credentials), such as `"oauth:anthropic/work"` on `anthropic-subscription`, from the first request. The start is refused if the reference is invalid, unavailable, or not accepted by the provider. Omitted or `null` uses configured credential precedence. Available since v0.3.1 |
+| `provider` | `string?` | Provider name (e.g. `"anthropic"`, `"openai"`, `"gemini"`, `"xai"`, `"openrouter"`, `"offline"`); `null` uses the host default |
+| `credential` | `string?` | Pin a [credential reference](/reference/catalog-reference#credentials) from the first request. An invalid, unavailable, or disallowed explicit reference refuses the start. Omitted or `null` uses the usable saved `providers.<id>.credential`, else configured precedence. `"auto"` bypasses the saved choice and uses configured precedence |
 | `permission_mode` | `PermissionMode?` | Tool approval mode: `"strict"`, `"auto"`, or `"yolo"`; `null` uses the host default |
 | `system_prompt` | `string?` | Override the default system prompt entirely |
 | `append_system_prompt` | `string?` | Append content to the default system prompt |
@@ -140,7 +140,7 @@ Initialize a new session, replacing any session already running. A field supplie
 
 `SessionRequest` replaced the former `SessionOverrides` name in `v0.preview.92`. The JSON field names stayed the same, but absence now has one explicit meaning for `StartSession`: resolve the host's default now, never “leave the previous session unchanged.” A client implementing `/clear` should retain and resend its own request, applying any model or permission-mode changes it made; there is no separate restart operation.
 
-Use [`ante auth list --json`](/reference/cli-reference#json-credential-inventory) to discover stored credential references and the providers that accept them. Credential pins apply to the current session only and are not saved with the conversation; send the reference again when resuming. A rejected pin does not fall back to another credential.
+Use [`ante auth list --json`](/reference/cli-reference#json-credential-inventory) to discover stored references and their accepted providers. Protocol pins apply to the current session and are not saved with the conversation or written to settings by the host. Send the reference again on resume if the client needs that exact credential. The TUI separately saves confirmed choices in `providers.<id>.credential`. An explicit rejected pin never falls back; an unusable remembered choice does. The `"auto"` value and saved-choice behavior are available in v0.4.2.
 
 #### Continue from a handoff {#rollover}
 
@@ -187,7 +187,7 @@ A `provider` change continues the conversation on the named catalog provider, ke
 | `model` | `ModelSpec?` | New model specification to use. Carries the whole request, `effort` included: a set `effort` overrides the catalog default; unset fields resolve from the catalog. Resolved on the session's provider — the one `provider` names when both are set |
 | `permission_mode` | `PermissionMode?` | New permission mode (`"strict"`, `"auto"`, or `"yolo"`) |
 | `title` | `string?` | Rename the session. The text is trimmed; an empty or whitespace-only string clears the title |
-| `credential` | `string?` | Pin a [credential reference](/reference/catalog-reference#credentials) such as `"oauth:openai/work"` on the resulting provider for this session. Refused if the provider does not accept it, it has no value, or a turn is running. Absent keeps the current provider's choice; a switch to another provider starts from its configured order. Available since v0.3.0 |
+| `credential` | `string?` | Pin a credential on the resulting provider; invalid or unavailable references, or changes during a running turn, are refused. `"auto"` clears the session pin. Omitted keeps the current provider's choice; switching providers uses its usable saved choice, else configured precedence |
 
 ### ResumeSession
 
@@ -209,7 +209,7 @@ The optional `permission_mode` overrides the host's current settings for this re
 | `tools` | `string[]?` | Base tool set for this resume, replacing the default set and also gating MCP tools. Omitted or `null` uses current settings. Available since v0.3.1 |
 | `include_tools` | `string[]?` | Tools added to the base set for this resume. Omitted or `null` adds none. Available since v0.3.1 |
 | `exclude_tools` | `string[]?` | Tools removed for this resume; wins over `tools` and `include_tools`. Omitted or `null` excludes none. Available since v0.3.1 |
-| `credential` | `string?` | Credential reference to pin before the first resumed request, under the same validation rules as `StartSession.credential`. Omitted or `null` uses configured precedence. Available since v0.3.1 |
+| `credential` | `string?` | Credential to use before the first resumed request, with the same validation as `StartSession.credential`. Omitted or `null` uses the usable saved choice, else configured precedence. `"auto"` bypasses the saved choice |
 
 For example, resume a conversation saved on `anthropic-subscription` with the `work` account and a restricted tool set:
 
@@ -415,6 +415,8 @@ Request a graceful shutdown.
 
 ## Events (Daemon → Client)
 
+Since v0.4.0, `Info`, `Error`, and failed `TurnEnd` events use `Notice` objects. `InfoBlockStart`, `InfoBlockAppend`, `RegisterLocalProvider`, and `RestoreLocalProvider` are removed. Resuming an older log with `InfoBlock*` records skips those records with a damaged-record notice; the conversation can still resume.
+
 ### Session events
 
 #### SessionStart
@@ -465,7 +467,7 @@ The embedded `ModelSpec` uses the model fields documented in the [Catalog Refere
 | `id` | `string` | Provider key, e.g. `"anthropic"` (accepts `name` as a legacy alias) |
 | `display_name` | `string` | Friendly name for display |
 | `base_url` | `string` | Endpoint actually in use for this session — environment overrides can move it away from the catalog default |
-| `credential` | `string?` | The session's explicit credential choice, as a reference such as `"oauth:antix/work"`, never a token. Omitted when the provider uses its configured order. Available since v0.3.0 |
+| `credential` | `string?` | Credential actually in use at this announcement, as a qualified reference such as `"oauth:antix/work"`, never a token. Includes credentials resolved by configured precedence. Omitted only when none is available or required |
 
 The payload type was named `SessionInitialized` before `v0.preview.94` and is now `SessionInfo`. This is a Rust type name only — the event names (`SessionStart`, `SessionUpdated`) and the JSON are unchanged, so no client needs to adapt.
 
@@ -591,6 +593,16 @@ Emitted when the turn resumes after a `TurnPause` (e.g. the approval was answere
 ```json
 { "event": { "TurnResume": { "turn_id": "op_01ARZ..." } } }
 ```
+
+#### Progress
+
+An optional live progress update during a step with no output yet, such as an offline model reading a prompt. Available in v0.4.2; clients may ignore it.
+
+```json
+{ "event": { "Progress": { "message": "Reading prompt", "percent": 42 } } }
+```
+
+`message` names the step. `percent` is 0–100 and is omitted when unknown. Each event replaces the previous progress state. Clear it at 100%, on the next message, thinking, or tool event, or on `TurnEnd`. It is never included in resume replay.
 
 #### TurnEnd
 

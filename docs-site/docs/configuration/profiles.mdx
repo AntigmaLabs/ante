@@ -21,7 +21,7 @@ ANTE_PROFILE=review ante -p "review this change"
 ante update --profile work
 ```
 
-Under a profile, Ante reads and writes only that file, so changes made in `/config` persist to the profile. Profile names may contain lowercase ASCII letters, digits, `-`, and `_`. An unknown name prints a warning and falls back to `settings.json` rather than creating a new file.
+Under a profile, `/config` changes persist to the selected settings file. `mcp.json` and `offline.json` remain shared across profiles; see the exceptions below. Profile names may contain lowercase ASCII letters, digits, `-`, and `_`. An unknown name prints a warning and falls back to `settings.json` rather than creating a new file.
 
 Run `ante doctor --profile <name>` to check that a profile loads and see which provider and model it resolves to.
 
@@ -33,7 +33,7 @@ A profile replaces `settings.json` wholesale. Values it omits fall back to Ante 
 
 ## The built-in `bare` profile
 
-The first `--profile bare` run seeds `~/.ante/bare.settings.json` with onboarding and ambient UI features disabled, plus `auto_memory`, `skills`, and `session_save` set to `false` (and no MCP servers, since the profile defines none). After that it behaves like any other profile. Explicit run flags such as `--enable-auto-memory` still override it per run.
+The first `--profile bare` run seeds `~/.ante/bare.settings.json` with onboarding and ambient UI features disabled, plus `auto_memory`, `skills`, and `session_save` set to `false`. Shared servers from `~/.ante/mcp.json` and project MCP files still load; list their names in this profile's `disabled_mcp_servers` to leave them off. The shared `offline.json` also applies unless the profile defines its own `offline` section. After that it behaves like any other profile. Explicit run flags such as `--enable-auto-memory` still override it per run.
 
 ## Curated profiles
 

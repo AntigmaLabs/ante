@@ -14,6 +14,8 @@ Ante 通过原生管理的 [llama.cpp](https://github.com/ggml-org/llama.cpp) �
 离线模式仍在积极开发中，可能存在不完善之处，迭代也会较快。
 :::
 
+模型读取较长提示词时，TUI 会在首个生成 token 之前显示 **Reading prompt** 进度。已验证模型按模型卡中的采样默认值加载；已保存的 `temperature` 和 `args` 仍优先。
+
 ## 工作原理 {#how-it-works}
 
 - **引擎。** Ante 会安装与您的硬件匹配、经校验和验证的官方 llama.cpp 固定版本。macOS 使用 Metal；Linux 选择兼容的最强 CPU/Vulkan 特性层级，优先采用与 NVIDIA 计算能力匹配的 CUDA 构建，若固定版本没有兼容的 CUDA 构件则回退到 Vulkan。在 Linux 上，Ante 会检查 CUDA 或 Vulkan 构建能否识别到设备，若不能则安装 CPU 构建并说明原因。Ante 固定的 llama.cpp 版本在 macOS 上为 `b12606`，在 Linux 上为 `b12607`；Linux CUDA 预编译包不包含 `sm_86`，因此这类 GPU 使用 Vulkan。如需运行自己的构建，参见[自定义引擎](/local/custom-engines)。
@@ -43,7 +45,7 @@ ante --offline-model unsloth/Qwen3.8-27B-GGUF:Qwen3.8-27B-UD-Q4_K_M.gguf
 - GGUF 文件的路径或文件名；
 - Hugging Face 上的任意 GGUF 文件，以 URL 或 `<owner>/<repo>:<file>.gguf` 的形式指定。
 
-裸 `--offline-model` 会选用已保存的模型（由 `ante offline use` 或 TUI 中最近一次选择设置，存储为 `provider_model.offline`），否则选用磁盘上已有的验证模型，再否则下载最小的验证模型。`--offline-model` 与 `--model`、`--provider` 互斥。
+裸 `--offline-model` 会选用已保存的模型（由 `ante offline use` 或 TUI 中最近一次选择设置，存储为 `providers.offline.model`），否则选用磁盘上已有的验证模型，再否则下载最小的验证模型。`--offline-model` 与 `--model`、`--provider` 互斥。
 
 ## 选择模型 {#choosing-a-model}
 
@@ -172,7 +174,7 @@ ANTE_SERVE_TOKEN="your-secret-token" ante serve --ws 127.0.0.1:9000 --offline-mo
 }
 ```
 
-`ante offline use` 会替您写入这些设置。已保存的模型即 `settings.json` 中的 `provider_model.offline`。
+`ante offline use` 会替您写入这些设置。已保存的模型即 `settings.json` 中的 `providers.offline.model`。
 
 ### 环境变量 {#environment-variables}
 

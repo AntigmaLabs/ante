@@ -6,7 +6,7 @@ description: "保持 Ante 为最新版本，并选择符合需求的发布通道
 
 Ante 以单一二进制文件分发并支持原地自我更新：运行中的会话会在后台安装新版本，`ante update` 则立即安装。两者都会针对当前二进制追踪的通道，重新运行首次安装使用的同一个 `install.sh` 脚本。
 
-本指南对应 **v0.4.0**。运行 `ante --version` 可查看已安装版本。
+本指南对应 **v0.4.2**。运行 `ante --version` 可查看已安装版本。
 
 ## 后台更新 {#background-updates}
 
@@ -20,7 +20,7 @@ Ante 以单一二进制文件分发并支持原地自我更新：运行中的会
 }
 ```
 
-关闭后，Ante 只提示有新版本，不会安装任何内容。只有正式发布的构建会自我更新；您自行构建的二进制文件不受影响。
+关闭后，Ante 只提示有新版本，不会安装任何内容。只有安装目录可写的正式发布构建会自我更新；您自行构建的二进制文件不受影响。包管理器安装的处理方式见下文。
 
 ## 立即更新 {#update-now}
 
@@ -36,13 +36,17 @@ ante update
 
 如果 Ante 是通过 `brew install antigmalabs/tap/ante` 安装的，后台更新和 `ante update` 会运行 `brew upgrade antigmalabs/tap/ante` 而非安装脚本，因此不会在 `~/.ante/bin` 中再落下第二个二进制文件。Homebrew 安装仅跟踪 `stable`；`--version` 及其他通道会被拒绝。如需锁定版本或跟随 `nightly`，请改用下文的独立安装脚本。
 
+### 其他包管理器安装 {#other-package-managed-installs}
+
+如果 Ante 无法在二进制所在目录写入文件，例如 AUR 包安装到 `/usr/bin/ante`，更新由安装它的包管理器或管理员负责。TUI 不显示更新通知，`ante update` 会说明此安装由外部管理，不会另外安装一份。请通过对应的包管理器更新。
+
 ## 锁定或回滚版本 {#pin-or-roll-back}
 
 使用 `--version` 安装指定版本：
 
 ```bash
-ante update --version v0.4.0
-ante update --version 0.4.0
+ante update --version v0.4.2
+ante update --version 0.4.2
 ```
 
 该方式会跳过通道的“版本更新校验”，因此可用于升级、重新安装当前版本，或回滚到已发布的历史版本。回滚时，Ante 会记录您回滚前的版本，避免后台更新立即将其重新安装。

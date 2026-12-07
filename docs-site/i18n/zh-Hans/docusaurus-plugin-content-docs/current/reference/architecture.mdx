@@ -32,7 +32,7 @@ Ante 采用清晰的职责分离设计，遵循客户端-守护进程（Client-D
 
 Ante 不绑定特定提供商。启动会话时，Ante 根据命令行选项或已保存的偏好确定提供商、模型与凭据。提供商适配器把对话与工具调用转换为相应的 API 格式，再把回复转换为会话事件。
 
-流式传输中的偶发故障会在轮次内自动重连。调用停滞时，会在按提供商配置的空闲窗口后超时，可通过 [`stream_idle_timeout_secs`](/reference/catalog-reference#provider-fields) 设置。登录与密钥配置参见[连接提供商](/usage/providers)。
+流在已输出回答文本后中断时，Ante 会保留部分回答，并在同一轮次中请求模型继续；尚未输出回答文本时发生的暂时性故障会重新连接，不保留部分消息。调用停滞时，会在按提供商配置的空闲窗口后超时，可通过 [`stream_idle_timeout_secs`](/reference/catalog-reference#provider-fields) 设置。登录与密钥配置参见[连接提供商](/usage/providers)。
 
 ## 工具系统 {#tool-system}
 

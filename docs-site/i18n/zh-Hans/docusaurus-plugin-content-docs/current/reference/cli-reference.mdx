@@ -16,6 +16,7 @@ ante [OPTIONS] [COMMAND]
 |---|---|
 | `ante` | 启动交互式 TUI 终端。若提供了 `-p` / `--prompt`，则以无头模式运行。 |
 | `ante auth` | 登录、存储 API 密钥并管理已存储的凭据，无需启动会话。 |
+| `ante mcp` | 列出实际配置的 MCP 服务器，或在用户设置中添加、删除条目。 |
 | `ante usage` | 查询 Claude Code 与 Codex 订阅配额，无需启动会话。 |
 | `ante serve` | 运行长寿命的协议服务端，支持 stdio、Unix 套接字或 WebSocket。 |
 | `ante gateway` | 运行接入 Slack / Discord 的消息网关。 |
@@ -40,7 +41,7 @@ TUI 要求 stdout 连接到系统终端。若重定向或通过管道输出（�
 |---|---|
 | `-m`, `--model <MODEL>` | 覆盖默认模型名称。 |
 | `--provider <PROVIDER>` | 覆盖使用的 API 模型提供商标识。 |
-| `--profile <NAME>` | 在整个进程中使用现有的 `~/.ante/<name>.settings.json` 替代 `settings.json`；可置于任意子命令前后，环境变量 `ANTE_PROFILE` 等效。未知名称会警告并回退到 `settings.json`。内置 `bare` Profile 会禁用技能、MCP 服务器、会话持久化、自动记忆及环境感知 UI 功能。 |
+| `--profile <NAME>` | 在整个进程中使用现有的 `~/.ante/<name>.settings.json` 替代 `settings.json`；可置于任意子命令前后，环境变量 `ANTE_PROFILE` 等效。未知名称会警告并回退到 `settings.json`。内置 `bare` Profile 会禁用技能、会话持久化、自动记忆及环境感知 UI 功能。 |
 | `--effort <LEVEL>` | 覆盖本次运行模型的[思考深度等级](/usage/models-and-thinking#effort)：`min`、`low`、`medium`、`high`、`xhigh` 或 `max`。 |
 | `--yolo` | 跳过本次会话的所有工具审批确认提示。 |
 | `--fullscreen` | 仅在本次运行中使用全屏 TUI 聊天：进入备用屏幕并由 Ante 管理滚动历史。不会持久化 `render_mode` 设置，在无头模式中忽略。 |
@@ -87,6 +88,28 @@ ante -p "summarize this repo" --enable-auto-memory
 恢复会话时，已保存的系统提示词和提示词模式优先于 `--system-prompt`、`--system-prompt-file`、`--append-system-prompt` 与 `--short-prompt`。这些参数只作用于本次启动中的全新会话，包括稍后通过 `/clear` 创建的会话。
 
 自 v0.3.1 起，`--resume` 也会应用 `--tools`、`--include-tools` 和 `--exclude-tools`。省略 `--tools` 时，基础集合来自当前 `tools` 设置或默认工具集，不会从已保存的对话中恢复。示例请参阅[恢复无头会话](/usage/headless#resuming-a-session)。
+
+## `ante mcp`
+
+无需启动会话即可管理 MCP 服务器。`list` 合并当前目录适用的用户与项目文件，显示配置而非实时连接测试。`add` 和 `remove` 只写入所选用户设置文件，支持 `--profile`。
+
+| 命令 / 选项 | 说明 |
+|---|---|
+| `list [--json]` | 列出服务器、`user` 或 `project` 来源及是否停用。JSON 为 `{ "servers": [...] }`；条目包含 `name`、`source`、`off`，以及适用的 `command`、非空 `args` 或 `url`。不输出环境变量与请求头的值。 |
+| `add <name> -- <command> [args...]` | 添加 stdio 服务器。名称可用 ASCII 字母、数字、`-` 和 `_`。 |
+| `add <name> <url>` | 通过 `http://` 或 `https://` URL 添加 Streamable HTTP 服务器。 |
+| `-e`, `--env KEY=VALUE` | stdio 服务器的环境变量，可重复指定。 |
+| `-H`, `--header 'Name: value'` | URL 服务器的 HTTP 请求头，可重复指定。 |
+| `remove <name>` | 删除用户设置中的条目。若其他文件仍有定义，会指出该文件；不会编辑共享文件或项目文件。 |
+
+```bash
+ante mcp add --env 'GITHUB_TOKEN=${GITHUB_TOKEN}' github -- npx -y @modelcontextprotocol/server-github
+ante mcp add --header 'Authorization: Bearer ${SEARCH_TOKEN}' search https://search.example.com/mcp
+ante mcp list --json
+ante mcp remove search
+```
+
+单引号保留文件中的环境变量引用，待连接时展开。`add` 拒绝覆盖已有设置条目。OAuth 服务器随后可运行 `ante auth login <name>`。新增条目在下一会话启动。文件优先级与停用方法见 [MCP 服务器](/extend/mcp)。
 
 ## `ante auth` {#ante-auth}
 
@@ -243,7 +266,7 @@ ante update [OPTIONS] [CHANNEL]
 | 参数标识 | 说明 |
 |---|---|
 | `--channel <CHANNEL>` | 更新追踪的发布通道。等同于位置参数形式。 |
-| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.4.0` 或 `0.4.0`）。与通道参数互斥。 |
+| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.4.2` 或 `0.4.2`）。与通道参数互斥。 |
 | `-h`, `--help` | 打印帮助信息。 |
 
 ### 使用示例 {#ante-update-examples}
@@ -252,7 +275,7 @@ ante update [OPTIONS] [CHANNEL]
 ante update
 ante update nightly
 ante update --channel stable
-ante update --version v0.4.0
+ante update --version v0.4.2
 ```
 
 通过 Homebrew 安装（`brew install antigmalabs/tap/ante`）时，更新通过 `brew upgrade antigmalabs/tap/ante` 完成，仅跟踪 `stable`，并拒绝 `--version` 及其他通道。

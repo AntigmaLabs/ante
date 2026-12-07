@@ -7,12 +7,31 @@ Ante can connect to [Model Context Protocol](https://modelcontextprotocol.io) se
 
 <img src="/assets/mcp-demo.gif" alt="MCP server inspection and tool calls in the Ante TUI" style={{width: '100%', borderRadius: '8px', margin: '16px 0'}} />
 
+## Add a server
+
+Run these commands from your project directory:
+
+```bash
+ante mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem /tmp
+ante mcp add linear https://mcp.linear.app/mcp
+ante auth login linear
+ante mcp list
+```
+
+`add` writes to your selected user settings file and takes effect in the next session. It refuses to replace an existing entry in that file. For a server's published `claude mcp add` command, replace `claude` with `ante`; the target determines the transport. Use `ante mcp remove <name>` to remove a user-settings entry. See [`ante mcp`](/reference/cli-reference#ante-mcp) for environment variables, headers, and JSON output.
+
 ## Configuration
 
-Ante reads MCP servers from two places:
+Ante reads these files in order; a later entry completely replaces an earlier server with the same name:
 
-- `~/.ante/mcp.json`, in the `mcpServers` format Claude Code and Cursor use, so an entry copied from another tool works as is. Ante only reads this file and never writes it.
-- `mcp_servers` in `~/.ante/settings.json` (`mcpServers` is also read). A server here replaces the `mcp.json` one of the same name.
+1. `~/.ante/mcp.json`, under `mcpServers`.
+2. Your selected user settings file (`~/.ante/settings.json` or a [profile](/configuration/profiles)), under `mcp_servers` (`mcpServers` also works).
+3. The project's nearest `.mcp.json`, under `mcpServers`.
+4. The project's nearest `.ante/settings.json`, under `mcp_servers` (`mcpServers` also works).
+
+The two project files are found independently by walking up from the session directory, including that directory. **Project servers start without a separate confirmation.** To leave one off, add its name to your `disabled_mcp_servers`; a project cannot re-enable a name disabled there. Ante only writes the selected user settings file, never `mcp.json`, `.mcp.json`, or project settings.
+
+
 
 The key is the server's name; the value describes how to launch or connect to it.
 
@@ -160,7 +179,7 @@ Text-only results remain readable strings in `ToolEnd.result_json`. Rich results
 
 ## The `/mcp` command
 
-In the TUI, run `/mcp` to inspect configured servers. The selector lists each server with its connection status, exposed tool count, and command or remote URL. Press `Enter` on a server to see per-tool details (description and parameters), `Space` to turn it off or on, or `d` to delete its entry from `settings.json` (never one in `mcp.json`). Changes apply to the next session. To add a server, edit `~/.ante/mcp.json` or `settings.json`.
+In the TUI, run `/mcp` to inspect the effective user and project servers, including disabled entries. The selector shows connection status, tool count, and command or URL. Press `Enter` for tool details, `Space` to turn a server off or on, or `d` to remove its entry from the selected user settings file. If another file still defines it, Ante names that file; edit it there or disable the server. Changes apply to the next session. Add servers with `ante mcp add` or by editing a configuration file.
 
 ### Turn a server off or on
 

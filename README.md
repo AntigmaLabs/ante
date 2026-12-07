@@ -178,14 +178,14 @@ git diff | ante -p "review this for security issues"
 # Update, switch channels, or pin a release
 ante update
 ante update --channel nightly
-ante update --version v0.3.9
+ante update --version v0.4.2
 ```
 
 ## One binary, many agents
 
 Ante's behavior lives in a settings file, and `--profile <name>` swaps that file per run: system prompt, tool set, skills, memory, permissions. The same binary can be a full assistant in one terminal and a minimal specialist in the next.
 
-For project-specific workflows, Ante loads `.ante/settings.json` from the nearest ancestor directory, layering tool/skill filters, reasoning effort, and session settings over user defaults. Project settings cannot change provider/model, add MCP servers, or widen permissions.
+For project-specific workflows, Ante loads `.ante/settings.json` from the nearest ancestor directory, layering tool/skill filters, reasoning effort, and session settings over user defaults. Projects can also define MCP servers in `.mcp.json`, set permission rules and the permission mode, and replace the system prompt. Running Ante in a folder trusts these files; provider, model, and credential choices remain per user.
 
 Curated profiles in [`curated/`](curated) show the range:
 - [`pi`](curated/pi): Strips Ante down to four tools (`Read`, `Write`, `Edit`, `Bash`) and a [short replacement system prompt](curated/pi/pi.system-prompt.md).
@@ -198,7 +198,7 @@ cp curated/pi/pi.settings.json ~/.ante/
 ante --profile pi
 ```
 
-A profile replaces the settings file (omitted keys fall back to defaults; explicit CLI flags still win). Ante also ships a built-in `bare` profile with no skills, MCP servers, session saving, or auto-memory.
+A profile replaces the settings file (omitted keys fall back to defaults; explicit CLI flags still win). Ante also ships a built-in `bare` profile with no skills, session saving, or auto-memory. Shared servers in `~/.ante/mcp.json` still load; disable them by name with `disabled_mcp_servers` in the profile.
 
 **[Named profiles →](https://docs.antigma.ai/configuration/profiles)** · [Project settings →](https://docs.antigma.ai/configuration/preference#project-settings) · [Curated profiles & skills →](curated)
 

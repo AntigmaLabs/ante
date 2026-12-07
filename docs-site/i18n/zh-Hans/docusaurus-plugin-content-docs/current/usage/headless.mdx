@@ -49,7 +49,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `-p`, `--prompt <PROMPT>` | 要执行的任务提示词 |
 | `-m`, `--model <MODEL>` | 覆盖使用的模型名称 |
 | `--provider <PROVIDER>` | 覆盖 API 模型提供商（例如 `anthropic`、`openai`、`gemini`、`xai`、`openrouter`） |
-| `--profile <NAME>` | 使用 `~/.ante/<name>.settings.json` 替代默认的 `settings.json`；也可通过环境变量 `ANTE_PROFILE` 指定；内置的 `bare` Profile 会禁用环境感知特性、技能、MCP 服务器、会话持久化与自动记忆 |
+| `--profile <NAME>` | 使用 `~/.ante/<name>.settings.json` 替代默认的 `settings.json`；也可通过环境变量 `ANTE_PROFILE` 指定；内置的 `bare` Profile 会禁用环境感知特性、技能、会话持久化与自动记忆 |
 | `--effort <LEVEL>` | 覆盖模型的[思考深度等级](/usage/models-and-thinking#effort)：`min`、`low`、`medium`、`high`、`xhigh` 或 `max` |
 | `--yolo` | 使用 `yolo` 权限模式，自动批准工具调用 |
 | `--permission-mode <MODE>` | 使用 `strict`、`auto` 或 `yolo`。无头模式默认使用 `yolo`；显式选择 `strict` 或 `auto` 时，需要交互审批的调用会被立即拒绝，而不会无限暂停等待 |

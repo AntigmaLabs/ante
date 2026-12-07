@@ -6,6 +6,8 @@ description: "使用 ante-sdk crate，以 Rust 在 Ante 之上构建你自己的
 
 `ante-sdk` 是 Ante 的 Rust 客户端。你的程序发送 op、接收事件，而智能体循环、工具、审批与模型提供商都由 Ante 负责。SDK 处理 JSONL 分帧和宿主进程，你只需编写 harness，Ante 作为其核心。
 
+如果应用自行管理智能体循环，只需直接调用模型，请改用 [`ante-llm`](/usage/crates#ante-llm)。
+
 该 crate 已发布在 [crates.io](https://crates.io/crates/ante-sdk)（API 文档见 [docs.rs](https://docs.rs/ante-sdk)），源码位于 [`crates/ante-sdk`](https://github.com/AntigmaLabs/ante/tree/main/crates/ante-sdk)。
 
 ```bash

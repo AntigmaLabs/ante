@@ -6,7 +6,7 @@ description: "配置文件、项目设置、环境变量与遥测机制详解"
 
 ## 配置文件 {#settings-file}
 
-Ante 将用户偏好设置保存在 `~/.ante/settings.json` 中。仓库还可以在其之上叠加自己的 `.ante/settings.json`，对所有在其中工作的人生效 —— 参见[项目设置](#project-settings)。
+Ante 将用户偏好设置保存在 `~/.ante/settings.json` 中。仓库还可以在其之上叠加自己的 `.ante/settings.json`，对所有在其中工作的人生效 —— 参见[项目设置](#project-settings)。 `settings.json` 只写入显式设置的键，省略的键使用默认值。
 
 大部分设置都可以通过 TUI 中的 `/config` 命令进行可视化查看与修改 —— 该交互式设置面板支持原地开关切换（技巧提示、环境感知预测、紧凑工具折叠、聊天渲染模式、短提示词、自动压缩、重排策略、默认权限模式、更新通道），并提供直达主题、模型、提供商、状态栏、MCP 服务器及离线模式的专属弹窗入口。修改会即时持久化到 `settings.json` 中；渲染模式会实时切换，而在启动阶段读取的参数（如 `resize_reflow`）会标记为 "(next session)" 并在下次会话中生效。
 
@@ -51,9 +51,9 @@ Ante 将用户偏好设置保存在 `~/.ante/settings.json` 中。仓库还可�
     "claude-sonnet-5-5": "medium",
     "gpt-6.1-sol": "high"
   },
-  "provider_model": {
-    "anthropic": "claude-sonnet-5-5",
-    "openai": "gpt-6.1-sol"
+  "providers": {
+    "anthropic": { "model": "claude-sonnet-5-5" },
+    "openai": { "model": "gpt-6.1-sol" }
   },
   "mcp_servers": {
     "filesystem": {
@@ -95,7 +95,7 @@ Ante 将用户偏好设置保存在 `~/.ante/settings.json` 中。仓库还可�
 | `status_line` | TUI 底部状态栏顶部一行展示的元素列表（见下文） |
 | `status_line_command` | 执行 Shell 脚本以渲染完全自定义状态栏（见下文）。设置后优先级高于 `status_line` |
 | `model_effort` | 各模型的[思考深度（Effort）](/usage/models-and-thinking#effort)覆盖映射 —— 键为模型名，值为 `min` / `low` / `medium` / `high` / `xhigh` / `max`。在 `/model` 中拖动滑块时自动写入 |
-| `provider_model` | 各提供商最后选用的模型记录 —— 切换提供商时优先采用此记录，其次回退至该提供商的默认模型。每次选择模型/提供商时自动写入。`provider_model.offline` 是裸 `--offline-model` 启动的模型 |
+| `providers` | 各提供商偏好：`providers.<id>.model` 记录最后选用的模型，`providers.<id>.credential` 记录在 `/providers` 中选定的完整凭据引用。不带值的 `--offline-model` 使用 `providers.offline.model`。不要在此填写密钥或令牌。旧 `provider_model` 会迁入此映射，已有的 `providers.<id>.model` 优先，下次保存只写入 `providers` |
 | `mcp_servers` | 会话启动时通过 stdio 启动或通过 Streamable HTTP 连接的 MCP 服务器配置；也会读取 `mcpServers`。`~/.ante/mcp.json` 中的服务会与之合并（参见 [MCP 服务器](/extend/mcp)） |
 | `disabled_mcp_servers` | 需保持停用的 MCP 服务器名称列表，无论它们定义在哪个文件中；在 `/mcp` 中按 `Space` 可切换。项目文件可以追加名称 |
 | `offline` | [离线模式](/local/offline#configuration-reference)设置。未设置时，这些设置保存在 `~/.ante/offline.json` 中 |
@@ -121,26 +121,19 @@ Ante 将用户偏好设置保存在 `~/.ante/settings.json` 中。仓库还可�
 }
 ```
 
-与 [Profile](/configuration/profiles) 不同，这是叠加而非替换：项目文件未指定的键保留 `~/.ante/settings.json` 中的取值，只有它显式设置的键会被覆盖。无需在命令行传入任何参数 —— 将该文件提交进仓库，所有在其中工作的人便自动生效。
+与 [Profile](/configuration/profiles) 不同，这是叠加而非替换：项目文件未指定的键保留 `~/.ante/settings.json` 中的取值，只有它显式设置的键会被覆盖。标量值被替换，映射按键合并，权限规则与技能列表追加。CLI 或客户端显式覆盖仍优先。无需在命令行传入任何参数 —— 将该文件提交进仓库，所有在其中工作的人便自动生效。
 
 #### 项目可以设置哪些键 {#what-a-project-may-set}
 
-由于 `.ante/settings.json` 属于仓库内容，任何能提交 Pull Request 的人都可以修改它。因此它**只能固定或收紧，不能放宽**。以下键出现在项目文件中时会被丢弃并给出提示：
+项目可设置会话选项，包括 `mcp_servers`、`permissions.allow`、`permissions.ask`、`permissions.deny`、`permission_mode`、`system_prompt`、工具和技能筛选、记忆及思考深度。**在某个目录中运行 Ante 就表示信任其项目文件：**项目服务器会直接启动，不另行确认，项目的 allow 规则也可以预先批准工具调用。
 
-| 被丢弃的键 | 原因 |
-|---|---|
-| `permission_mode` | 仓库不能把你切换到更宽松的审批模式 |
-| `permissions.allow` | 仓库不能代替你预先批准工具调用 |
-| `mcp_servers` | 仓库不能添加本地或远程 MCP 服务器 |
-| `system_prompt` | 仓库不能整体替换智能体的系统指令 |
-| `model` | 仓库不能把你的请求改道到其他模型 |
-| `provider` | 仓库不能把你的请求改道到其他提供商 |
+用户级连接选择 `model`、`provider` 和 `providers` 会被忽略并给出提示。`auto_compact`、`theme`、`channel`、`attention`、状态栏、环境感知功能及 `offline` 等 UI 与设备偏好也会被忽略。
 
-其余会话字段正常叠加。项目可以设置 `append_system_prompt`、`tools`、`auto_memory`、`skills`、`include_skills`、`exclude_skills`、`session_save`、`short_prompt`、`max_concurrent_subagents`、`model_effort`，以及收紧权限的 `permissions.ask` / `permissions.deny`。`auto_compact`、`theme`、`channel`、`attention`、状态栏设置和环境感知功能等 UI 与设备偏好会被忽略并显示通知。
+Ante 还会独立向上查找最近的 `.mcp.json`（包含会话目录本身），读取其中的 `mcpServers`。两个项目文件定义同名服务器时，`.ante/settings.json` 优先。完整顺序见 [MCP 配置](/extend/mcp#configuration)。即使项目定义了某个服务器，用户 `disabled_mcp_servers` 中列出的名称仍保持停用。
 
 #### 查看实际生效的配置 {#checking-what-applied}
 
-`ante doctor` 会打印一行 `project`，显示它解析到的文件（或提示未找到），以及被丢弃的键。[`ante rage`](/reference/cli-reference#ante-rage) 会以与用户设置文件相同的脱敏方式收录项目文件，使问题报告能反映实际生效的配置。
+`ante doctor` 会打印一行 `project`，显示解析到的项目文件（或提示未找到），以及被丢弃的键。[`ante rage`](/reference/cli-reference#ante-rage) 会以与用户设置文件相同的脱敏方式收录项目文件，使问题报告能反映实际生效的配置。独立的 `mcp.json` 和 `.mcp.json` 文件不会被收录。
 
 项目设置会在会话启动或恢复时读取。会话进行中修改该文件不会生效，需到下一个会话边界才会应用。
 
@@ -200,7 +193,7 @@ JSON 输入是 [Claude Code statusline 输入](https://code.claude.com/docs/en/s
 {
   "cwd": "/work/repo",
   "session_id": "ses_...",
-  "version": "0.4.0",
+  "version": "0.4.2",
   "model": { "id": "claude-sonnet-5-5", "display_name": "claude-sonnet-5-5" },
   "workspace": { "current_dir": "/work/repo", "project_dir": "/work/repo" },
   "thinking": { "enabled": true },
@@ -345,7 +338,7 @@ set -g allow-passthrough on
 
 ### 遥测机制 {#telemetry}
 
-发布版和夜间版默认通过 `https://telemetry.ante.run` 导出交互式会话、无头会话和 `ante serve` 的指标与应用日志。运行 `ante auth`、`usage`、`update`、`offline`、`rage`、`catalog` 或 `doctor` 等子命令时不导出遥测。设置 `ANTE_TELEMETRY=off` 可关闭导出，本地日志仍写入 `~/.ante/logs/`。
+发布版和夜间版默认通过 `https://telemetry.ante.run` 导出交互式会话、无头会话和 `ante serve` 的指标与应用日志。运行 `ante auth`、`mcp`、`usage`、`update`、`offline`、`rage`、`catalog` 或 `doctor` 等子命令时不导出遥测。设置 `ANTE_TELEMETRY=off` 可关闭导出，本地日志仍写入 `~/.ante/logs/`。
 
 如需使用自己的收集端，请设置 `OTEL_EXPORTER_OTLP_ENDPOINT`，并按需通过 `OTEL_EXPORTER_OTLP_HEADERS` 提供认证信息。普通源码构建仅在指定收集端时导出。如果只设置了 `OTEL_EXPORTER_OTLP_HEADERS`、`OTEL_EXPORTER_OTLP_LOGS_HEADERS` 或 `OTEL_EXPORTER_OTLP_METRICS_HEADERS`，Ante 会关闭托管导出，以免将自定义请求头发送到网关。
 
@@ -366,7 +359,7 @@ set -g allow-passthrough on
 
 若需多个安装使用同一标签，可将 `~/.ante/installation-id` 的内容设为 `anon-team` 等有效标签。标签长度为 8 至 39 个字符，可包含小写 ASCII 字母、数字和连字符。连字符只能单个出现在字母或数字之间。删除文件或写入无效标签后，Ante 会在下次初始化导出时生成新标签。可用 `ANTE_ENV` 按部署环境分组（默认为 `local`）。
 
-导出器发送通过 `RUST_LOG` 过滤的应用日志。工具执行失败、未知工具和调用格式错误的日志会省略工具参数与错误输出。其他日志消息仍可能包含路径、搜索词等内容。配置自定义端点时，请选择您信任的收集端。
+导出器发送通过 `RUST_LOG` 过滤的应用日志。原始模型 SSE 载荷不再写入日志，即使开启 debug 级别也不会；保存的对话记录是独立文件，仍包含模型输出。工具执行失败、未知工具和调用格式错误的日志会省略工具参数与错误输出。其他日志消息仍可能包含路径、搜索词等内容。配置自定义端点时，请选择您信任的收集端。
 
 ## 目录结构 {#directory-structure}
 
