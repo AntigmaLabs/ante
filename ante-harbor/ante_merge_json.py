@@ -31,7 +31,8 @@ def deep_merge(base: dict, overlay: dict) -> dict:
 def merge_json(target_path: str, payload_path: str) -> int:
     """Merge the JSON object in ``payload_path`` into the file at ``target_path``."""
     target = Path(target_path)
-    existing = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
+    content = target.read_text(encoding="utf-8") if target.exists() else ""
+    existing = json.loads(content) if content else {}
     payload = json.loads(Path(payload_path).read_text(encoding="utf-8"))
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(deep_merge(existing, payload), indent=2), encoding="utf-8")

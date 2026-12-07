@@ -22,9 +22,6 @@ from ante_events import (
     cost_usd_from_events,
     events_from_text,
     final_turn_failure,
-    has_reported_usage,
-    has_turn_end,
-    is_number,
     read_event_log_text,
     resolved_model_effort_from_events,
     total_steps_from_events,
@@ -108,17 +105,18 @@ VERIFIED_STREAMABLE_HTTP_ENDPOINTS = {
     "http://playwright-mcp:3080/sse": "http://playwright-mcp:3080/mcp",
 }
 
-_HARBOR_ERROR_BY_EXCEPTION_KIND = {
+_HARBOR_ERRORS = {
     "rate_limited": ApiRateLimitError,
     "overloaded": ApiOverloadedError,
-    "internal": ApiInternalServerError,
-    "connection_closed": ApiConnectionClosedError,
-    "network": NetworkConnectionError,
-    "usage_limit": ApiUsageLimitError,
-    "authentication": AgentAuthenticationError,
-    "context_window_exceeded": ContextWindowExceededError,
-    "safety_refusal": AgentSafetyRefusalError,
-    "unknown_api": UnknownApiError,
+    "server_error": ApiInternalServerError,
+    "unexpected_eof": ApiConnectionClosedError,
+    "transport": NetworkConnectionError,
+    "quota": ApiUsageLimitError,
+    "auth": AgentAuthenticationError,
+    "oauth": AgentAuthenticationError,
+    "context_overflow": ContextWindowExceededError,
+    "content_policy": AgentSafetyRefusalError,
+    None: NonZeroAgentExitCodeError,
 }
 
 
@@ -126,76 +124,37 @@ class AgentCleanupError(RuntimeError):
     """Quiescence could not be confirmed; this trial must not be verified."""
 
 
-def _metadata_dict(context: AgentContext) -> dict[str, Any] | None:
-    metadata = getattr(context, "metadata", None)
-    if isinstance(metadata, dict):
-        return metadata
-    try:
-        context.metadata = {}
-    except Exception:
-        return None
-    return context.metadata if isinstance(context.metadata, dict) else None
-
-
 def _populate_context_from_events(
-    context: AgentContext,
-    events: list[dict[str, Any]],
-    diagnostic_failure_class: str | None,
-    pricing: dict[str, Any] | None = None,
+    context: AgentContext, events: list[dict], pricing: dict | None
 ) -> None:
-    """Translate Ante events into the small AgentContext metadata interface.
-
-    Ante reports tokens but not cost. With a ``pricing`` row, each request is
-    priced at its prompt-length tier so Harbor (and Hub) record the trial cost.
-    """
-    usage = accumulate_usage_from_events(events)
-    if has_reported_usage(usage):
-        for field in ("cost_usd", "n_input_tokens", "n_output_tokens", "n_cache_tokens"):
-            value = usage.get(field)
-            if is_number(value):
-                setattr(context, field, value)
+    """Keep per-request pricing and adapter metadata in Harbor's trial record."""
+    usage = accumulate_usage_from_events(events) or {}
+    failure = final_turn_failure(events)
+    fields = {
+        EFFORT_METADATA_KEY: resolved_model_effort_from_events(events),
+        CACHE_CREATION_METADATA_KEY: usage.pop("n_cache_creation_tokens", None),
+        STEPS_METADATA_KEY: total_steps_from_events(events),
+        FAILURE_CLASS_METADATA_KEY: failure.failure_class if failure else None,
+    }
+    for field, value in usage.items():
+        setattr(context, field, value)
     if pricing and (cost := cost_usd_from_events(events, pricing)) is not None:
         context.cost_usd = cost
-
-    metadata_fields: dict[str, Any] = {}
-    if effort := resolved_model_effort_from_events(events):
-        metadata_fields[EFFORT_METADATA_KEY] = effort
-    cache_creation = usage.get("n_cache_creation_tokens") if usage else None
-    if is_number(cache_creation):
-        metadata_fields[CACHE_CREATION_METADATA_KEY] = cache_creation
-    if (steps := total_steps_from_events(events)) is not None:
-        metadata_fields[STEPS_METADATA_KEY] = steps
-    if diagnostic_failure_class:
-        metadata_fields[FAILURE_CLASS_METADATA_KEY] = diagnostic_failure_class
-    if not metadata_fields:
-        return
-
-    metadata = _metadata_dict(context)
-    if metadata is not None:
-        metadata.update(metadata_fields)
+    metadata = {key: value for key, value in fields.items() if value is not None}
+    if metadata:
+        context.metadata = {**(context.metadata or {}), **metadata}
 
 
 def setup_log_command(command: str, *, append: bool = True) -> str:
     """Mirror setup output to Harbor Hub's conventional setup log path."""
-    escaped_setup_dir = shlex.quote(str(_SETUP_LOG.parent))
-    escaped_setup_path = shlex.quote(str(_SETUP_LOG))
-    tee_args = f"-a {escaped_setup_path}" if append else escaped_setup_path
-    return "\n".join(
-        [
-            f"mkdir -p {escaped_setup_dir}",
-            "{",
-            command,
-            f"}} 2>&1 | tee {tee_args}",
-        ]
-    )
+    tee = "tee -a" if append else "tee"
+    return f"mkdir -p {_SETUP_LOG.parent}\n{{\n{command}\n}} 2>&1 | {tee} {_SETUP_LOG}"
 
 
 def install_command_from_args(install_args: str) -> str:
     """Build a bounded, retrying in-sandbox installer command."""
-    quoted_args = " ".join(shlex.quote(arg) for arg in shlex.split(install_args or ""))
-    execute = (
-        'ANTE_INSTALL_DIR=/usr/local/bin NO_MODIFY_PATH=true bash -- "$installer_path"'
-    )
+    quoted_args = shlex.join(shlex.split(install_args))
+    execute = 'ANTE_INSTALL_DIR=/usr/local/bin NO_MODIFY_PATH=true bash -- "$installer_path"'
     if quoted_args:
         execute = f"{execute} {quoted_args}"
     return "\n".join(
@@ -223,7 +182,7 @@ def split_extra_ante_args(ante_args: str) -> list[str]:
     tokens = shlex.split(ante_args or "")
     reserved = ("--model", "--provider", "--effort")
     for token in tokens:
-        if token in reserved or token.startswith(tuple(f"{flag}=" for flag in reserved)):
+        if token.partition("=")[0] in reserved:
             raise ValueError(
                 "ante_args must not include --model, --provider, or --effort; "
                 "use model_name, provider, and effort instead"
@@ -262,7 +221,7 @@ def ante_command(
         args += ["--effort", effort]
     extra = split_extra_ante_args(ante_args)
     args += extra if hidden_skills is None else with_task_skills(extra, hidden_skills)
-    command = " ".join(shlex.quote(arg) for arg in args)
+    command = shlex.join(args)
     escaped_instruction_path = shlex.quote(str(_INSTRUCTION_PATH))
     return (
         f"trap 'rm -f {escaped_instruction_path}' EXIT && "
@@ -290,9 +249,7 @@ def bundled_skills_command() -> str:
 
 def bundled_skill_names(output: str) -> set[str]:
     """Parse ``bundled_skills_command`` output into skill names."""
-    return {
-        match.group(0).split("/")[1] for match in re.finditer(_BUNDLED_SKILL_PATTERN, output)
-    }
+    return {match.group(0).split("/")[1] for match in re.finditer(_BUNDLED_SKILL_PATTERN, output)}
 
 
 def mcp_settings(servers: list[MCPServerConfig]) -> dict[str, Any]:
@@ -309,39 +266,8 @@ def mcp_settings(servers: list[MCPServerConfig]) -> dict[str, Any]:
     return {"mcp_servers": entries}
 
 
-def legacy_sse_servers(servers: list[MCPServerConfig]) -> list[MCPServerConfig]:
-    """The ``sse`` declarations with no verified Streamable HTTP endpoint."""
-    return [
-        server
-        for server in servers
-        if server.transport == "sse" and server.url not in VERIFIED_STREAMABLE_HTTP_ENDPOINTS
-    ]
-
-
-def write_json_command(target: str, payload_path: str) -> str:
-    """Write an uploaded JSON payload into an Ante config file under ``$HOME``.
-
-    A fresh sandbox has no such file, so the payload is copied in place and no
-    interpreter is needed. Merging into an existing file needs ``python3``;
-    without it the command fails with a message that names the file.
-    """
-    quoted = f'"{target}"'
-    return (
-        f"mkdir -p \"$(dirname {quoted})\" && "
-        f"if [ ! -s {quoted} ]; then cp {payload_path} {quoted}; "
-        "elif command -v python3 >/dev/null 2>&1; then "
-        f"python3 {_MERGE_JSON_PATH} {quoted} {payload_path}; "
-        f"else echo 'python3 not found: cannot merge into {target}'; exit 127; fi"
-    )
-
-
-def register_mcp_command() -> str:
-    """Write the uploaded MCP payload into Ante's user settings file."""
-    return write_json_command(_ANTE_USER_SETTINGS, _MCP_SETTINGS_PAYLOAD_PATH)
-
-
 def catalog_overlay(
-    provider: str,
+    provider: str | None,
     openrouter_routing: dict[str, Any] | None,
     stream_idle_timeout_secs: int | None,
     catalog_model: dict[str, Any] | None = None,
@@ -409,48 +335,21 @@ async def upload_instruction(environment: BaseEnvironment, instruction: str) -> 
 class AnteOptions(InstalledAgentOptions):
     provider: Annotated[str | None, Cli("--provider")] = None
     reasoning_effort: Annotated[str | None, Cli("--effort")] = None
-    enable_atif: Annotated[
-        bool | None, Env(ENABLE_ATIF_ENV, fallback=ENABLE_ATIF_ENV)
-    ] = False
+    enable_atif: Annotated[bool | None, Env(ENABLE_ATIF_ENV, fallback=ENABLE_ATIF_ENV)] = False
     ante_args: str | None = Field(
-        default=None,
-        description=f"Extra Ante flags; defaults to {DEFAULT_ANTE_ARGS!r}.",
+        None, description=f"Extra Ante flags, default {DEFAULT_ANTE_ARGS!r}."
     )
-    install_command: str | None = Field(
-        default=None,
-        description="Command that installs Ante inside the sandbox.",
-    )
-    install_args: str | None = Field(
-        default=None,
-        description="Arguments to Ante's published install.sh; empty uses its default.",
-    )
+    install_command: str | None = Field(None, description="In-sandbox install command.")
+    install_args: str | None = Field(None, description="Published installer arguments.")
     openrouter_routing: dict[str, Any] | None = Field(
-        default=None,
-        description=(
-            "OpenRouter provider-routing object (JSON) sent as the request body's "
-            "`provider` field, e.g. {\"order\": [\"xiaomi\"], \"allow_fallbacks\": false}."
-        ),
+        None, description="OpenRouter provider routing."
     )
     stream_idle_timeout_secs: int | None = Field(
-        default=None,
-        gt=0,
-        description="Seconds a model stream may stay silent before Ante reconnects.",
+        None, gt=0, description="Silence before reconnect."
     )
-    catalog_model: dict[str, Any] | None = Field(
-        default=None,
-        description=(
-            "Ante catalog model entry (JSON with `id`) appended to the provider's "
-            "`preferred_models`, e.g. to declare `supported_efforts` for a model "
-            "the built-in catalog does not know."
-        ),
-    )
+    catalog_model: dict[str, Any] | None = Field(None, description="Preferred model catalog entry.")
     pricing: dict[str, Any] | None = Field(
-        default=None,
-        description=(
-            "Model price row (JSON, USD per 1M tokens: input, output, cache_read, "
-            "cache_write, optional min_prompt_tokens pricing_overrides) used to "
-            "report each trial's cost; omitted leaves cost unreported."
-        ),
+        None, description="Model rates in USD per million tokens."
     )
 
     @field_validator("prompt_template_path", mode="before")
@@ -475,19 +374,8 @@ class AnteOptions(InstalledAgentOptions):
         return value
 
 
-def supported_capabilities(**flags: bool) -> AgentCapabilities:
-    """Declare only the capability fields this Harbor version defines.
-
-    ``AgentCapabilities`` forbids unknown fields. Harbor 0.24 added ``skills``
-    and ``mcp_servers`` and rejects trials that need them when they are unset;
-    0.23 has neither field and passes skills and MCP servers unconditionally.
-    """
-    fields = AgentCapabilities.model_fields
-    return AgentCapabilities(**{name: on for name, on in flags.items() if name in fields})
-
-
 class AnteAgent(BaseInstalledAgent):
-    capabilities = supported_capabilities(
+    capabilities = AgentCapabilities(
         atif=True, skills=True, mcp_servers=True, reasoning_effort=True
     )
     options_model = AnteOptions
@@ -518,28 +406,12 @@ class AnteAgent(BaseInstalledAgent):
             ),
         )
 
-    async def _installed_ante_matches_requested_version(
-        self, environment: BaseEnvironment
-    ) -> bool:
-        if self._version is None:
-            return False
-
-        version_command = self.get_version_command()
-        if not version_command:
-            return False
-
-        version_result = await environment.exec(command=version_command)
-        if version_result.return_code != 0:
-            return False
-
-        installed_version = self.parse_version(version_result.stdout or "")
-        return installed_version == self._version
-
     async def install(self, environment: BaseEnvironment) -> None:
         await self.ensure_system_dependencies(environment, ("python3",))
-        if await self._installed_ante_matches_requested_version(environment):
-            self.logger.debug("Ante is already available at the requested version")
-            return
+        if self._version is not None:
+            result = await environment.exec(command=self.get_version_command())
+            if result.return_code == 0 and self.parse_version(result.stdout or "") == self._version:
+                return
 
         install_command = self.options.install_command or None
         if install_command is None and self.options.install_args is not None:
@@ -567,74 +439,56 @@ class AnteAgent(BaseInstalledAgent):
                 command=setup_log_command("chmod +x /usr/local/bin/ante", append=False),
             )
 
-        version_command = self.get_version_command()
-        if version_command:
-            version_result = await self.exec_as_root(
-                environment, command=setup_log_command(version_command, append=True)
-            )
-            if self._version is None and (version_result.stdout or "").strip():
-                self._version = self.parse_version(version_result.stdout)
+        result = await self.exec_as_root(
+            environment, command=setup_log_command(self.get_version_command())
+        )
+        if self._version is None and (result.stdout or "").strip():
+            self._version = self.parse_version(result.stdout)
 
-    def get_version_command(self) -> str | None:
+    def get_version_command(self) -> str:
         return self._INSTALL_VERSION_COMMAND
 
     def parse_version(self, stdout: str) -> str:
-        text = stdout.strip()
-        for line in text.splitlines():
-            parts = line.strip().split()
-            if parts:
-                return parts[1] if parts[0] == "ante" and len(parts) >= 2 else parts[0]
-        return text
+        parts = stdout.split()
+        if len(parts) > 1 and parts[0] == "ante":
+            return parts[1]
+        return parts[0] if parts else ""
 
     def _classify_exec_error(self, command: str, result: Any) -> NonZeroAgentExitCodeError:
-        """Classify a failed Ante process from its final structured turn.
-
-        Harbor calls this hook only after an exec returns nonzero. Exceptions
-        raised by Harbor's own timeout/cancellation boundary bypass it.
-
-        A final ``TurnEnd(Error)`` is authoritative and maps through Ante's kind
-        table. A run whose final ``TurnEnd`` completed failed for a reason the
-        model did not report, so it stays a plain exit-code error rather than
-        letting recovered-turn text drive classification. Only output with no
-        ``TurnEnd`` at all defers to Harbor's maintained free-text patterns.
-        """
-        output = f"{result.stdout or ''}\n{result.stderr or ''}"
-        events = events_from_text(output)
+        """Only output without a terminal turn uses Harbor's free-text fallback."""
+        events = events_from_text(f"{result.stdout or ''}\n{result.stderr or ''}")
         failure = final_turn_failure(events)
-        if failure is None:
-            if not has_turn_end(events):
-                return super()._classify_exec_error(command, result)
-            detail = (
-                f"Command failed (exit {result.return_code}): {command}\n"
-                f"stdout: {self._truncate_output(result.stdout)}\n"
+        prefix = f"Command failed (exit {result.return_code}): {command}\n"
+        if failure:
+            error = _HARBOR_ERRORS.get(failure.kind, UnknownApiError)
+            return error(
+                f"{prefix}Ante TurnEnd(Error):\n{self._truncate_output(failure.detail_text)}"
+            )
+        if any("TurnEnd" in (event.get("event") or {}) for event in events):
+            # A later successful check supersedes an earlier model failure.
+            return NonZeroAgentExitCodeError(
+                f"{prefix}stdout: {self._truncate_output(result.stdout)}\n"
                 f"stderr: {self._truncate_output(result.stderr)}"
             )
-            return NonZeroAgentExitCodeError(detail)
+        return super()._classify_exec_error(command, result)
 
-        detail = (
-            f"Command failed (exit {result.return_code}): {command}\n"
-            f"Ante TurnEnd(Error):\n{self._truncate_output(failure.detail_text)}"
+    async def _config_command(
+        self, environment: BaseEnvironment, target: str, payload_path: str, payload: dict
+    ) -> str:
+        """Upload data separately from the shell command, then merge as the agent user."""
+        await environment.upload_file(_MERGE_JSON_SOURCE, _MERGE_JSON_PATH)
+        await self._upload_config_text(
+            environment,
+            content=json.dumps(payload),
+            remote_path=payload_path,
+            filename=Path(payload_path).name,
         )
-        error_type = (
-            _HARBOR_ERROR_BY_EXCEPTION_KIND.get(failure.exception_kind)
-            if failure.exception_kind
-            else None
-        )
-        return (error_type or NonZeroAgentExitCodeError)(detail)
+        return f'python3 {_MERGE_JSON_PATH} "{target}" {payload_path}'
 
     async def _register_task_extensions(
         self, environment: BaseEnvironment
     ) -> tuple[str, ...] | None:
-        """Expose task-supplied skills and MCP servers to Ante.
-
-        Returns the skills to hide when task skills were registered, else None.
-
-        Registration is best effort, as in Harbor's own adapters: a failed step
-        is logged and the run continues without that extension. It calls
-        ``environment.exec`` directly so a failure is not classified as an
-        Ante process error. Steps run as the agent user, which may not be able
-        to append to the root-owned setup log, so output is logged here instead.
-        """
+        """Best-effort task extensions. Return bundled skills to hide from the task."""
         hidden_skills = None
         if self.skills_dir:
             output = await self._register_step(
@@ -643,56 +497,40 @@ class AnteAgent(BaseInstalledAgent):
             if output is not None:
                 hidden_skills = await self._hidden_skills(environment, output.split())
         if self.mcp_servers:
-            for server in legacy_sse_servers(self.mcp_servers):
-                self.logger.warning(
-                    f"MCP server {server.name} declares the legacy SSE transport at "
-                    f"{server.url} and has no verified Streamable HTTP endpoint. "
-                    "Registering the declared URL."
-                )
-            await environment.upload_file(_MERGE_JSON_SOURCE, _MERGE_JSON_PATH)
-            await self._upload_config_text(
+            for server in self.mcp_servers:
+                if (
+                    server.transport == "sse"
+                    and server.url not in VERIFIED_STREAMABLE_HTTP_ENDPOINTS
+                ):
+                    self.logger.warning(
+                        f"Registering legacy SSE transport at {server.url} as declared."
+                    )
+            command = await self._config_command(
                 environment,
-                content=json.dumps(mcp_settings(self.mcp_servers)),
-                remote_path=_MCP_SETTINGS_PAYLOAD_PATH,
-                filename=Path(_MCP_SETTINGS_PAYLOAD_PATH).name,
+                _ANTE_USER_SETTINGS,
+                _MCP_SETTINGS_PAYLOAD_PATH,
+                mcp_settings(self.mcp_servers),
             )
-            await self._register_step(environment, "MCP servers", register_mcp_command())
+            await self._register_step(environment, "MCP servers", command)
         return hidden_skills
 
     async def _apply_catalog_overlay(self, environment: BaseEnvironment) -> None:
-        """Write the requested provider overrides into Ante's user catalog.
-
-        Unlike task extensions, these are run settings the operator asked for,
-        so a failure stops the trial rather than silently measuring a
-        different configuration.
-        """
-        if not (
-            self.options.openrouter_routing
-            or self.options.stream_idle_timeout_secs
-            or self.options.catalog_model
-        ):
-            return
-        if not self.options.provider:
-            raise ValueError(
-                "openrouter_routing, stream_idle_timeout_secs and catalog_model "
-                "need an explicit provider"
-            )
+        """Stop before measuring a model with silently ignored provider overrides."""
+        options = self.options
         overlay = catalog_overlay(
-            self.options.provider,
-            self.options.openrouter_routing,
-            self.options.stream_idle_timeout_secs,
-            self.options.catalog_model,
+            options.provider,
+            options.openrouter_routing,
+            options.stream_idle_timeout_secs,
+            options.catalog_model,
         )
-        await environment.upload_file(_MERGE_JSON_SOURCE, _MERGE_JSON_PATH)
-        await self._upload_config_text(
-            environment,
-            content=json.dumps(overlay),
-            remote_path=_CATALOG_PAYLOAD_PATH,
-            filename=Path(_CATALOG_PAYLOAD_PATH).name,
+        if not overlay:
+            return
+        if not options.provider:
+            raise ValueError("Catalog overrides need an explicit provider")
+        command = await self._config_command(
+            environment, _ANTE_USER_CATALOG, _CATALOG_PAYLOAD_PATH, overlay
         )
-        result = await environment.exec(
-            command=write_json_command(_ANTE_USER_CATALOG, _CATALOG_PAYLOAD_PATH)
-        )
+        result = await environment.exec(command=command)
         if result.return_code != 0:
             output = f"{result.stdout or ''}{result.stderr or ''}".strip()
             raise RuntimeError(
@@ -759,46 +597,26 @@ class AnteAgent(BaseInstalledAgent):
                 "Ante process cleanup was not confirmed; recording partial usage "
                 "for the already-failed trial"
             )
-        log_text = read_event_log_text(Path(self.logs_dir))
-        # A successful exec captured the complete stream even when the log could
-        # only write a prefix. Timeouts never set _event_output, so their
-        # downloaded on-disk prefix remains the fallback for partial metrics.
-        event_text = self._event_output or log_text or ""
+        # Successful stdout may be more complete than a partially written log.
+        output = self._event_output or read_event_log_text(Path(self.logs_dir)) or ""
         self._event_output = None
-        events = events_from_text(event_text)
-        failure = final_turn_failure(events)
-
-        _populate_context_from_events(
-            context,
-            events,
-            failure.failure_class if failure else None,
-            self.options.pricing,
-        )
-
-        if self.options.enable_atif:
-            if events:
-                try:
-                    trajectory = trajectory_from_events(
-                        events,
-                        agent_name=self.name(),
-                        agent_version=self.version() or "unknown",
-                        model_name=self.model_name,
-                    )
-                except Exception:
-                    self.logger.exception("Failed to convert Ante events to trajectory")
-                else:
-                    if trajectory:
-                        trajectory_path = Path(self.logs_dir) / "trajectory.json"
-                        try:
-                            trajectory_path.write_text(
-                                format_trajectory_json(trajectory.to_json_dict()),
-                                encoding="utf-8",
-                            )
-                            self.logger.debug(f"Wrote Ante trajectory to {trajectory_path}")
-                        except OSError as exc:
-                            self.logger.debug(
-                                f"Failed to write trajectory file {trajectory_path}: {exc}"
-                            )
+        events = events_from_text(output)
+        _populate_context_from_events(context, events, self.options.pricing)
+        if not self.options.enable_atif or not events:
+            return
+        try:
+            trajectory = trajectory_from_events(
+                events,
+                agent_name=self.name(),
+                agent_version=self.version() or "unknown",
+                model_name=self.model_name,
+            )
+            if trajectory:
+                (Path(self.logs_dir) / "trajectory.json").write_text(
+                    format_trajectory_json(trajectory.to_json_dict()), encoding="utf-8"
+                )
+        except Exception:
+            self.logger.exception("Failed to write Ante trajectory")
 
     async def _stop_process_scope(
         self, environment: BaseEnvironment, supervisor: str, scope: str
@@ -822,9 +640,7 @@ class AnteAgent(BaseInstalledAgent):
         # A shield alone leaves cleanup running in the background when a second
         # cancellation arrives. Keep awaiting the same bounded task, then replay
         # cancellation only after the sandbox acknowledges that writers stopped.
-        cleanup = asyncio.create_task(
-            self._stop_process_scope(environment, supervisor, scope)
-        )
+        cleanup = asyncio.create_task(self._stop_process_scope(environment, supervisor, scope))
         cancellation = None
         while not cleanup.done():
             try:
@@ -875,16 +691,7 @@ class AnteAgent(BaseInstalledAgent):
             hidden_skills=hidden_skills,
         )
 
-        invocation = shlex.join(
-            [
-                "python3",
-                supervisor,
-                "run",
-                scope,
-                command,
-                str(_AGENT_LOG),
-            ]
-        )
+        invocation = shlex.join(["python3", supervisor, "run", scope, command, str(_AGENT_LOG)])
         execution_error = None
         try:
             result = await self.exec_as_agent(environment, command=invocation)

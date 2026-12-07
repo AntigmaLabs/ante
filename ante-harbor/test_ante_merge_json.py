@@ -42,17 +42,17 @@ class MergeSettingsTests(unittest.TestCase):
             },
         )
 
-    def test_merge_creates_missing_settings_file(self):
-        with tempfile.TemporaryDirectory() as d:
-            settings = Path(d) / ".ante" / "settings.json"
-            payload = Path(d) / "payload.json"
-            payload.write_text(json.dumps({"mcp_servers": {"new": {"command": "b"}}}))
-
-            ante_merge_json.merge_json(str(settings), str(payload))
-
-            self.assertEqual(
-                json.loads(settings.read_text()), {"mcp_servers": {"new": {"command": "b"}}}
-            )
+    def test_merge_initializes_missing_or_empty_settings(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        settings = root / ".ante/settings.json"
+        payload = root / "payload.json"
+        payload.write_text('{"mcp_servers": {"new": {"command": "b"}}}')
+        for empty in (False, True):
+            with self.subTest(empty=empty):
+                if empty:
+                    settings.write_text("")
+                ante_merge_json.merge_json(str(settings), str(payload))
+                self.assertEqual(json.loads(settings.read_text()), json.loads(payload.read_text()))
 
     def test_command_line_takes_target_and_payload_only(self):
         with tempfile.TemporaryDirectory() as d:
