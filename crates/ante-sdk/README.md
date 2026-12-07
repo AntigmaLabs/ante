@@ -1,5 +1,9 @@
 # ante-sdk
 
+[![crates.io](https://img.shields.io/crates/v/ante-sdk.svg)](https://crates.io/crates/ante-sdk)
+[![docs.rs](https://img.shields.io/docsrs/ante-sdk)](https://docs.rs/ante-sdk)
+[![License](https://img.shields.io/crates/l/ante-sdk.svg)](https://github.com/AntigmaLabs/ante/blob/main/LICENSE)
+
 Rust SDK for Ante.
 
 A `Client` is one connection to an Ante host. It sends `Op`s and receives

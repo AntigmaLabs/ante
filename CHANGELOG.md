@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.4.3 - 2026-12-07
+
+A settings save can no longer wipe your configuration when the file can't be read. MCP tools can be turned on globally from settings, and offline models gain Qwen4 and an NVFP4 build of Inkling 2 Mini.
+
+### Added
+- `include_tools` and `exclude_tools` settings keys, in `settings.json` or a project's `.ante/settings.json`, so an MCP server's tools can be added or removed without listing the full default set. User and project lists combine; `--include-tools` / `--exclude-tools` override them
+- Offline catalog: Qwen4-35B-A3B (listed ahead of Qwen3.8) and `inkling-2-mini-nvfp4`. Existing `inkling-2-mini` selections keep their file
+- Ctrl+Backspace deletes the previous word in the composer and the rejection-feedback editor, in terminals that support the Kitty keyboard protocol
+
+### Changed
+- The offline engine is llama.cpp b13004 on macOS and Linux, which adds Qwen4, Metal NVFP4 and fixes to Inkling tool parsing
+- Gemini 4 Argon is gone from the Gemini and Vertex catalogs (Google sends its requests to Carbon from December 15). Carbon is now the first choice. Antix's picker drops Gemini 4 Argon and Gemini 3.8 Flash
+- When `ante -p` waits for piped stdin to close, the notice now tells you to run with `< /dev/null` to start right away
+
+### Fixed
+- A settings save no longer replaces `settings.json` or `offline.json` with defaults when the file can't be read. Before, `ante offline use` and `ante mcp add` could lose your other settings and still exit successfully. A file that isn't valid UTF-8 is moved aside to `*.corrupt-<timestamp>`, like corrupt JSON. Any other read failure stops the save before anything is written, and the error names the file
+- The offline model selector's key hints fit in small terminals instead of covering the dialog's border
+
+### Crates
+- Public crates published as 0.4.3: ante-protocol-shape, ante-llm, ante-sdk
+- `ante-llm` ships runnable `stream` and `tools` examples
+
 ## v0.4.2 - 2026-12-03
 
 Ante's model layer is now open source: `ante-llm`, the client Ante uses for every model call, is published on crates.io. Offline models show their progress while they read a long prompt, and a credential you pick in `/providers` is remembered.

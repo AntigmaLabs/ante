@@ -233,12 +233,11 @@ pub enum Evt {
         #[serde(default)]
         steps: usize,
     },
-    /// The turn is in a step that has no output to show yet, such as the
-    /// model reading a long prompt. `message` names the step; `percent`
-    /// (0–100) is how far along it is, absent while that is not known. Each
-    /// one replaces the last. A `percent` of 100 ends the step, and so does
-    /// the turn's next message, thinking or tool event, or `TurnEnd`. Never
-    /// part of a resume replay; a client may ignore it.
+    /// A turn step with no output yet, such as the model reading a long
+    /// prompt: `message` names it, `percent` (0–100) is how far along it is
+    /// when known. Each one replaces the last; 100, the turn's next message,
+    /// thinking or tool event, or `TurnEnd` ends the step. Never replayed on
+    /// resume.
     Progress {
         message: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]

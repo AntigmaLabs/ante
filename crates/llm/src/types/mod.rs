@@ -122,9 +122,9 @@ pub enum StreamEvent {
         value: String,
     },
     /// The provider is still reading the prompt (prefill) and has produced
-    /// no output: `processed` of its `total` tokens are read, `cached` of
-    /// them taken from the provider's prompt cache. The counts are the
-    /// provider's own, unchecked: normally `cached <= processed <= total`.
+    /// no output. A llama.cpp server sends it when the request body sets
+    /// `return_progress`. The counts are the provider's own, unchecked:
+    /// normally `cached <= processed <= total`.
     PrefillProgress {
         /// Tokens in the prompt.
         total: u32,

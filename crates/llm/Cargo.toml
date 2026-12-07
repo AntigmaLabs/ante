@@ -1,13 +1,13 @@
 [package]
 name = "ante-llm"
-version = "0.4.2"
+version = "0.4.3"
 edition = "2024"
 rust-version = "1.88"
 description = "Streaming LLM client for Anthropic, OpenAI, Gemini and Chat Completions servers, from the Ante coding agent"
 authors = ["Antigma Labs, Inc."]
 license = "Apache-2.0"
 repository = "https://github.com/AntigmaLabs/ante"
-homepage = "https://antigma.ai"
+homepage = "https://ante.run"
 documentation = "https://docs.rs/ante-llm"
 keywords = ["llm", "anthropic", "openai", "gemini", "streaming"]
 categories = ["api-bindings", "asynchronous"]
@@ -15,6 +15,7 @@ readme = "README.md"
 
 [package.metadata.docs.rs]
 all-features = true
+cargo-args = ["-Zunstable-options", "-Zrustdoc-scrape-examples"]
 
 [features]
 default = ["rustls"]
@@ -26,7 +27,7 @@ rustls = ["tokio-tungstenite/rustls-tls-webpki-roots", "dep:rustls", "dep:webpki
 native-tls = ["tokio-tungstenite/native-tls"]
 
 [dependencies]
-ante-protocol-shape = { version = "=0.4.2", path = "../protocol-shape" }
+ante-protocol-shape = { version = "=0.4.3", path = "../protocol-shape" }
 anyhow = "1.0"
 async-trait = "0.1"
 chrono = { version = "0.4", features = ["serde"] }
@@ -47,7 +48,20 @@ url = "2.5"
 webpki-roots = { version = "1.0.10", optional = true }
 zstd = { version = "0.14", default-features = false }
 
+# Cargo scrapes examples into the API docs only when they opt in, because
+# this package has dev-dependencies.
+[[example]]
+name = "stream"
+doc-scrape-examples = true
+
+[[example]]
+name = "tools"
+doc-scrape-examples = true
+
 [dev-dependencies]
+# The examples call https endpoints; the library leaves TLS to the caller's
+# `reqwest::Client`.
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 tempfile = "3.27"
 tokio = { version = "1", features = ["full", "test-util"] }
 tracing-subscriber = { version = "0.3", features = ["fmt"] }

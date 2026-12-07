@@ -1,5 +1,9 @@
 # ante-llm
 
+[![crates.io](https://img.shields.io/crates/v/ante-llm.svg)](https://crates.io/crates/ante-llm)
+[![docs.rs](https://img.shields.io/docsrs/ante-llm)](https://docs.rs/ante-llm)
+[![License](https://img.shields.io/crates/l/ante-llm.svg)](https://github.com/AntigmaLabs/ante/blob/main/LICENSE)
+
 The model layer of [Ante](https://github.com/AntigmaLabs/ante), the coding
 agent by [Antigma Labs](https://antigma.ai): one request type and one stream of
 events over four provider wire formats.
