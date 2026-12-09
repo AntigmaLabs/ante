@@ -1149,6 +1149,54 @@ mod tests {
     }
 
     #[test]
+    fn qwen_on_openrouter_replays_reasoning_under_openrouter_name() {
+        // Qwen on OpenRouter stops reasoning once its history shows none, so
+        // earlier reasoning goes back under OpenRouter's `reasoning` field.
+        let qwen = OpenAiCompatProfile::from_model("openrouter", "qwen/qwen4-35b-a3b");
+        let with_thinking = |tool: bool| {
+            let mut parts = vec![
+                ContentPart::Thinking { text: "check the header".to_string(), signature: None },
+                ContentPart::Text("Reading it.".to_string()),
+            ];
+            if tool {
+                parts.push(ContentPart::ToolUse(ToolUse::new(
+                    "call_1",
+                    "read_file",
+                    serde_json::json!({"path": "/tmp/a"}),
+                )));
+            }
+            Message::model_content(Content::Parts(parts))
+        };
+
+        for tool in [true, false] {
+            let wire = to_open_ai_message(&with_thinking(tool), qwen).unwrap();
+            assert_eq!(wire[0].reasoning.as_deref(), Some("check the header"));
+            assert_eq!(wire[0].reasoning_content, None, "DeepSeek's field stays off");
+            let json = serde_json::to_value(&wire[0]).unwrap();
+            assert_eq!(json["reasoning"], "check the header");
+            assert_eq!(json["content"][0]["text"], "Reading it.", "thinking stays out of content");
+        }
+
+        // No thinking means no field: an empty string is not sent.
+        let plain = Message::model_content(Content::Parts(vec![ContentPart::Text("ok".into())]));
+        let json = serde_json::to_value(&to_open_ai_message(&plain, qwen).unwrap()[0]).unwrap();
+        assert!(json.get("reasoning").is_none());
+
+        // Other providers and families keep their wire unchanged.
+        for other in [
+            OpenAiCompatProfile::from_model("dashscope", "qwen4-35b-a3b"),
+            OpenAiCompatProfile::from_model("openrouter", "z-ai/glm-5.2"),
+            profile(false),
+        ] {
+            let wire = to_open_ai_message(&with_thinking(true), other).unwrap();
+            assert_eq!(wire[0].reasoning, None);
+        }
+        let deepseek = to_open_ai_message(&with_thinking(true), profile(true)).unwrap();
+        assert_eq!(deepseek[0].reasoning, None);
+        assert_eq!(deepseek[0].reasoning_content.as_deref(), Some("check the header"));
+    }
+
+    #[test]
     fn test_to_open_ai_message_deepseek_text_assistant_emits_reasoning_content() {
         // A caller may record an interrupted reply as a plain-text assistant
         // message. DeepSeek thinking mode requires `reasoning_content`

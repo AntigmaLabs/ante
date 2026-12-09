@@ -16,6 +16,7 @@ pub struct OpenAiCompatProfile {
     system_role: SystemRolePolicy,
     search: SearchPolicy,
     requires_assistant_reasoning: bool,
+    replays_reasoning: bool,
 }
 
 /// How a model's wire spells an effort level. Which levels a model takes is
@@ -182,6 +183,7 @@ impl OpenAiCompatProfile {
             // MiniMax requires replaying reasoning alongside tool calls.
             requires_assistant_reasoning: family.requires_assistant_reasoning()
                 || provider_id == "minimax",
+            replays_reasoning: family.replays_reasoning(provider_id),
         }
     }
 
@@ -246,6 +248,14 @@ impl OpenAiCompatProfile {
 
     pub fn requires_assistant_reasoning(self) -> bool {
         self.requires_assistant_reasoning
+    }
+
+    /// Whether earlier assistant reasoning goes back to the server, under
+    /// OpenRouter's `reasoning` field, though the server does not require it.
+    /// Qwen on OpenRouter imitates its history: once a few turns carry no
+    /// reasoning, it stops reasoning, even at `xhigh`.
+    pub fn replays_reasoning(self) -> bool {
+        self.replays_reasoning
     }
 }
 
@@ -334,6 +344,10 @@ impl OpenAiCompatFamily {
 
     fn requires_assistant_reasoning(self) -> bool {
         matches!(self, Self::DeepSeek)
+    }
+
+    fn replays_reasoning(self, provider_id: &str) -> bool {
+        self == Self::Qwen && provider_id.eq_ignore_ascii_case("openrouter")
     }
 
     fn from_provider_model(provider_id: &str, model_id: &str) -> Self {

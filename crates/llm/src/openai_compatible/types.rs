@@ -17,6 +17,11 @@ pub(in crate::openai_compatible) struct OpenAIMessage {
     /// DeepSeek reasoning content - required for DeepSeek thinking models (V4+) when tool_calls are present
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning_content: Option<String>,
+    /// Earlier reasoning replayed under OpenRouter's name, for models that
+    /// stop reasoning when the history shows none (see
+    /// [`OpenAiCompatProfile::replays_reasoning`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_calls: Option<Vec<OpenAIToolCall>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -32,6 +37,7 @@ impl OpenAIMessage {
             role: role.into(),
             content,
             reasoning_content: None,
+            reasoning: None,
             tool_calls: None,
             tool_call_id: None,
         }
@@ -66,6 +72,7 @@ impl OpenAIMessage {
             role: role.into(),
             content,
             reasoning_content,
+            reasoning: None,
             tool_calls: Some(tool_calls),
             tool_call_id: None,
         }
@@ -79,6 +86,7 @@ impl OpenAIMessage {
             role: "tool".to_string(),
             content: Some(content),
             reasoning_content: None,
+            reasoning: None,
             tool_calls: None,
             tool_call_id: Some(tool_use_id),
         }

@@ -298,25 +298,28 @@ pub(in crate::openai_compatible) fn to_open_ai_message(
             // profile because most OpenAI-compatible providers reject unknown
             // fields. Thinking was consumed above, so omitting the field
             // cannot leak it into visible content.
-            let resolved_reasoning = if profile.requires_assistant_reasoning() && is_assistant {
-                Some(reasoning_content.unwrap_or_default())
+            let (resolved_reasoning, replayed_reasoning) = if !is_assistant {
+                (None, None)
+            } else if profile.requires_assistant_reasoning() {
+                (Some(reasoning_content.unwrap_or_default()), None)
+            } else if profile.replays_reasoning() {
+                (None, reasoning_content.filter(|text| !text.is_empty()))
             } else {
-                None
+                (None, None)
             };
 
             if tool_calls.is_empty() {
                 if messages.is_empty() {
                     let mut msg = OpenAIMessage::new(role, content);
                     msg.reasoning_content = resolved_reasoning;
+                    msg.reasoning = replayed_reasoning;
                     messages.push(msg);
                 }
             } else if messages.is_empty() {
-                messages.push(OpenAIMessage::with_tool_calls(
-                    role,
-                    content,
-                    resolved_reasoning,
-                    tool_calls,
-                ));
+                let mut msg =
+                    OpenAIMessage::with_tool_calls(role, content, resolved_reasoning, tool_calls);
+                msg.reasoning = replayed_reasoning;
+                messages.push(msg);
             }
 
             // Append image user messages after all tool response messages so they
