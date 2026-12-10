@@ -71,6 +71,7 @@ The TUI needs stdout attached to a terminal. Redirecting or piping it (`ante > l
 | `-p`, `--prompt <PROMPT>` | Prompt to run in headless mode. Also supports stdin when piped. |
 | `--draft <TEXT>` | Start the interactive TUI with editable text in the composer, without sending it. Works with `--resume <SESSION_ID>`; conflicts with `-p` / `--prompt`. |
 | `--check` | Run a verification pass after the headless task completes. |
+| `--max-steps-per-turn <N>` | Cap the steps one turn may take; a turn that needs more ends with an error. One step is one model call and the tools it runs. Every turn starts its count again, a `--check` turn included. Applies to fresh runs and resumes, headless and TUI. |
 | `-r`, `--resume [SESSION_ID]` | Resume by ID, or omit the ID to open the interactive session picker for the current directory. Headless runs require an ID. |
 | `--session-save` | Save the session transcript and resumable snapshot, overriding the `session_save` setting. Conflicts with `--no-session-save`. |
 | `--no-session-save` | Do not save the session transcript or resumable snapshot, overriding the `session_save` setting. Conflicts with `--resume`. |

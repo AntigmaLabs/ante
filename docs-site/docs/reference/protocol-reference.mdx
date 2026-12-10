@@ -135,6 +135,7 @@ Initialize a new session, replacing any session already running. A field supplie
 | `exclude_skills` | `string[]?` | Exact skill names removed from the session. A supplied list replaces the host's `exclude_skills` setting and wins over `include_skills` |
 | `save_session` | `bool?` | Whether to write a transcript and resumable snapshot. `null` leaves the host's session-saving default |
 | `unattended` | `bool?` | Declare that no client can answer approval prompts. When `true`, a call that would require approval is denied instead of pausing. Omitted or `null` means `false` |
+| `max_steps_per_turn` | `number?` | The most steps one turn may take, as `TurnEnd.steps` counts them. A turn that needs more ends with status `Error`. Omitted or `null` keeps the built-in cap. A subagent's cap never exceeds its parent's |
 | `title` | `string?` | A display name for the session, shown in place of the first message in resume pickers. Trimmed; empty after trimming means no title. `null` starts the session untitled |
 | `rollover` | `Rollover?` | Continue the current session in a new one from a handoff. The object accepts optional `instructions: string`; omitted or `null` means an ordinary start. See [Rollover](#rollover) |
 
@@ -210,6 +211,7 @@ The optional `permission_mode` overrides the host's current settings for this re
 | `include_tools` | `string[]?` | Tools added to the base set for this resume. Omitted or `null` adds none. Available since v0.3.1 |
 | `exclude_tools` | `string[]?` | Tools removed for this resume; wins over `tools` and `include_tools`. Omitted or `null` excludes none. Available since v0.3.1 |
 | `credential` | `string?` | Credential to use before the first resumed request, with the same validation as `StartSession.credential`. Omitted or `null` uses the usable saved choice, else configured precedence. `"auto"` bypasses the saved choice |
+| `max_steps_per_turn` | `number?` | Step cap for this resume, with the meaning of `SessionRequest.max_steps_per_turn`. Omitted or `null` keeps the built-in cap. Available since v0.4.4 |
 
 For example, resume a conversation saved on `anthropic-subscription` with the `work` account and a restricted tool set:
 
@@ -606,7 +608,7 @@ An optional live progress update during a step with no output yet, such as an of
 
 #### TurnEnd
 
-Emitted when a turn completes. `steps` is the number of turn-loop steps attempted before the turn ended.
+Emitted when a turn completes. `steps` is the number of model calls the turn made before it ended.
 
 ```json
 { "event": { "TurnEnd": { "turn_id": "op_01ARZ...", "status": "Completed", "steps": 4 } } }

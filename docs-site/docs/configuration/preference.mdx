@@ -7,6 +7,8 @@ description: "Settings file, project settings, and environment variables"
 
 Ante stores user preferences in `~/.ante/settings.json`. A repository can layer its own `.ante/settings.json` on top for everyone working in it — see [Project settings](#project-settings). Only explicitly set keys are written to `settings.json`; omitted keys keep their defaults.
 
+If `settings.json` or `offline.json` can't be read or parsed, Ante leaves the file as it is, runs on defaults, and shows a notice naming the file and the error. Nothing is saved to that file until you fix or delete it. An empty file counts as absent.
+
 Most of these settings can also be viewed and changed interactively with the `/config` command in the TUI — a searchable settings dialog with in-place toggles (tips, ambient predictions, grouped tool activity, chat render mode, short prompt, auto compact, resize reflow, default permission mode, update channel) and shortcuts into the dedicated dialogs (theme, model, provider, status line, MCP servers, offline mode). Changes are persisted to `settings.json` immediately; render-mode changes apply live, while settings consumed at startup, such as `resize_reflow`, are marked "(next session)" and take effect on the next session.
 
 An example `settings.json`:

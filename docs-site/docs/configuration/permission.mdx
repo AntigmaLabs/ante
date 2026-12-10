@@ -162,7 +162,7 @@ The glob `safe-cmd:*` does **not** match `safe-cmd --flag`. Use `safe-cmd *` (wi
 A single-command wildcard does **not** vouch for a multi-stage command. `Bash(npm run *)` matches `npm run build`, but **not** `npm run build && rm -rf /` or `npm run build | sh` — every stage of a `&&` / `||` / `;` / pipe sequence must match the rule on its own, so an allowed prefix can't smuggle an unapproved stage past it.
 :::
 
-Malformed permission rules are skipped individually, each reported in the session as `Skipping invalid permission rule ...`. Valid sibling rules and other settings still load, so one bad rule never quarantines the file.
+Malformed permission rules are skipped individually, each reported in the session as `Skipping invalid permission rule ...`. Valid sibling rules and other settings still load, so one bad rule never quarantines the file. While a rule in `~/.ante/settings.json` can't be parsed, Ante doesn't save that file (a model pick, an "always allow", `ante mcp add`), so the rule is never dropped; fix it and saves resume. A bad rule in a project's `.ante/settings.json` blocks nothing, since Ante never writes that file.
 
 ## Tool filtering
 
