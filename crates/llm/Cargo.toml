@@ -1,6 +1,6 @@
 [package]
 name = "ante-llm"
-version = "0.4.3"
+version = "0.4.4"
 edition = "2024"
 rust-version = "1.88"
 description = "Streaming LLM client for Anthropic, OpenAI, Gemini and Chat Completions servers, from the Ante coding agent"
@@ -27,7 +27,7 @@ rustls = ["tokio-tungstenite/rustls-tls-webpki-roots", "dep:rustls", "dep:webpki
 native-tls = ["tokio-tungstenite/native-tls"]
 
 [dependencies]
-ante-protocol-shape = { version = "=0.4.3", path = "../protocol-shape" }
+ante-protocol-shape = { version = "=0.4.4", path = "../protocol-shape" }
 anyhow = "1.0"
 async-trait = "0.1"
 chrono = { version = "0.4", features = ["serde"] }

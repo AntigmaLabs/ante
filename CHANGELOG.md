@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.4.4 - 2026-12-10
+
+Steering moves off Ctrl+S to Ctrl+Enter, and a broken settings file or permission rule is never dropped: Ante stops saving until you fix it. Linux on RISC-V gets a release build.
+
+### Added
+- `--max-steps-per-turn <N>` caps the steps one turn may take, for fresh runs and resumes, headless and TUI. A subagent's cap is its parent's or 500, whichever is lower
+- Release builds for Linux on RISC-V (`linux-riscv64`, hosted providers only); `install.sh` picks it up. Offline engine install on an architecture with no pinned llama.cpp build now says so
+- While a structured question is open, Ctrl+O opens the transcript, and fullscreen mode scrolls the conversation with PageUp/PageDown and the mouse wheel
+
+### Changed
+- Steering a queued message into the running turn is Ctrl+Enter, or Enter on an empty composer. Ctrl+Enter no longer inserts a newline; Shift+Enter and Alt+Enter still do. Where the terminal can't tell Ctrl+Enter from Enter (stock tmux), Ctrl+Enter acts as Enter
+- A `settings.json` or `offline.json` that can't be parsed is no longer moved aside to `*.corrupt-<timestamp>`. Ante loads defaults with a notice, and saves fail until you fix or delete the file. An empty file counts as absent
+- Auto asks before a literal `rm -f` or `rm -rf`, including under `sudo` and with targets like `"$dir"`
+- A turn that ends on its final reply at the step cap now completes, and at the cap the last reply's tool calls run before the turn stops
+- A queued message previews as its first 240 characters, so a long paste no longer pushes the transcript off screen
+- `ante offline use` is faster with a large Hugging Face cache
+- A slightly smaller release binary
+
+### Fixed
+- A permission rule that can't be parsed is no longer deleted by the next save (a model pick, "always allow", `ante mcp add`). Saves are blocked until the rule is fixed, and the load notice says so
+- An idle structured-question prompt no longer redraws 100 times a second, which snapped some terminals back to the bottom while you scrolled up
+- A failed save in the TUI shows in the chat instead of only in the log, and a failed MCP server delete no longer restarts the session
+- MCP connection errors, which can carry endpoint URLs and credentials, are no longer sent to telemetry
+
+### Wire
+- `SessionRequest` and `Op::ResumeSession` gain `max_steps_per_turn`. `TurnEnd.steps` now counts model calls, so a completed turn reports one fewer step than before
+
+### Crates
+- Public crates published as 0.4.4: ante-protocol-shape, ante-llm, ante-sdk
+
 ## v0.4.3 - 2026-12-07
 
 A settings save can no longer wipe your configuration when the file can't be read. MCP tools can be turned on globally from settings, and offline models gain Qwen4 and an NVFP4 build of Inkling 2 Mini.

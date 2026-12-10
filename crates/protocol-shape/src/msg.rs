@@ -91,6 +91,10 @@ pub enum Op {
         /// `SessionRequest::permission_mode`; absent uses current settings.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         permission_mode: Option<PermissionMode>,
+        /// The step cap for this resume, with the meaning of
+        /// `SessionRequest::max_steps_per_turn`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_steps_per_turn: Option<usize>,
     },
     /// Manually trigger conversation compaction on the active session.
     /// `instructions` optionally steer the replacement summary — what to
@@ -229,7 +233,7 @@ pub enum Evt {
     TurnEnd {
         turn_id: Id,
         status: TurnEndStatus,
-        /// Number of turn-loop steps attempted before the turn ended.
+        /// Steps the turn took before it ended: one per model call.
         #[serde(default)]
         steps: usize,
     },
@@ -702,6 +706,11 @@ pub struct SessionRequest {
     /// instead of pausing. Absent means false.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unattended: Option<bool>,
+    /// The most steps one turn may take, as [`Evt::TurnEnd`] counts them. A
+    /// turn that needs more ends with [`TurnEndStatus::Error`]. Absent means
+    /// the built-in cap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_steps_per_turn: Option<usize>,
     /// A title for the session (see `SessionUpdate::title` for the rules).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
@@ -751,6 +760,7 @@ impl SessionRequest {
             exclude_skills,
             save_session,
             unattended,
+            max_steps_per_turn,
             title,
             rollover,
         } = patch;
@@ -773,6 +783,7 @@ impl SessionRequest {
             exclude_skills: exclude_skills.or(self.exclude_skills),
             save_session: save_session.or(self.save_session),
             unattended: unattended.or(self.unattended),
+            max_steps_per_turn: max_steps_per_turn.or(self.max_steps_per_turn),
             title: title.or(self.title),
             rollover,
         }
@@ -1208,6 +1219,7 @@ mod tests {
             exclude_skills: Some(vec!["noisy".to_string()]),
             save_session: Some(true),
             unattended: Some(true),
+            max_steps_per_turn: Some(50),
             title: Some("pinned title".to_string()),
             ..Default::default()
         }
@@ -1236,6 +1248,7 @@ mod tests {
         assert_eq!(patched.effort, Some(Effort::Medium));
         assert_eq!(patched.save_session, Some(true));
         assert_eq!(patched.unattended, Some(true));
+        assert_eq!(patched.max_steps_per_turn, Some(50));
         assert_eq!(patched.title.as_deref(), Some("pinned title"));
         assert_eq!(patched.exclude_skills, Some(vec!["noisy".to_string()]));
     }
@@ -1343,6 +1356,7 @@ mod tests {
             exclude_tools: None,
             credential: None,
             permission_mode: None,
+            max_steps_per_turn: None,
         };
         let mut json = serde_json::to_value(&op).unwrap();
         json["ResumeSession"].as_object_mut().unwrap().remove("unattended");
@@ -1372,11 +1386,13 @@ mod tests {
                 exclude_tools: Some(vec!["Agent".to_string()]),
                 credential: Some("oauth:anthropic/work".to_string()),
                 permission_mode: Some(PermissionMode::Strict),
+                max_steps_per_turn: Some(50),
             };
             let json = serde_json::to_value(&op).unwrap();
             assert_eq!(json["ResumeSession"].get("tools").is_none(), tools.is_none());
             assert_eq!(json["ResumeSession"]["credential"], "oauth:anthropic/work");
             assert_eq!(json["ResumeSession"]["permission_mode"], "strict");
+            assert_eq!(json["ResumeSession"]["max_steps_per_turn"], 50);
             let decoded: Op = serde_json::from_value(json).unwrap();
             let Op::ResumeSession {
                 tools: decoded_tools,
