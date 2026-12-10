@@ -220,7 +220,6 @@ mod tests {
         let server = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.expect("accept the client");
             let mut header = None;
-            #[expect(clippy::result_large_err, reason = "signature fixed by the Callback trait")]
             let capture =
                 |request: &Request, response: Response| -> Result<Response, ErrorResponse> {
                     header = request.headers().get(AUTHORIZATION).cloned();

@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.4.5 - 2026-12-10
+
+Steering is back on Ctrl+S, and Ctrl+Enter inserts a newline again. `ANTE_BASH` picks the program behind the Bash tool, and the status line names the main project when you work in a git worktree.
+
+### Added
+- `ANTE_BASH` sets the command the Bash tool runs scripts with, for example `ANTE_BASH='nix develop -c bash -lc'`. The script is appended as the last argument. Unset means `bash -lc`, as before. Every session and subagent in the process uses it; `!cmd` still runs in `$SHELL`
+- MiniMax M4 in the MiniMax and OpenRouter pickers, and Qwen4-35B-A3B on OpenRouter. OpenRouter Qwen3.8 Max and Max Prime are removed in favor of Qwen4-Max
+
+### Changed
+- Ctrl+S steers queued messages into the running turn again, and Ctrl+Enter inserts a newline like Shift+Enter and Alt+Enter. Enter on an empty composer still steers
+- In a linked git worktree the status line reads `project ⊂ worktree` and leaves out the branch. The git checkout is found from the nearest `.git`, not only the working directory
+- `ante offline status` and `ante offline list` label the folder of your own models as "Your models" and point to Ctrl+F in /offline-mode to change it
+- Dependency updates
+
+### Fixed
+- A session that starts not connected prints its header again once you sign in, save a key, pick a model or start an offline model, so it no longer keeps saying "not connected". The not-connected header also points to `/offline-mode`
+- When an offline model fails to load on a llama.cpp build other than the pinned one, the error names both builds and suggests `ante offline install`
+
 ## v0.4.4 - 2026-12-10
 
 Steering moves off Ctrl+S to Ctrl+Enter, and a broken settings file or permission rule is never dropped: Ante stops saving until you fix it. Linux on RISC-V gets a release build.
