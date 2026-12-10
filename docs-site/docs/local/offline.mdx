@@ -15,7 +15,7 @@ While a model reads a long prompt, the TUI shows **Reading prompt** progress bef
 
 ## How it works
 
-- **Engine.** Ante installs a pinned, checksum-verified official llama.cpp build matched to your hardware. macOS uses Metal; Linux chooses the strongest compatible CPU/Vulkan feature tier, prefers a CUDA build matched to the NVIDIA compute capability, and falls back to Vulkan when the pinned release has no compatible CUDA artifact. On Linux, Ante checks that a CUDA or Vulkan build can see a device and otherwise installs the CPU build, reporting why. Ante pins llama.cpp `b12606` on macOS and `b12607` on Linux; Linux CUDA prebuilts do not cover `sm_86`, so those GPUs use Vulkan. To run your own build, see [Custom Engines](/local/custom-engines).
+- **Engine.** Ante installs a pinned, checksum-verified official llama.cpp build matched to your hardware. macOS uses Metal; Linux chooses the strongest compatible CPU/Vulkan feature tier, prefers a CUDA build matched to the NVIDIA compute capability, and falls back to Vulkan when the pinned release has no compatible CUDA artifact. On Linux, Ante checks that a CUDA or Vulkan build can see a device and otherwise installs the CPU build, reporting why. Ante pins llama.cpp `b13004` on macOS and Linux; Linux CUDA prebuilts do not cover `sm_86`, so those GPUs use Vulkan. To run your own build, see [Custom Engines](/local/custom-engines).
 - **Router.** One llama.cpp router (`llama serve`) runs per Ante home, shared by every Ante on it and holding one model at a time: the last load wins. It keeps running after Ante exits, and a model idle for 30 minutes frees its memory and wakes on the next request. Only `ante offline stop`, or `Ctrl+S` in `/offline-mode`, ends it.
 - **Downloads.** Models download into the Hugging Face cache (`~/.cache/huggingface/hub`), shared with other tools.
 - **Provider.** While a model is ready, the catalog has an `offline` provider, shown as llama.cpp. Its context, vision support, tool support and effort levels come from the engine.
@@ -26,7 +26,7 @@ In the TUI, run `/offline-mode` and pick a model. From the command line:
 
 ```bash
 ante --offline-model                  # the saved model, or a default
-ante --offline-model qwen3.8-27b      # a model id from `ante offline list`
+ante --offline-model qwen4-35b-a3b    # a model id from `ante offline list`
 ante --offline-model unsloth/Qwen3.8-27B-GGUF:Qwen3.8-27B-UD-Q4_K_M.gguf
 ```
 
@@ -54,7 +54,7 @@ A bare `--offline-model` picks the saved model (set by `ante offline use` or the
 | `○` | On disk |
 | `↓` | Not downloaded |
 
-The selector also shows each model's size and the memory it needs. Each model has one id: a verified model's short id (`qwen3.8-27b`), else the file name in lower case.
+The selector also shows each model's size and the memory it needs. Each model has one id: a verified model's short id (`qwen4-35b-a3b`), else the file name in lower case.
 
 <a href="/assets/cookbook/offline-mode.gif" target="_blank" rel="noreferrer">
   <img src="/assets/cookbook/offline-mode.gif" alt="Picking another model in the /offline-mode selector, loading it, and asking it a question in the same session" className="cookbook-demo" loading="lazy" />
@@ -80,9 +80,9 @@ ante offline stop                # stop this home's router
 `ante offline use` also saves how a model loads:
 
 ```bash
-ante offline use qwen3.8-27b --context 65536 --temperature 0.7
-ante offline use qwen3.8-27b --args "--threads 12"
-ante offline use qwen3.8-27b --context 0 --temperature default --args ""
+ante offline use qwen4-35b-a3b --context 65536 --temperature 0.7
+ante offline use qwen4-35b-a3b --args "--threads 12"
+ante offline use qwen4-35b-a3b --context 0 --temperature default --args ""
 ```
 
 | Flag | Effect |
@@ -146,7 +146,7 @@ Offline settings live in `~/.ante/offline.json`, shared by every profile. An `of
 {
   "models_dir": "~/models",
   "models": {
-    "qwen3.8-27b": { "context": 65536, "temperature": 0.7, "args": "--threads 12" },
+    "qwen4-35b-a3b": { "context": 65536, "temperature": 0.7, "args": "--threads 12" },
     "my-model": { "source": "~/models/My-Model-Q4_K_M.gguf" }
   }
 }

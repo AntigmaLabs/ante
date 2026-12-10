@@ -4,7 +4,7 @@ sidebar_label: "推荐验证模型"
 description: "经过 Ante 严格测试与基准评测的精选本地 GGUF 模型列表"
 ---
 
-验证模型排在[离线模式](/local/offline)列表的最前面：它们是经过 Ante 智能体循环兼容性测试的 GGUF 构建，可从 Hugging Face 下载，并提供内存需求估算。
+验证模型排在[离线模式](/local/offline)列表的最前面：它们是经过 Ante 智能体循环兼容性测试的 GGUF 构建，可从 Hugging Face 下载，并提供内存需求估算。列表中包含一个 NVFP4 构建 `inkling-2-mini-nvfp4`，固定版本的引擎可在 Metal 上运行它。
 
 兼容性验证与基准评测是不同的检查：验证确认模型加载、对话模板和工具调用可用；基准成绩则应以注明具体构建与公开运行记录的[评测页](/benchmarks/eval)为准。
 
@@ -17,7 +17,7 @@ ante offline list
 ante offline list --json
 ```
 
-验证模型排在最前，每个模型都有一个简短 id（如 `qwen3.8-27b`），并以 `●` 标记已加载、`○` 标记已在磁盘上、`↓` 标记尚未下载。将该 id 传给 `ante offline use`、`ante offline fetch` 或 `--offline-model`：
+验证模型排在最前，每个模型都有一个简短 id（如 `qwen4-35b-a3b`），并以 `●` 标记已加载、`○` 标记已在磁盘上、`↓` 标记尚未下载。将该 id 传给 `ante offline use`、`ante offline fetch` 或 `--offline-model`：
 
 ```bash
 ante offline use qwen3.8-27b --context 32768

@@ -3,7 +3,7 @@ title: Verified Models
 description: "Curated local models tested with Ante, and the eval numbers behind them"
 ---
 
-Verified models lead the [offline mode](/local/offline) list: GGUF builds tested for compatibility with Ante's agent loop, downloadable from Hugging Face with memory estimates available up front.
+Verified models lead the [offline mode](/local/offline) list: GGUF builds tested for compatibility with Ante's agent loop, downloadable from Hugging Face with memory estimates available up front. The list includes an NVFP4 build, `inkling-2-mini-nvfp4`, which the pinned engine runs on Metal.
 
 Compatibility checks establish that loading, chat templates, and tool calling work. Benchmark results are separate evidence: consult the [eval page](/benchmarks/eval) for scores tied to a specific build and an auditable run.
 
@@ -16,7 +16,7 @@ ante offline list
 ante offline list --json
 ```
 
-Verified models come first, each under a short id such as `qwen3.8-27b`, and marked `●` loaded, `○` on disk, or `↓` not downloaded. Pass the id to `ante offline use`, `ante offline fetch`, or `--offline-model`:
+Verified models come first, each under a short id such as `qwen4-35b-a3b`, and marked `●` loaded, `○` on disk, or `↓` not downloaded. Pass the id to `ante offline use`, `ante offline fetch`, or `--offline-model`:
 
 ```bash
 ante offline use qwen3.8-27b --context 32768

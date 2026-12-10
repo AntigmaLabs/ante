@@ -18,7 +18,7 @@ Ante 通过原生管理的 [llama.cpp](https://github.com/ggml-org/llama.cpp) �
 
 ## 工作原理 {#how-it-works}
 
-- **引擎。** Ante 会安装与您的硬件匹配、经校验和验证的官方 llama.cpp 固定版本。macOS 使用 Metal；Linux 选择兼容的最强 CPU/Vulkan 特性层级，优先采用与 NVIDIA 计算能力匹配的 CUDA 构建，若固定版本没有兼容的 CUDA 构件则回退到 Vulkan。在 Linux 上，Ante 会检查 CUDA 或 Vulkan 构建能否识别到设备，若不能则安装 CPU 构建并说明原因。Ante 固定的 llama.cpp 版本在 macOS 上为 `b12606`，在 Linux 上为 `b12607`；Linux CUDA 预编译包不包含 `sm_86`，因此这类 GPU 使用 Vulkan。如需运行自己的构建，参见[自定义引擎](/local/custom-engines)。
+- **引擎。** Ante 会安装与您的硬件匹配、经校验和验证的官方 llama.cpp 固定版本。macOS 使用 Metal；Linux 选择兼容的最强 CPU/Vulkan 特性层级，优先采用与 NVIDIA 计算能力匹配的 CUDA 构建，若固定版本没有兼容的 CUDA 构件则回退到 Vulkan。在 Linux 上，Ante 会检查 CUDA 或 Vulkan 构建能否识别到设备，若不能则安装 CPU 构建并说明原因。Ante 固定的 llama.cpp 版本在 macOS 和 Linux 上均为 `b13004`；Linux CUDA 预编译包不包含 `sm_86`，因此这类 GPU 使用 Vulkan。如需运行自己的构建，参见[自定义引擎](/local/custom-engines)。
 - **路由器。** 每个 Ante 主目录运行一个 llama.cpp 路由器（`llama serve`），由该主目录上的所有 Ante 共享，且同一时间只保留一个模型：以最后一次加载为准。Ante 退出后它会继续运行；模型空闲 30 分钟后释放内存，并在下一次请求时唤醒。只有 `ante offline stop` 或 `/offline-mode` 中的 `Ctrl+S` 会终止它。
 - **下载。** 模型下载到 Hugging Face 缓存（`~/.cache/huggingface/hub`），与其他工具共享。
 - **提供商。** 模型就绪期间，目录中会有一个 `offline` 提供商，显示为 llama.cpp。其上下文、视觉支持、工具支持与思考深度等级均来自引擎。
@@ -29,7 +29,7 @@ Ante 通过原生管理的 [llama.cpp](https://github.com/ggml-org/llama.cpp) �
 
 ```bash
 ante --offline-model                  # the saved model, or a default
-ante --offline-model qwen3.8-27b      # a model id from `ante offline list`
+ante --offline-model qwen4-35b-a3b    # a model id from `ante offline list`
 ante --offline-model unsloth/Qwen3.8-27B-GGUF:Qwen3.8-27B-UD-Q4_K_M.gguf
 ```
 
@@ -57,7 +57,7 @@ ante --offline-model unsloth/Qwen3.8-27B-GGUF:Qwen3.8-27B-UD-Q4_K_M.gguf
 | `○` | 已在磁盘上 |
 | `↓` | 尚未下载 |
 
-选择器还会显示每个模型的大小及其所需内存。每个模型只有一个 id：验证模型使用其短 id（`qwen3.8-27b`），其他模型使用小写的文件名。
+选择器还会显示每个模型的大小及其所需内存。每个模型只有一个 id：验证模型使用其短 id（`qwen4-35b-a3b`），其他模型使用小写的文件名。
 
 <a href="/assets/cookbook/offline-mode.gif" target="_blank" rel="noreferrer">
   <img src="/assets/cookbook/offline-mode.gif" alt="在 /offline-mode 选择器中选择另一个模型并加载，然后在同一会话中向它提问" className="cookbook-demo" loading="lazy" />
@@ -83,9 +83,9 @@ ante offline stop                # stop this home's router
 `ante offline use` 还会保存模型的加载方式：
 
 ```bash
-ante offline use qwen3.8-27b --context 65536 --temperature 0.7
-ante offline use qwen3.8-27b --args "--threads 12"
-ante offline use qwen3.8-27b --context 0 --temperature default --args ""
+ante offline use qwen4-35b-a3b --context 65536 --temperature 0.7
+ante offline use qwen4-35b-a3b --args "--threads 12"
+ante offline use qwen4-35b-a3b --context 0 --temperature default --args ""
 ```
 
 | 选项 | 作用 |
@@ -149,7 +149,7 @@ ANTE_SERVE_TOKEN="your-secret-token" ante serve --ws 127.0.0.1:9000 --offline-mo
 {
   "models_dir": "~/models",
   "models": {
-    "qwen3.8-27b": { "context": 65536, "temperature": 0.7, "args": "--threads 12" },
+    "qwen4-35b-a3b": { "context": 65536, "temperature": 0.7, "args": "--threads 12" },
     "my-model": { "source": "~/models/My-Model-Q4_K_M.gguf" }
   }
 }

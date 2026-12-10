@@ -64,7 +64,7 @@ Local models sit in the same catalog as hosted providers and run the same full p
 `--offline-model` takes a model ID from `ante offline list`, a local GGUF file, or any GGUF on Hugging Face as `<owner>/<repo>:<file>.gguf`. Ante downloads the engine and model automatically when missing:
 
 ```sh
-ante offline use qwen3.8-27b               # save a default local model
+ante offline use qwen4-35b-a3b             # save a default local model
 ante --offline-model                       # launch interactive TUI offline
 ante offline status                        # inspect the local engine
 ```
