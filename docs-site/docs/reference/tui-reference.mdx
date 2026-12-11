@@ -17,6 +17,8 @@ The TUI is built with [ratatui](https://ratatui.rs/) and provides a rich chat in
 
 The session header shows the version, model and provider (or connection status), and working directory. In a narrow terminal Ante uses a smaller logo, then wraps the details across the full width if the logo no longer fits. Startup notices and any update offer appear below the session header.
 
+A session that starts with no provider says `not connected` in its header and points to `/providers` and `/offline-mode`. Once you sign in, save a key, pick a model, or start an offline model, Ante opens a fresh screen and prints the header again with the model and provider in use.
+
 ## Key features
 
 ### Chat interface
@@ -177,14 +179,14 @@ When a Claude Code or Codex session in the current directory was active within t
 |---|---|
 | `Enter` | Send message (or run a shell command in [bash mode](#bash-mode) if the line starts with `!`). While a turn runs, a draft is queued and an empty composer steers queued messages into the turn |
 | `Alt+Enter` | Insert newline |
-| `Shift+Enter` | Insert newline when the terminal supports the kitty keyboard protocol (kitty, Ghostty, WezTerm, iTerm2 3.5+, or Alacritty 0.13+), including in fullscreen mode |
-| `Ctrl+Enter` | Steer into the running turn: queue the draft, if any, and send every queued message as live guidance |
+| `Ctrl+Enter` / `Shift+Enter` | Insert newline when the terminal supports the kitty keyboard protocol (kitty, Ghostty, WezTerm, iTerm2 3.5+, or Alacritty 0.13+), including in fullscreen mode |
 | `Up` / `Down` | Move cursor, then navigate history |
 | `Tab` | Complete a command or file path; on empty input, accept the [next-prompt suggestion](#next-prompt-suggestion) |
 | `Shift+Tab` | Cycle permission mode: `strict` → `auto` → `yolo`. Takes effect immediately, including on a turn already running |
 | `Ctrl+R` | Start reverse-i-search through prompt history |
 | `Ctrl+L` | Fullscreen mode: jump to the latest output |
 | `Ctrl+C` | Interrupt the active turn; press twice in a row to exit (or use `/exit`) |
+| `Ctrl+S` | Steer queued messages into the running turn |
 | `Ctrl+V` / `Ctrl+Shift+V` | Paste text or an image from the clipboard |
 | `Escape` | Close a popup, or interrupt the active turn when none is open |
 | `Esc Esc` | On an empty composer with no popup, open the [rewind picker](/usage/tui#rewind-a-conversation) |
@@ -196,7 +198,7 @@ set -s extended-keys on
 set -s extended-keys-format csi-u
 ```
 
-With those options and a terminal that forwards modified keys, `Shift+Enter` inserts a newline and `Ctrl+Enter` steers inside tmux. Without them, `Ctrl+Enter` acts as `Enter`: it steers on an empty composer, and with a draft a second `Enter` steers. Ante restores keyboard reporting after fullscreen overlays close, including in zellij. `Alt+Enter` remains a fallback.
+With those options and a terminal that forwards modified keys, both `Ctrl+Enter` and `Shift+Enter` insert a newline inside tmux. Without them, both arrive as a plain `Enter`. Ante restores keyboard reporting after fullscreen overlays close, including in zellij. `Alt+Enter` remains a fallback.
 
 ### Line editing
 

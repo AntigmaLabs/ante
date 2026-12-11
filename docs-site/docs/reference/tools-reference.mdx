@@ -61,6 +61,29 @@ Clients receive a [`TaskEnd`](/reference/protocol-reference#taskend) event when 
 
 For interactive programs and persistent shells, the agent drives durable named tmux sessions (`ante-*`) through ordinary Bash calls, guided by a bundled `tmux` skill — every keystroke it sends goes through normal Bash permission checks. Watch or type in any of those sessions with [`/term <name>`](/usage/tui#terminal-sessions).
 
+#### Choosing the shell {#ante-bash}
+
+Commands run as `bash -lc <command>`, with the `bash` on your `PATH`. Set `ANTE_BASH` to run them with another program. The value is one command line, split into words by shell quoting, and Ante appends the command as its last argument:
+
+```bash
+ANTE_BASH='nix develop -c bash -lc' ante      # in a project environment
+ANTE_BASH='/opt/homebrew/bin/bash -c' ante    # another bash, no login profile
+ANTE_BASH=/path/to/wrapper ante               # a script of your own
+```
+
+A wrapper script receives the command as `$1` and hands it to bash when it is done with its own setup:
+
+```sh
+#!/bin/sh
+exec bash -lc "$1"
+```
+
+- **One shell per process.** Ante reads the variable once at startup, and every session and subagent in that process uses it. No setting or tool argument changes it.
+- **What the program owes.** It runs the command as bash would, passes stdout, stderr, and the exit code through, and stays alive until the command ends. Ante stops a command by killing the program's process group.
+- **A set value must name a program.** An empty value, or a program that cannot start, fails every Bash call with an error that names `ANTE_BASH`. Unset it to return to `bash -lc`.
+- **Permissions come first.** Rules are checked against the command the model wrote, before the program starts.
+- **Only the Bash tool uses it.** [Bash mode](/reference/tui-reference#bash-mode) (`!cmd`) still runs in `$SHELL`, and the file tools still act on this machine's files.
+
 ## Builtin
 
 ### Agent

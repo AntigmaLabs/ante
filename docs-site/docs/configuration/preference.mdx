@@ -147,20 +147,26 @@ The `status_line` field controls which items appear in the top row of the TUI fo
 | `model-name` | Current model name |
 | `effort` | Current [effort level](/usage/models-and-thinking#effort). On its own it reads `effort: high` and is omitted at `min` |
 | `provider` | Current provider |
-| `current-dir` | Current working directory |
-| `git-branch` | Current Git branch, as `⑂ main` (omitted when unavailable) |
+| `current-dir` | Current working directory. In a linked Git worktree, the main project and the worktree, as `project ⊂ worktree` |
+| `git-branch` | Current Git branch, as `⑂main` (omitted when unavailable, and in a linked worktree) |
 | `pr-link` | GitHub pull request link for the current branch (requires `gh`) |
 | `context-used` | Context-window usage, shown as `N% ctx` of the window remaining (omitted until known) |
 | `context-tokens` | Context-window usage in tokens, shown as `76k/200k ctx` (used over the window limit, the same figure as `/context`; omitted until known; off by default) |
 | `terminals` | Live `ante-*` tmux sessions, shown by name (omitted when none are running or tmux is unavailable) |
 
-Two pairs collapse into one compound item when both halves are enabled: effort folds into the model name as `gpt-6.1-sol(high)` (every level, `min` included), and the branch folds into the directory as `project(⑂ main)`. So the default footer reads:
+Two pairs collapse into one compound item when both halves are enabled: effort folds into the model name as `gpt-6.1-sol(high)` (every level, `min` included), and the branch folds into the directory as `project ⑂main`. So the default footer reads:
 
 ```
-gpt-6.1-sol(high) · openai · project(⑂ main) · 42% ctx
+gpt-6.1-sol(high) · openai · project ⑂main · 42% ctx
 ```
 
 Each half stays an independent toggle — turn `model-name` off and `effort` goes back to its own `effort: high` item.
+
+Ante reads the branch from the nearest `.git` above the working directory, so it also shows when you start in a subfolder. In a linked Git worktree the worktree's name stands in for the branch:
+
+```
+gpt-6.1-sol(high) · openai · project ⊂ fix-login · 42% ctx
+```
 
 Default: all items except `context-tokens`, in the order above. Configure via `~/.ante/settings.json` or the `/statusline` command in the TUI.
 
@@ -327,6 +333,7 @@ Settings can be overridden per-session via CLI flags.
 | `ANTE_HOME` | Override the home config directory (default: `~/.ante`) |
 | `ANTE_PROFILE` | Select a named settings profile for the whole process, including subcommands and external applications; equivalent to `--profile <name>` |
 | `ANTE_INSTALL_DIR` | Installer-only override for the binary install directory (default: `~/.ante/bin`) |
+| `ANTE_BASH` | Command line the Bash tool runs commands with, such as `nix develop -c bash -lc` (default: `bash -lc`). See [Choosing the shell](/reference/tools-reference#ante-bash) |
 | `ANTE_OFFLINE_CONTEXT` | Context window for an offline model with no saved context (see [Offline Mode](/local/offline#environment-variables)) |
 | `ANTE_OPENAI_TRANSPORT` | OpenAI Responses transport: `http_sse` (default) or `websocket_auto` (see [OpenAI transports](/reference/catalog-reference#openai-transports)) |
 | `ANTE_TELEMETRY` | Disable OpenTelemetry export with `off`, `false`, `0`, `disable`, or `disabled` (case-insensitive) |

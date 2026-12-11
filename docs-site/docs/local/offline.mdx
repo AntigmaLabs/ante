@@ -60,7 +60,7 @@ The selector also shows each model's size and the memory it needs. Each model ha
   <img src="/assets/cookbook/offline-mode.gif" alt="Picking another model in the /offline-mode selector, loading it, and asking it a question in the same session" className="cookbook-demo" loading="lazy" />
 </a>
 
-Your own GGUF files are found in the models folder (`~/.ante/models` by default; `Ctrl+F` in the selector sets it), the download cache, `~/.cache/llama.cpp` and `~/.llama/models`. For a sharded GGUF, use the first shard (`*-00001-of-*.gguf`) and keep every shard in the same folder. A model must support at least 32,768 context tokens.
+Your own GGUF files are found in the models folder (`~/.ante/models` by default; `Ctrl+F` in the selector sets it, and `ante offline status` and `ante offline list` show it as **Your models**), the download cache, `~/.cache/llama.cpp` and `~/.llama/models`. For a sharded GGUF, use the first shard (`*-00001-of-*.gguf`) and keep every shard in the same folder. A model must support at least 32,768 context tokens.
 
 ## The `ante offline` command
 
@@ -122,6 +122,8 @@ See [Serve mode](/usage/serve).
 The session uses the per-slot context llama.cpp reports, which can be smaller than the requested window. With no context set, llama.cpp sizes it to fit memory; if the fitted context is below 32,768 tokens (or the model's maximum if lower), the load is refused. A context you set yourself is always used. A model whose chat template does not describe tools still loads, with a warning that it is not shown Ante's tools.
 
 If a multimodal projector file (`mmproj-*.gguf`) sits next to the model file, Ante attaches it automatically, and the model accepts images.
+
+If a load fails while the installed engine is not the pinned build, the error names both builds. Run `ante offline install`, or press `Ctrl+U` in `/offline-mode`, to get the pinned one.
 
 :::tip
 To cap memory use on a large model, set a window: `ante offline use <MODEL> --context 32768`.
