@@ -70,8 +70,6 @@ See the [Ante MCP documentation](https://docs.antigma.ai/extend/mcp) for more in
 
 The examples show configurations with API key authentication. Substitute `<your-api-key>` with your actual key. For a remote server, you may use `${KEY_NAME}` as a header value to read the key from the environment, so secrets stay out of the settings file. If you want to use OAuth authentication instead, omit the headers entry and run `ante auth login <provider>` (with `--profile <provider>` if you kept it as a separate profile) after adding the server to your `settings.json`.
 
-The `serply` example reaches its remote MCP server through the [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) stdio bridge, which sends the key as an `X-Api-Key` header, so it requires Node.js for `npx`.
-
 | Provider | Link to documentation |
 | --- | --- |
 | [tavily](./web-search-MCP/tavily.settings.json) | [doc](https://docs.tavily.com/documentation/mcp) |
@@ -136,45 +134,25 @@ The output is decompiled pseudocode with generated names like `FUN_1000110e4`. I
 
 ### [deja-vu](./deja-vu/)
 
-Connects [deja-vu](https://github.com/vshulcz/deja-vu), a local MCP server that indexes and searches coding-agent transcripts already on disk (Ante, Claude Code, Codex, Cursor, OpenCode, and others) with no LLM calls, embeddings, or API keys. The profile registers `deja mcp` over stdio and appends a short prompt telling Ante when to check past sessions (`recall`, `blame`, `fix`, `how`, `orient`).
+Connects [deja-vu](https://github.com/vshulcz/deja-vu), a local MCP server that indexes and searches coding-agent transcripts already on disk (Ante, Claude Code, Codex, Cursor, OpenCode, and others) with no LLM calls, embeddings, or API keys. The profile registers `deja mcp` over stdio (pinned to one `@vshulcz/deja-vu` release) and appends a short prompt telling Ante when to check past sessions (`recall`, `blame`, `fix`, `how`, `orient`).
 
 ```sh
-cp curated/deja-vu/deja-vu.settings.json ~/.ante/
+cp deja-vu/deja-vu.settings.json ~/.ante/
 ante --profile deja-vu
 ```
 
 If `deja` is already installed (`brew install deja-vu` or a release binary), replace `"command": "npx"` and `"args"` with `"command": "deja", "args": ["mcp"]` to skip `npx` startup. To keep your existing model and preferences instead of switching profiles, merge the `mcp_servers.deja` block into `~/.ante/settings.json`.
 
-### sem-code
+### [sem-code](./sem-code/)
 
-Optional local code discovery using [Sem](https://github.com/Ataraxy-Labs/sem).
-Install Sem following its upstream instructions (`sem --version`); this profile
-uses its stdio MCP server and exposes only `sem_find` and `sem_grep` to Ante.
-These provide symbol context and source search without selecting a model or
-replacing built-in tools.
-
-Copy `curated/sem-code.settings.json` into `~/.ante/`, then launch with an
-explicit existing Git checkout:
+Local code discovery using [Sem](https://github.com/Ataraxy-Labs/sem). Install Sem (`sem --version`) first; this profile runs its stdio MCP server and exposes only `sem_find` and `sem_grep` for symbol context and source search.
 
 ```sh
+cp sem-code/sem-code.settings.json ~/.ante/
 SEM_REPO="$(git rev-parse --show-toplevel)" ante --profile sem-code
 ```
 
-Run this from the checkout you want to inspect. In `/mcp`, check that `sem`
-connects and lists `sem_find` and `sem_grep`. Ask for a known symbol using
-`mcp__sem__sem_find`, then inspect matching source with `mcp__sem__sem_grep`.
-The first query may create a local index. Sem needs no provider credentials;
-Ante's model inference still needs your usual provider setup.
-
-Named profiles replace the whole settings file rather than extending it. To
-preserve your current setup, copy just the `sem` entry into your existing
-`mcp_servers` map instead. If the launcher does not inherit your shell environment,
-set `env.SEM_REPO` to your checkout path in your local copy. Use an absolute
-`command` path if `sem` is not on Ante's PATH.
-
-The tool allowlist limits what Ante exposes, not OS permissions. Sem may write
-its index; `SEM_REPO` is not a sandbox. The full server also has validation tools
-that can run commands, so retain the allowlist and use trusted checkouts.
+Run from the Git checkout you want to inspect (or set `env.SEM_REPO` in your local copy if your launcher doesn't inherit shell env). Keep the `enabled_tools` allowlist and use trusted checkouts — the full Sem server includes tools that can run commands, and `SEM_REPO` is not a sandbox. To keep your own settings, merge the `mcp_servers.sem` block into `~/.ante/settings.json`.
 
 ## Skills
 
