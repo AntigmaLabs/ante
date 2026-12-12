@@ -21,12 +21,14 @@ use tokio::sync::Mutex;
 use tracing::{info, warn};
 
 use crate::turn::{Out, Translator};
-use crate::{ante_bin, permission, prompt, session};
+use crate::{ante_bin, auth, permission, prompt, session};
 
 /// What every handler shares: the `ante` to drive and the live sessions of
 /// this connection, keyed by ACP session id.
 struct State {
     executable: PathBuf,
+    /// This adapter's own binary, for clients that need the login command spelled out.
+    agent: PathBuf,
     sessions: Mutex<HashMap<String, Session>>,
 }
 
@@ -39,21 +41,26 @@ struct Session {
 }
 
 /// Serve ACP on this process's stdin/stdout until the client closes them.
-pub async fn run(executable: PathBuf) -> Result<(), Error> {
-    let state = Arc::new(State { executable, sessions: Mutex::new(HashMap::new()) });
+pub async fn run(executable: PathBuf, agent: PathBuf) -> Result<(), Error> {
+    let state = Arc::new(State { executable, agent, sessions: Mutex::new(HashMap::new()) });
     let (init, new, prompt, mode, cancel) =
         (state.clone(), state.clone(), state.clone(), state.clone(), state);
     Agent
         .builder()
         .name("ante-acp")
         .on_receive_request(
-            async move |_request: InitializeRequest, responder, _connection| {
+            async move |request: InitializeRequest, responder, _connection| {
                 match ante_bin::check_version(&init.executable).await {
                     Ok(()) => responder.respond(
                         InitializeResponse::new(ProtocolVersion::V1)
                             .agent_info(Implementation::new("ante-acp", env!("CARGO_PKG_VERSION")))
                             .agent_capabilities(AgentCapabilities::new().prompt_capabilities(
                                 PromptCapabilities::new().image(true).embedded_context(true),
+                            ))
+                            .auth_methods(auth::methods(
+                                &request.client_capabilities,
+                                &init.agent,
+                                &init.executable,
                             )),
                     ),
                     Err(error) => responder.respond_with_error(error_with(

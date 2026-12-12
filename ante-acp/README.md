@@ -27,7 +27,14 @@ Not yet:
 
 ## Install & Run
 
-Install `ante-acp` from crates.io:
+Zed and the JetBrains IDEs can install Ante from the
+[ACP registry](https://agentclientprotocol.com/registry). Every
+[release](https://github.com/AntigmaLabs/ante/releases) also carries
+`ante-acp-<version>-<platform>.tar.gz` archives with `ante-acp` and the
+matching `ante` side by side; unpack one anywhere and point your client at
+`ante-acp`.
+
+Or install `ante-acp` from crates.io next to an installed `ante`:
 
 ```bash
 cargo install ante-acp
@@ -43,7 +50,16 @@ ante acp   # dispatches to ante-acp with ANTE pointing at that ante binary
 ante-acp
 ```
 
-Launched directly, `ante-acp` uses `--executable <PATH>`, else `ante` on `PATH`.
+Launched directly, `ante-acp` uses `--executable <PATH>`, else the `ante` in
+its own directory, else `ante` on `PATH`.
+
+## Signing in
+
+When the client supports terminal login, `initialize` offers one method,
+`ante-login`. The client reruns the agent with `--login`, which runs
+`ante auth login` in a terminal and exits with its status. You can run
+`ante-acp --login` yourself too. A turn whose sign-in has expired fails with
+`auth_required`.
 
 Zed, in `settings.json`:
 

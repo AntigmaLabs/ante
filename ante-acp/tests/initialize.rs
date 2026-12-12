@@ -6,7 +6,9 @@
 use std::path::PathBuf;
 
 use agent_client_protocol::schema::ProtocolVersion;
-use agent_client_protocol::schema::v1::{InitializeRequest, InitializeResponse};
+use agent_client_protocol::schema::v1::{
+    AuthCapabilities, AuthMethod, ClientCapabilities, InitializeRequest, InitializeResponse,
+};
 use agent_client_protocol::{AcpAgent, AcpAgentConfig, Agent, Client, ConnectionTo, Error};
 
 /// Write `body` as an executable `ante` script in a directory unique to `name`.
@@ -22,6 +24,13 @@ fn fake_ante(name: &str, body: &str) -> PathBuf {
 }
 
 async fn initialize_with(fake: PathBuf) -> Result<InitializeResponse, Error> {
+    initialize_as(fake, InitializeRequest::new(ProtocolVersion::V1)).await
+}
+
+async fn initialize_as(
+    fake: PathBuf,
+    request: InitializeRequest,
+) -> Result<InitializeResponse, Error> {
     let config = AcpAgentConfig::new(env!("CARGO_BIN_EXE_ante-acp"))
         .env("ANTE", fake.display().to_string())
         // An empty value re-enables the check if the developer's shell skips it.
@@ -29,7 +38,7 @@ async fn initialize_with(fake: PathBuf) -> Result<InitializeResponse, Error> {
     Client
         .builder()
         .connect_with(AcpAgent::new(config), |cx: ConnectionTo<Agent>| async move {
-            cx.send_request(InitializeRequest::new(ProtocolVersion::V1)).block_task().await
+            cx.send_request(request).block_task().await
         })
         .await
 }
@@ -44,6 +53,32 @@ async fn initialize_reports_the_adapter() {
     let info = response.agent_info.expect("agent info");
     assert_eq!(info.name, "ante-acp");
     assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
+}
+
+#[tokio::test]
+async fn initialize_offers_terminal_login_to_clients_that_can_run_it() {
+    let response = initialize_as(
+        fake_ante("auth", "echo 'ante 0.2.1'"),
+        InitializeRequest::new(ProtocolVersion::V1).client_capabilities(
+            ClientCapabilities::new().auth(AuthCapabilities::new().terminal(true)),
+        ),
+    )
+    .await
+    .expect("initialize succeeds");
+
+    let [AuthMethod::Terminal(method)] = response.auth_methods.as_slice() else {
+        panic!("expected one terminal login, got {:?}", response.auth_methods);
+    };
+    assert_eq!(method.args, ["--login"]);
+}
+
+#[tokio::test]
+async fn initialize_offers_no_login_to_clients_without_terminal_auth() {
+    let response = initialize_with(fake_ante("no-auth", "echo 'ante 0.2.1'"))
+        .await
+        .expect("initialize succeeds");
+
+    assert!(response.auth_methods.is_empty(), "{:?}", response.auth_methods);
 }
 
 #[tokio::test]
