@@ -179,9 +179,7 @@ impl OpenAiCompatProfile {
             llama_cpp: family == OpenAiCompatFamily::LlamaCpp,
             system_role: family.system_role(),
             search: family.search_policy(provider_id),
-            // MiniMax requires replaying reasoning alongside tool calls.
-            requires_assistant_reasoning: family.requires_assistant_reasoning()
-                || provider_id == "minimax",
+            requires_assistant_reasoning: family.requires_assistant_reasoning(),
         }
     }
 
@@ -244,6 +242,8 @@ impl OpenAiCompatProfile {
         matches!(self.system_role, SystemRolePolicy::Merged)
     }
 
+    /// Whether an assistant message with a tool call must carry
+    /// `reasoning_content`, empty when it has no reasoning.
     pub fn requires_assistant_reasoning(self) -> bool {
         self.requires_assistant_reasoning
     }
@@ -283,6 +283,10 @@ impl OpenAiCompatFamily {
             Self::KimiK3 => (BY_NAME, &[Max]),
             // Muse Spark always reasons; `minimal` is its lowest level.
             Self::MuseSpark => (BY_NAME, &[Min, Low, Medium, High, XHigh]),
+            // For Qwen 4, `minimal` aliases `low`. Only `none` disables reasoning.
+            Self::Qwen if has_model_version(model_id, "qwen4") => {
+                (BY_NAME_WITH_OFF, &[Min, Low, High, XHigh])
+            }
             Self::Qwen if has_model_version(model_id, "qwen3.8") => {
                 (ThinkingDialect::Qwen38, &[Min, Low, Medium, XHigh])
             }
@@ -744,6 +748,10 @@ mod tests {
         assert_eq!(
             effort_levels("openai-compatible", "Qwen3.8-27B-MLX", None),
             vec![Effort::Min, Effort::Low, Effort::Medium, Effort::XHigh],
+        );
+        assert_eq!(
+            effort_levels("qwen", "qwen4-max", None),
+            [Effort::Min, Effort::Low, Effort::High, Effort::XHigh],
         );
         assert_eq!(
             effort_levels("deepseek", "deepseek-v4-pro", None),

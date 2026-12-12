@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.4.6 - 2026-12-11
+
+Qwen 4 gets its own provider and keeps reasoning through long sessions. `/diff` works from any subfolder and says why when it can't read your changes, and the RISC-V build runs on glibc systems without extra packages.
+
+### Added
+- A native `qwen` provider (Alibaba Cloud) with Qwen 4 Max and Qwen 4 35B A3B, both with vision and a 1M context window. Set `DASHSCOPE_API_KEY`. The default endpoint is Singapore; `DASHSCOPE_BASE_URL` picks a regional one ending in `/compatible-mode/v1`
+
+### Changed
+- Z.ai and OpenRouter offer GLM 5.4 in place of GLM 5.3, with vision and low, high and max reasoning. OpenRouter's GLM 5.3 Prime is removed. The OpenAI API and subscription offer GPT-6.3 Astra in place of GPT-6.2 Astra, at medium effort by default on the subscription
+- Earlier reasoning is sent back on every OpenAI-compatible provider. Without it, Qwen 4 stopped reasoning as a session went on. A provider that refuses `reasoning_content` in the history, such as Cerebras, no longer works
+- `/diff` asks the `git` program, so it needs `git` on the machine. It works from any subfolder and before the first commit, shows a new file inside a new folder, lists a staged file that was edited again once, and reads split-index, sparse-index, reftable and SHA-256 repositories. When the changes can't be read it says why instead of "working tree clean"
+- After a compaction the model sees the memory index as it is now, including what this or another session saved since startup
+- A turn with no predicted phrase shows one of five spinner labels instead of always "Running…", and the spinner's beat speeds up and slows down
+- Qwen 4 on OpenRouter turns reasoning off at `min`. Native MiniMax M4 output is capped at 262,144 tokens, and Gemini 3.5 Flash-Lite's context window is corrected to 1,048,576
+
+### Fixed
+- A named offline model with a mistyped field, such as `"context": "8k"`, is no longer deleted by the next save. The load notice names the model and the error. In `settings.json` every save is refused until the entry is fixed; in `offline.json` only a save that changes the offline section is refused
+- The `linux-riscv64` binary is statically linked, so it runs on glibc distributions without musl and `libgcc` installed
+- The status line shows no branch in a repository that keeps its refs in a reftable, where it showed `.invalid`
+
+### Crates
+- Public crates published as 0.4.6: ante-protocol-shape, ante-llm, ante-sdk
+
 ## v0.4.5 - 2026-12-10
 
 Steering is back on Ctrl+S, and Ctrl+Enter inserts a newline again. `ANTE_BASH` picks the program behind the Bash tool, and the status line names the main project when you work in a git worktree.

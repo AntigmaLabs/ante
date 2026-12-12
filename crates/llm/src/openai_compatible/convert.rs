@@ -224,15 +224,7 @@ pub(in crate::openai_compatible) fn to_open_ai_message(
 
     match &message.content {
         Content::Text(text) => {
-            let mut msg = OpenAIMessage::new(role, Some(OpenAIContent::Text(text.clone())));
-            // As in the Content::Parts branch: some thinking dialects require
-            // `reasoning_content` on every assistant message in a span that
-            // contains a tool_call. A plain-text assistant message carries no
-            // Thinking parts, so emit an empty string.
-            if profile.requires_assistant_reasoning() && is_assistant {
-                msg.reasoning_content = Some(String::new());
-            }
-            Ok(vec![msg])
+            Ok(vec![OpenAIMessage::new(role, Some(OpenAIContent::Text(text.clone())))])
         }
         Content::Parts(parts) => {
             let mut messages = Vec::new();
@@ -257,7 +249,7 @@ pub(in crate::openai_compatible) fn to_open_ai_message(
                             image_messages.push(image_msg);
                         }
                     }
-                    // Extract thinking content for DeepSeek's reasoning_content field (assistant only)
+                    // Thinking goes out in the `reasoning_content` field (assistant only)
                     ContentPart::Thinking { text, .. } if is_assistant => {
                         match &mut reasoning_content {
                             Some(existing) => {
@@ -290,31 +282,26 @@ pub(in crate::openai_compatible) fn to_open_ai_message(
                 None
             };
 
-            // DeepSeek V4 thinking mode returns HTTP 400 when any assistant
-            // message between two user turns lacks `reasoning_content` and an
-            // assistant in that span made a tool call, plain-text summary
-            // turns included. Fall back to an empty string so serde emits the
-            // field. Both replayed reasoning and the fallback are scoped by
-            // profile because most OpenAI-compatible providers reject unknown
-            // fields. Thinking was consumed above, so omitting the field
-            // cannot leak it into visible content.
-            let resolved_reasoning = if profile.requires_assistant_reasoning() && is_assistant {
-                Some(reasoning_content.unwrap_or_default())
-            } else {
-                None
-            };
-
+            // Reasoning goes back as `reasoning_content` on every profile:
+            // without it a chat template such as Qwen's renders an empty
+            // thought for each earlier step, and the model stops reasoning.
+            // A server that refuses the field (Cerebras) is not supported.
             if tool_calls.is_empty() {
                 if messages.is_empty() {
                     let mut msg = OpenAIMessage::new(role, content);
-                    msg.reasoning_content = resolved_reasoning;
+                    msg.reasoning_content = reasoning_content;
                     messages.push(msg);
                 }
             } else if messages.is_empty() {
+                // DeepSeek's thinking mode answers HTTP 400 to a tool call
+                // that comes back without the field, so an empty string
+                // stands in for no reasoning.
+                let reasoning_content = reasoning_content
+                    .or_else(|| profile.requires_assistant_reasoning().then(String::new));
                 messages.push(OpenAIMessage::with_tool_calls(
                     role,
                     content,
-                    resolved_reasoning,
+                    reasoning_content,
                     tool_calls,
                 ));
             }

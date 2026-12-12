@@ -1,6 +1,6 @@
 [package]
 name = "ante-protocol-shape"
-version = "0.4.4"
+version = "0.4.6"
 edition = "2024"
 rust-version = "1.88"
 description = "Wire protocol (Op/Evt) for driving Ante agent runtime sessions"

@@ -14,7 +14,8 @@ pub(in crate::openai_compatible) struct OpenAIMessage {
     pub role: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<OpenAIContent>,
-    /// DeepSeek reasoning content - required for DeepSeek thinking models (V4+) when tool_calls are present
+    /// The reasoning behind an assistant message. DeepSeek thinking models
+    /// (V4+) require the field beside a tool call, empty when there is none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning_content: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -1149,30 +1149,6 @@ mod tests {
     }
 
     #[test]
-    fn test_to_open_ai_message_deepseek_text_assistant_emits_reasoning_content() {
-        // A caller may record an interrupted reply as a plain-text assistant
-        // message. DeepSeek thinking mode requires `reasoning_content`
-        // on every assistant message in a span that contains a tool_call, so
-        // this plain-text path must still emit the field.
-        let message = Message::model("...[interrupted]".to_string());
-        let result = to_open_ai_message(&message, profile(true)).unwrap();
-
-        assert_eq!(result.len(), 1);
-        let openai_msg = &result[0];
-        assert_eq!(openai_msg.role, "assistant");
-        assert_eq!(openai_msg.reasoning_content.as_deref(), Some(""));
-
-        // Non-DeepSeek providers should not get the empty-string fallback.
-        let result_other = to_open_ai_message(&message, profile(false)).unwrap();
-        assert_eq!(result_other[0].reasoning_content, None);
-
-        // User-role text messages must never carry reasoning_content.
-        let user_msg = Message::user_text("hi".to_string());
-        let result_user = to_open_ai_message(&user_msg, profile(true)).unwrap();
-        assert_eq!(result_user[0].reasoning_content, None);
-    }
-
-    #[test]
     fn test_tool_results_with_images_no_interleaving() {
         // All tool responses must precede the detached images. An omitted image
         // must not leave the model guessing which call each remaining image belongs to.
@@ -1240,11 +1216,10 @@ mod tests {
 
     #[test]
     fn test_deepseek_assistant_without_thinking_gets_empty_reasoning_content() {
-        // DeepSeek V4 returns HTTP 400 "reasoning_content in the thinking mode must
-        // be passed back" for *any* assistant turn between two user messages when
-        // tool calls happened earlier in the span — including plain-text summary
-        // turns. For DeepSeek, emit at least "" on every assistant message; other
-        // providers should not receive the DeepSeek-specific field.
+        // DeepSeek thinking mode returns HTTP 400 "The `reasoning_content` in
+        // the thinking mode must be passed back to the API" for a tool call
+        // that comes back without the field, so it carries at least "". A
+        // message without a tool call needs no field.
 
         // Case A: assistant with tool_calls only (the original repro).
         let tool_use = ToolUse::new("call_789", "bash", serde_json::json!({"command": "pwd"}));
@@ -1256,16 +1231,17 @@ mod tests {
         let non_deepseek = to_open_ai_message(&msg_with_tool, profile(false)).unwrap();
         assert!(non_deepseek[0].reasoning_content.is_none());
 
-        // Case B: assistant with text only, no tool_calls, no thinking. DeepSeek
-        // still requires reasoning_content when this message sits between turns
-        // that used tools.
+        // Case B: assistant text with no tool call and no thinking, as parts
+        // or as a plain string (an interrupted reply): no field on any
+        // profile.
         let msg_text_only =
             Message::model_content(Content::Parts(vec![ContentPart::Text("final summary".into())]));
-
-        let deepseek = to_open_ai_message(&msg_text_only, profile(true)).unwrap();
-        assert_eq!(deepseek[0].reasoning_content.as_deref(), Some(""));
-        let non_deepseek = to_open_ai_message(&msg_text_only, profile(false)).unwrap();
-        assert!(non_deepseek[0].reasoning_content.is_none());
+        for message in [msg_text_only, Message::model("...[interrupted]".to_string())] {
+            for deepseek in [true, false] {
+                let wire = to_open_ai_message(&message, profile(deepseek)).unwrap();
+                assert!(wire[0].reasoning_content.is_none());
+            }
+        }
 
         // Case C: user messages should never carry reasoning_content, even on
         // deepseek — the field is assistant-scoped.
@@ -2235,10 +2211,9 @@ mod tests {
 
     #[test]
     fn test_assistant_thinking_only_parts_valid_for_non_deepseek() {
-        // Non-DeepSeek providers don't get reasoning_content, but an assistant
-        // message with only Thinking blocks still has to produce a valid OpenAI
-        // request — the OpenAI spec requires `content` OR `tool_calls` on every
-        // assistant message.
+        // An assistant message with only Thinking blocks still has to produce
+        // a valid OpenAI request — the OpenAI spec requires `content` OR
+        // `tool_calls` on every assistant message.
         let message = Message::model_content(Content::Parts(vec![ContentPart::Thinking {
             text: "thought".into(),
             signature: None,
@@ -2249,14 +2224,16 @@ mod tests {
         let msg = &result[0];
         assert_eq!(msg.role, "assistant");
 
-        assert!(msg.reasoning_content.is_none());
+        assert_eq!(msg.reasoning_content.as_deref(), Some("thought"));
 
         assert!(msg.content.is_some(), "content must be set when there are no tool_calls");
         assert!(msg.tool_calls.is_none());
     }
 
+    /// Translation only: reasoning goes back on every profile, out of the
+    /// visible content.
     #[test]
-    fn test_cerebras_replay_omits_reasoning_content() {
+    fn thinking_goes_back_as_reasoning_content_on_every_profile() {
         let message = Message::model_content(Content::Parts(vec![
             ContentPart::Thinking { text: "private thought".into(), signature: None },
             ContentPart::Text("visible answer".into()),
@@ -2266,29 +2243,40 @@ mod tests {
                 serde_json::json!({"path": "/tmp/test.txt"}),
             )),
         ]));
-        let cerebras = OpenAiCompatProfile::from_model("cerebras", "gpt-oss-120b");
 
-        let result = to_open_ai_message(&message, cerebras).unwrap();
-        let wire = serde_json::to_value(&result[0]).unwrap();
+        for (provider, model) in [
+            ("openrouter", "qwen/qwen4-35b-a3b"),
+            ("offline", "qwen4-35b-a3b"),
+            ("deepseek", "deepseek-v4-pro"),
+            (TEST_PROVIDER, "gpt-5"),
+        ] {
+            let profile = OpenAiCompatProfile::from_model(provider, model);
+            let result = to_open_ai_message(&message, profile).unwrap();
+            let wire = serde_json::to_value(&result[0]).unwrap();
 
-        assert!(wire.get("reasoning_content").is_none());
-        assert_eq!(wire["content"][0]["text"], "visible answer");
-        assert_eq!(wire["tool_calls"][0]["function"]["name"], "read_file");
+            assert_eq!(wire["reasoning_content"], "private thought", "{provider}");
+            assert_eq!(wire["content"][0]["text"], "visible answer", "{provider}");
+            assert_eq!(wire["tool_calls"][0]["function"]["name"], "read_file", "{provider}");
+        }
+
+        // No reasoning, no field, unless the server requires it.
+        let plain = Message::model_content(Content::Parts(vec![ContentPart::Text("ok".into())]));
+        let wire = serde_json::to_value(&to_open_ai_message(&plain, profile(false)).unwrap()[0]);
+        assert!(wire.unwrap().get("reasoning_content").is_none());
     }
 
     #[test]
     fn test_deepseek_assistant_empty_parts_is_valid_request() {
-        // Edge case: an empty `Content::Parts(vec![])` for an assistant role.
-        // Without our fix, DeepSeek emits `reasoning_content: ""` but no
-        // `content` or `tool_calls`, which is rejected. With the fix, we also
-        // attach an empty content string so the message is well-formed.
+        // Edge case: an empty `Content::Parts(vec![])` for an assistant role
+        // has neither `content` nor `tool_calls`, which DeepSeek rejects, so
+        // an empty content string makes the message well-formed.
         let message = Message::model_content(Content::Parts(vec![]));
 
         let result = to_open_ai_message(&message, profile(true)).unwrap();
         assert_eq!(result.len(), 1);
         let msg = &result[0];
         assert_eq!(msg.role, "assistant");
-        assert_eq!(msg.reasoning_content.as_deref(), Some(""));
+        assert!(msg.reasoning_content.is_none());
         assert!(msg.content.is_some(), "content must be set when there are no tool_calls");
         assert!(msg.tool_calls.is_none());
 
