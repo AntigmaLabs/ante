@@ -1,0 +1,144 @@
+name: Release ante-acp
+
+# Ships ante-acp alongside each Ante release: every platform archive gets
+# ante-acp and the release's own ante side by side, uploaded to the same
+# release as ante-acp-<version>-<platform>.tar.gz. The ACP registry installs from
+# these archives. The plain ante-<tag>-<platform>.tar.gz archives are untouched.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to package, e.g. v0.4.5'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-acp-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  package:
+    name: ante-acp ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin-arm64
+            target: aarch64-apple-darwin
+            runner: macos-latest
+            zigbuild: false
+          - platform: darwin-x86_64
+            target: x86_64-apple-darwin
+            runner: macos-latest
+            zigbuild: false
+          - platform: linux-x86_64-musl
+            target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+            zigbuild: true
+          - platform: linux-arm64-musl
+            target: aarch64-unknown-linux-musl
+            runner: ubuntu-latest
+            zigbuild: true
+          - platform: linux-riscv64-musl
+            target: riscv64gc-unknown-linux-musl
+            runner: ubuntu-latest
+            zigbuild: true
+    steps:
+      - name: Wait for the ante archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          # The release is published a few seconds before its archives finish uploading.
+          asset="ante-${TAG}-${PLATFORM}.tar.gz"
+          for attempt in $(seq 1 60); do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "$asset"; then
+              echo "found $asset"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$asset did not appear on $TAG within 10 minutes"
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .cargo
+            crates
+            ante-acp
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        with:
+          toolchain: stable
+          target: ${{ matrix.target }}
+          cache-workspaces: ante-acp -> target
+
+      - uses: mlugg/setup-zig@v2
+        if: matrix.zigbuild
+        with:
+          version: 0.13.0
+
+      - uses: taiki-e/install-action@v2
+        if: matrix.zigbuild
+        with:
+          tool: cargo-zigbuild
+
+      - name: Build
+        env:
+          TARGET: ${{ matrix.target }}
+          ZIGBUILD: ${{ matrix.zigbuild }}
+          # Zig's linker warns about musl's own crt sources; code warnings are gated in public-crates.yml.
+          CARGO_BUILD_WARNINGS: warn
+        run: |
+          if [ "$ZIGBUILD" = "true" ]; then
+            cargo zigbuild --release --manifest-path ante-acp/Cargo.toml --target "$TARGET"
+          else
+            cargo build --release --manifest-path ante-acp/Cargo.toml --target "$TARGET"
+          fi
+
+      - name: Package with ante
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          work="$RUNNER_TEMP/package"
+          mkdir -p "$work/ante" "$work/out"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "ante-${TAG}-${PLATFORM}.tar.gz" --dir "$work"
+          tar -xzf "$work/ante-${TAG}-${PLATFORM}.tar.gz" -C "$work/ante"
+          test -x "$work/ante/ante"
+          cp "$work/ante/ante" "$work/out/ante"
+          cp "ante-acp/target/${TARGET}/release/ante-acp" "$work/out/ante-acp"
+          chmod 755 "$work/out/ante" "$work/out/ante-acp"
+          # No "v": the ACP registry bumps archive URLs by replacing "-<version>-".
+          archive="ante-acp-${TAG#v}-${PLATFORM}.tar.gz"
+          tar -czf "$work/$archive" -C "$work/out" ante ante-acp
+          echo "ARCHIVE=$work/$archive" >> "$GITHUB_ENV"
+
+      - name: Smoke test
+        if: matrix.platform == 'darwin-arm64' || matrix.platform == 'linux-x86_64-musl'
+        run: |
+          dir="$RUNNER_TEMP/smoke"
+          mkdir -p "$dir"
+          tar -xzf "$ARCHIVE" -C "$dir"
+          request='{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"auth":{"terminal":true}}}}'
+          response=$( (echo "$request"; sleep 15) | env -i HOME="$dir" PATH=/usr/bin:/bin "$dir/ante-acp" 2>/dev/null | head -n 1)
+          echo "$response"
+          echo "$response" | jq -e '.result.authMethods[0].type == "terminal"'
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" --clobber

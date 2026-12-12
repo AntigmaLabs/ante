@@ -19,12 +19,23 @@ pub const MIN_VERSION: Version = Version { major: 0, minor: 2, patch: 1 };
 const VERSION_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Resolve the `ante` executable: `ANTE` (set when launched as `ante acp`),
-/// then `--executable`, then `ante` on `PATH`.
-pub fn resolve(env: Option<OsString>, flag: Option<PathBuf>) -> PathBuf {
+/// then `--executable`, then the `ante` next to this binary, then `ante` on
+/// `PATH`.
+pub fn resolve(env: Option<OsString>, flag: Option<PathBuf>, sibling: Option<PathBuf>) -> PathBuf {
     env.filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .or(flag)
+        .or(sibling)
         .unwrap_or_else(|| PathBuf::from("ante"))
+}
+
+/// The `ante` shipped in the same directory as `agent`, if there is one.
+///
+/// Release archives and the ACP registry unpack both binaries side by side in
+/// a directory that is not on `PATH`.
+pub fn sibling(agent: &Path) -> Option<PathBuf> {
+    let candidate = agent.parent()?.join(format!("ante{}", std::env::consts::EXE_SUFFIX));
+    candidate.is_file().then_some(candidate)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -106,11 +117,31 @@ mod tests {
     }
 
     #[test]
-    fn env_wins_then_flag_then_path() {
+    fn env_wins_then_flag_then_sibling_then_path() {
         let flag = Some(PathBuf::from("/flag/ante"));
-        assert_eq!(resolve(Some("/env/ante".into()), flag.clone()), PathBuf::from("/env/ante"));
-        assert_eq!(resolve(Some("".into()), flag.clone()), PathBuf::from("/flag/ante"));
-        assert_eq!(resolve(None, flag), PathBuf::from("/flag/ante"));
-        assert_eq!(resolve(None, None), PathBuf::from("ante"));
+        let sibling = Some(PathBuf::from("/opt/ante/ante"));
+        assert_eq!(
+            resolve(Some("/env/ante".into()), flag.clone(), sibling.clone()),
+            PathBuf::from("/env/ante")
+        );
+        assert_eq!(
+            resolve(Some("".into()), flag.clone(), sibling.clone()),
+            PathBuf::from("/flag/ante")
+        );
+        assert_eq!(resolve(None, flag, sibling.clone()), PathBuf::from("/flag/ante"));
+        assert_eq!(resolve(None, None, sibling), PathBuf::from("/opt/ante/ante"));
+        assert_eq!(resolve(None, None, None), PathBuf::from("ante"));
+    }
+
+    #[test]
+    fn sibling_only_when_present() {
+        let dir = std::env::temp_dir().join(format!("ante-acp-sibling-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let agent = dir.join("ante-acp");
+        assert_eq!(sibling(&agent), None);
+        let ante = dir.join(format!("ante{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(&ante, "").unwrap();
+        assert_eq!(sibling(&agent), Some(ante));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
