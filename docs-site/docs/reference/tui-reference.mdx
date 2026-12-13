@@ -191,6 +191,12 @@ When a Claude Code or Codex session in the current directory was active within t
 | `Escape` | Close a popup, or interrupt the active turn when none is open |
 | `Esc Esc` | On an empty composer with no popup, open the [rewind picker](/usage/tui#rewind-a-conversation) |
 
+**Pasting large text**
+
+By default, Ante collapses pastes of 5 or more lines or 300 or more characters into a placeholder such as `[Pasted text #1 +5 lines]`. Ante still sends the full text when you submit your message.
+
+To view and edit pasted text directly in the composer, enable **Expand pasted text** in `/config` or set [`expand_pasted_text`](/configuration/preference#settings-file) to `true` in `~/.ante/settings.json`.
+
 Inside tmux the kitty keyboard protocol is not available, so Ante asks tmux for xterm's extended keys instead. That needs tmux 3.5 or newer with two server options in `~/.tmux.conf` (restart the tmux server afterwards):
 
 ```
