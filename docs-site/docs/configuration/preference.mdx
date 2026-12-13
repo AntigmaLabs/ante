@@ -35,6 +35,7 @@ An example `settings.json`:
   "ambient_thinking_phrase": true,
   "tips": true,
   "group_tool_activity": true,
+  "expand_pasted_text": false,
   "short_prompt": false,
   "max_concurrent_subagents": 0,
   "auto_compact": true,
@@ -85,6 +86,7 @@ An example `settings.json`:
 | `ambient_thinking_phrase` | Whether the TUI predicts a [task-specific spinner phrase](/reference/tui-reference#spinner-thinking-phrase) while you type. On unless set to `false` |
 | `tips` | Whether the TUI shows a [tip line](/reference/tui-reference#spinner-tips) under the spinner while the agent works. On unless set to `false` |
 | `group_tool_activity` | Collapse contiguous quiet tool calls into a single activity summary in the chat. On unless set to `false`; full per-call details remain in the **Ctrl+O** transcript. Changes apply to new tool activity only |
+| `expand_pasted_text` | Show large text pastes inline in the composer instead of collapsing them into placeholders. Off by default. Changes in `/config` apply immediately to new text pastes. Image pastes are unaffected. |
 | `short_prompt` | Use shorter built-in tool descriptions for fresh sessions; the system instructions are already compact and stay the same. Resumes retain their saved prompt mode. Off unless set to `true`; the `--short-prompt` CLI flag enables it for a single run |
 | `max_concurrent_subagents` | Cap on how many subagents a session runs at once. When the model spawns more `Agent` calls than this in one message, the extra calls wait for a slot (the TUI shows `waiting for a subagent slot`) instead of starting immediately, and the `Agent` tool description tells the model about the cap. Unset, `null`, or `0` means no cap. Set it to `1` for a local model that serves one request at a time, so queued subagents don't sit in the server's queue until [`stream_idle_timeout_secs`](/reference/catalog-reference#provider-fields) fires. Settings-only, applied when starting or resuming a session; see [Concurrency limit](/extend/subagents#concurrency-limit) |
 | `auto_compact` | Automatically summarize older context as the conversation nears the model's context limit. On unless set to `false`; `/compact` and overflow recovery still work when disabled. Toggling it in `/config` applies to the running session |
