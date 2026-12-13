@@ -645,6 +645,15 @@ pub struct McpToolParam {
     pub description: String,
 }
 
+/// Detail level of built-in tool descriptions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PromptLevel {
+    Full,
+    Short,
+    Min,
+}
+
 /// The requested session configuration — the payload of [`Op::StartSession`].
 /// A set field is pinned and wins over every default. An unset field means
 /// the host's current default (the user's settings, else built-in), never
@@ -684,8 +693,8 @@ pub struct SessionRequest {
     pub effort: Option<Effort>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enable_auto_memory: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub short_prompt: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prompt_level: Option<PromptLevel>,
     /// When true, the session loads no skills: none are discovered,
     /// advertised, or invocable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -754,7 +763,7 @@ impl SessionRequest {
             cwd,
             effort,
             enable_auto_memory,
-            short_prompt,
+            prompt_level,
             no_skills,
             include_skills,
             exclude_skills,
@@ -777,7 +786,7 @@ impl SessionRequest {
             cwd: cwd.or(self.cwd),
             effort: effort.or(self.effort),
             enable_auto_memory: enable_auto_memory.or(self.enable_auto_memory),
-            short_prompt: short_prompt.or(self.short_prompt),
+            prompt_level: prompt_level.or(self.prompt_level),
             no_skills: no_skills.or(self.no_skills),
             include_skills: include_skills.or(self.include_skills),
             exclude_skills: exclude_skills.or(self.exclude_skills),
@@ -1069,10 +1078,10 @@ pub enum Scope {
 #[cfg(test)]
 mod tests {
     use super::{
-        ContextBreakdown, Effort, Evt, Id, ModelSpec, Notice, Op, PermissionMode, ProviderSpec,
-        QuestionAnswer, QuestionOption, QuestionReply, QuestionSpec, ReviewDecision, Rollover,
-        SessionInfo, SessionRequest, ToolDecision, ToolEnd, ToolEndStatus, ToolUse, TurnEndStatus,
-        TurnPauseReason, Usage, WeightClass,
+        ContextBreakdown, Effort, Evt, Id, ModelSpec, Notice, Op, PermissionMode, PromptLevel,
+        ProviderSpec, QuestionAnswer, QuestionOption, QuestionReply, QuestionSpec, ReviewDecision,
+        Rollover, SessionInfo, SessionRequest, ToolDecision, ToolEnd, ToolEndStatus, ToolUse,
+        TurnEndStatus, TurnPauseReason, Usage, WeightClass,
     };
     use std::path::PathBuf;
 
@@ -1213,7 +1222,7 @@ mod tests {
             cwd: Some(PathBuf::from("/base")),
             effort: Some(Effort::Medium),
             enable_auto_memory: Some(true),
-            short_prompt: Some(true),
+            prompt_level: Some(PromptLevel::Short),
             no_skills: Some(true),
             include_skills: Some(vec!["review".to_string()]),
             exclude_skills: Some(vec!["noisy".to_string()]),
@@ -1231,7 +1240,7 @@ mod tests {
             model: Some("new-model".to_string()),
             permission_mode: Some(PermissionMode::Yolo),
             enable_auto_memory: Some(false),
-            short_prompt: Some(false),
+            prompt_level: Some(PromptLevel::Full),
             include_skills: Some(Vec::new()),
             ..Default::default()
         });
@@ -1239,7 +1248,7 @@ mod tests {
         assert_eq!(patched.model.as_deref(), Some("new-model"));
         assert_eq!(patched.permission_mode, Some(PermissionMode::Yolo));
         assert_eq!(patched.enable_auto_memory, Some(false));
-        assert_eq!(patched.short_prompt, Some(false));
+        assert_eq!(patched.prompt_level, Some(PromptLevel::Full));
         assert_eq!(patched.include_skills, Some(Vec::new()));
         // Untouched (patch unset == keep):
         assert_eq!(patched.provider.as_deref(), Some("anthropic"));

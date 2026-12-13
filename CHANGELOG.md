@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.4.7 - 2026-12-13
+
+Hooks run your own bash commands when session events happen. `--prompt-level` picks how much the built-in tool descriptions say. OpenAI subscription sessions reuse the prompt cache again.
+
+### Added
+- Observer hooks: in `~/.ante/hooks.json`, or under `hooks` in `settings.json`, map an event name (or `*`) to a command or a list of commands. A hook gets the event as one line of JSON on stdin, plus `ANTE_EVENT`, `ANTE_MESSAGE` and `ANTE_SESSION_ID`. An entry can narrow an event with `if`, for example `{ "if": { ".status": "Error" }, "run": "..." }`. Hooks only observe: the session never waits for them, and a run is killed after 60 seconds. A project's `hooks` key is ignored with a notice. Telemetry counts runs by event and outcome, and never records the command line or its output
+- `--prompt-level full|short|min`, the `prompt_level` setting and a **Prompt level** row in `/config`. `min` cuts the built-in tool descriptions to about 40% of `full`. `--min-prompt` is a shortcut for `--prompt-level min`, as `--short-prompt` is for `short`. A resumed session keeps the level it started with, and subagents use their parent's level
+- **Expand pasted text** in `/config` (`expand_pasted_text`): a large paste goes into the composer as editable text instead of a placeholder
+
+### Changed
+- `short_prompt` in settings is replaced by `prompt_level`
+- How much of the memory index is loaded now depends on the context window: about an eighth of the window, cut at a whole line, with a note saying how much was left out. If the index can't be read, the model is told so and asked not to overwrite it; before, it saw an empty index
+- Esc stops a compaction that runs inside a turn, without waiting for the summary call to finish
+- A subagent's notices show under its Agent call
+
+### Fixed
+- OpenAI subscription sessions reuse the prompt cache again. Follow-up requests read about 90% of their input from the cache
+- `Read` with `limit: 0` reads the file as if no limit were given, where it used to return nothing
+- When `Read` prepares an image, the log no longer records the filename or the provider URL
+
+### Crates
+- Public crates published as 0.4.7: ante-protocol-shape, ante-llm, ante-sdk
+
 ## v0.4.6 - 2026-12-11
 
 Qwen 4 gets its own provider and keeps reasoning through long sessions. `/diff` works from any subfolder and says why when it can't read your changes, and the RISC-V build runs on glibc systems without extra packages.
