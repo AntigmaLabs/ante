@@ -38,7 +38,7 @@ export default function ProductTabs() {
         </Link>
       ))}
       <Link href="https://antigma.ai/eval" className="docs-product-tab docs-product-tab--external">
-        {isZh ? '实时评测' : 'Live Eval'}
+        {isZh ? '评测' : 'Eval'}
         <span aria-hidden="true" className="docs-product-tab__arrow">↗</span>
       </Link>
     </div>

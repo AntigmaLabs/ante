@@ -17,14 +17,14 @@ const docsFooterItems = isZhHansBuild
   ? [
       { label: '概览', to: '/' },
       { label: '快速入门', to: '/start/quickstart' },
-      { label: '基准评测', to: '/benchmarks/eval' },
+      { label: 'Terminal-Bench 评测', to: '/benchmarks/eval' },
       { label: '本地模型', to: '/local/overview' },
       { label: '连接提供商', to: '/usage/providers' },
     ]
   : [
       { label: 'Overview', to: '/' },
       { label: 'Quickstart', to: '/start/quickstart' },
-      { label: 'Eval', to: '/benchmarks/eval' },
+      { label: 'Terminal-Bench', to: '/benchmarks/eval' },
       { label: 'Local Models', to: '/local/overview' },
       { label: 'Connect a Provider', to: '/usage/providers' },
     ]
@@ -37,11 +37,11 @@ const footerCommunityItems = [
 const footerCompanyItems = isZhHansBuild
   ? [
       { label: '官网', href: 'https://antigma.ai' },
-      { label: '实时评测', href: 'https://antigma.ai/eval' },
+      { label: '评测', href: 'https://antigma.ai/eval' },
     ]
   : [
       { label: 'Home', href: 'https://antigma.ai' },
-      { label: 'Live Eval', href: 'https://antigma.ai/eval' },
+      { label: 'Eval', href: 'https://antigma.ai/eval' },
     ]
 
 const legacyAnteRedirects = [
