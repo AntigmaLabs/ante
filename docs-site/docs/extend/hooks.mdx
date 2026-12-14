@@ -3,7 +3,7 @@ title: Hooks
 description: Run a local command when an Ante session event occurs.
 ---
 
-Hooks run your Bash commands when session events occur. Use them to record events or notify another program when a turn finishes or needs your attention. Hooks are available in v0.4.7 and later in the TUI, headless mode, and `ante serve`.
+Hooks run Bash commands in the background when session events occur. Use them to save replies, [send desktop notifications](#send-desktop-notifications), or [report session state to Herdr](#report-session-state-to-herdr). Hooks are available in v0.4.7 and later in the TUI, headless mode, and `ante serve`.
 
 ## Record when a turn finishes
 
@@ -17,22 +17,36 @@ Create `~/.ante/hooks.json` with this event map.
 
 Restart Ante and send a prompt. When the turn finishes, run `tail -n 5 ~/.ante-turns.log` to see its outcome, such as `TurnEnd.Completed`. The command runs for interrupted and failed turns too.
 
+## Save reply text
+
+Read the JSON event on standard input with `jq`. This command appends each complete message to a file named after the session ID. Replies can contain sensitive data, so `umask 077` restricts new files to your account.
+
+```json title="~/.ante/hooks.json"
+{
+  "AgentMessage": "umask 077 && jq -r '.event.AgentMessage' >> \"$HOME/.ante/$ANTE_SESSION_ID.messages.txt\""
+}
+```
+
+Each [`AgentMessage` event](/reference/protocol-reference#agentmessage) carries one full message. A turn can emit several of them. A successful `TurnEnd` carries only the turn ID, status, and step count.
+
 ## Run a hook only on errors
 
-Replace the `TurnEnd` entry with a rule that matches the `Error` status. This example appends the full event as JSON to a local file.
+Use `if` to select failed turns, then read the error headline from the full event with `jq`.
 
 ```json title="~/.ante/hooks.json"
 {
   "TurnEnd": {
     "if": { ".status": "Error" },
-    "run": "cat >> \"$HOME/.ante-turn-errors.jsonl\""
+    "run": "umask 077 && jq -r '.event.TurnEnd.status.Error.headline' >> ~/.ante/errors.log"
   }
 }
 ```
 
+## Filter events
+
 An event key is case-sensitive. Use the event name, such as `TurnEnd`, or `*` for all observable events. Each key accepts one command string, one rule object, or a list of strings and rule objects. A rule's `run` accepts a string or a list of strings.
 
-Use `if` with one of the fields below. The value can be a single kind or a list that matches any of its kinds. For more specific checks, read the event in your command.
+Use `if` with the events and fields below. Give one kind or a list to match any listed kind. The wildcard `*` cannot take an `if` filter. A dotted name such as `TurnEnd.Error` is the value of `ANTE_EVENT`. In the configuration, use `TurnEnd` as the key and filter by status.
 
 | Event | Field | Kinds |
 | --- | --- | --- |
@@ -52,9 +66,140 @@ Commands run as `bash -c` in the session's working directory with Ante's environ
 | Variable | Value |
 | --- | --- |
 | `ANTE_EVENT` | Event name, with the kind appended where applicable, such as `TurnEnd.Error` |
-| `ANTE_MESSAGE` | A short first line when the event has one, such as the last reply on completion or the error headline on failure |
 | `ANTE_SESSION_ID` | The session ID after the session starts |
 
-Hooks run in the background. Each command handles events in order, different commands can run concurrently, and the same command runs once per event even if several rules match. Ante discards stdout. It terminates a run after 60 seconds and gives queued and running hooks up to two seconds to finish at process exit.
+Hooks only observe events. The session never waits for a hook or sends its output to the model. Within a connection, each command handles events in order and runs once per event even if several rules match. Different commands can run concurrently.
 
-Ante reports invalid entries at session start and shows a command's first failure while the connection is open. Check the local logs for later failures. Telemetry counts runs by event and outcome. The command and its output stay out of telemetry and `ante rage` bundles.
+Each command can queue 256 events. When its queue is full, new events are dropped. Ante terminates a run after 60 seconds and waits up to two seconds for hooks at process exit.
+
+Ante reports invalid entries at session start and shows a command's first failure while the connection is open. Local failure logs can include the command and the start of its stderr. Telemetry counts runs by event and outcome. Both telemetry and `ante rage` bundles exclude hook logs.
+
+## Hook recipes
+
+Each example shows a separate `~/.ante/hooks.json`. To combine recipes, put the entries in one object and group commands or rules for the same key in an array. Create `~/.ante/hooks/` for the scripts and restart Ante after editing the configuration.
+
+### Send desktop notifications
+
+On Linux with `notify-send`, get a critical notification for an approval or question, and a normal one when a turn completes or fails. The notification shows only the event name and kind, such as `TurnPause.Question`. Interrupted turns stay silent.
+
+```json title="~/.ante/hooks.json"
+{
+  "TurnPause": "notify-send -u critical 'Ante needs you' \"$ANTE_EVENT\"",
+  "TurnEnd": {
+    "if": { ".status": ["Completed", "Error"] },
+    "run": "notify-send 'Ante' \"$ANTE_EVENT\""
+  }
+}
+```
+
+For built-in TUI notifications when the terminal loses focus, see [Attention notifications](/configuration/preference#attention-notifications).
+
+### Run a script for one project
+
+Ante ignores project-level hook settings. Keep the script in your home directory and check the session's working directory inside it.
+
+```json title="~/.ante/hooks.json"
+{
+  "ToolEnd": "bash ~/.ante/hooks/tool-end.sh"
+}
+```
+
+Replace `$HOME/work/app` with your project path. This script uses `jq` to record the tool name and outcome for sessions in that directory or its subdirectories. Tool arguments and results stay out of the log.
+
+```bash title="~/.ante/hooks/tool-end.sh"
+case "$PWD/" in
+  "$HOME/work/app/"*)
+    umask 077
+    jq -c '.event.ToolEnd | {tool_name, status}' >> ~/.ante/app-tools.jsonl
+    ;;
+esac
+```
+
+### Run a script at session start
+
+Suppose you've [configured an MCP server](/extend/mcp) for code discovery. This script prints a hint only inside a Git worktree.
+
+```bash title="~/.ante/hooks/cbm-discovery-hint.sh"
+if [[ $(git rev-parse --is-inside-work-tree 2>/dev/null) == true ]]; then
+  echo 'Prefer codebase-memory-mcp for code discovery when this repository is indexed.'
+fi
+```
+
+To keep a copy for yourself, use `SessionStart` to save the script's output for each session.
+
+```json title="~/.ante/hooks.json"
+{
+  "SessionStart": "umask 077 && bash ~/.ante/hooks/cbm-discovery-hint.sh > \"$HOME/.ante/$ANTE_SESSION_ID.hint.txt\""
+}
+```
+
+**To give the hint to the model**, run the trusted script before launching Ante instead. `SessionStart` runs in the background and Ante discards hook stdout.
+
+```bash
+if hint=$(bash "$HOME/.ante/hooks/cbm-discovery-hint.sh") && [[ -n $hint ]]; then
+  ante --append-system-prompt "$hint"
+else
+  ante
+fi
+```
+
+[`--append-system-prompt`](/reference/cli-reference) applies to fresh sessions and overrides the `append_system_prompt` setting. Resumed sessions keep their saved prompt. For guidance that stays the same, put the hint in the project's [`AGENTS.md`](/extend/agents-md).
+
+### Report session state to Herdr
+
+Run Ante in a [Herdr pane](https://herdr.dev/tui/docs/add-herdr-support/) with Python 3.10+ and Herdr 0.9.2+. Use the same command under all six keys so Ante delivers events in order. Switching sessions starts a new report. Only shutdown releases the pane.
+
+```json title="~/.ante/hooks.json"
+{
+  "SessionStart": "python3 -I ~/.ante/hooks/herdr.py",
+  "TurnStart": "python3 -I ~/.ante/hooks/herdr.py",
+  "TurnPause": "python3 -I ~/.ante/hooks/herdr.py",
+  "TurnResume": "python3 -I ~/.ante/hooks/herdr.py",
+  "TurnEnd": "python3 -I ~/.ante/hooks/herdr.py",
+  "SessionEnd": {
+    "if": { ".reason": "Shutdown" },
+    "run": "python3 -I ~/.ante/hooks/herdr.py"
+  }
+}
+```
+
+Herdr clients such as Collie can identify the agent as `ante`. The script reports `working` during a turn, `blocked` while waiting for an approval or answer, and `idle` between turns. It skips calls outside Herdr and ignores failed reports or calls that take longer than one second.
+
+```python title="~/.ante/hooks/herdr.py"
+import os
+import subprocess
+import time
+
+env = os.environ
+required = ("HERDR_BIN_PATH", "HERDR_PANE_ID", "HERDR_SOCKET_PATH", "ANTE_SESSION_ID")
+if env.get("HERDR_ENV") != "1" or not all(env.get(k) for k in required):
+    raise SystemExit
+
+event = env["ANTE_EVENT"]
+session = env["ANTE_SESSION_ID"]
+common = [env["HERDR_PANE_ID"], "--source", "ante", "--agent", "ante",
+          "--seq", str(time.monotonic_ns())]
+
+if event == "SessionEnd.Shutdown":
+    args = ["release-agent", *common]
+else:
+    states = {"SessionStart": "idle", "TurnEnd": "idle", "TurnStart": "working",
+              "TurnResume": "working", "TurnPause": "blocked"}
+    state = states.get(event.split(".")[0])
+    if not state:
+        raise SystemExit
+    args = ["report-agent", *common, "--state", state, "--agent-session-id", session]
+    if state == "blocked":
+        args += ["--message", event]
+    args += ["--", "ante", "--resume", session]
+
+try:
+    subprocess.run([env["HERDR_BIN_PATH"], "pane", *args], timeout=1,
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+except (OSError, subprocess.TimeoutExpired):
+    pass
+```
+
+Check `herdr agent list` from another pane. To restore a conversation after a Herdr server restart, keep session saving enabled and `ante` on `PATH`. The resume command uses the default profile. Include any launch flags you need again, such as `--profile work`, in the resume arguments.
+
+For state reporting alone on Herdr 0.8.2, omit the `args += ["--", "ante", "--resume", session]` line.

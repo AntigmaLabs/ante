@@ -304,7 +304,7 @@ set -g allow-passthrough on
 
 将其添加到 `~/.tmux.conf`，重新加载（`tmux source-file ~/.tmux.conf`），然后断开并重新连接会话，让终端开始发送焦点报告。
 
-提醒功能仅适用于交互式 TUI。无头模式下，可在 Ante 之后串联命令，例如 `ante -p "…"; notify-send "Ante done"`。
+提醒功能仅适用于交互式 TUI。如需在无头模式下发送通知，或为特定事件自定义提醒，请参阅[发送桌面通知](/extend/hooks#send-desktop-notifications)。
 
 各项设置均可通过 CLI 参数按会话覆盖。
 

@@ -310,7 +310,7 @@ set -g allow-passthrough on
 
 Add them to `~/.tmux.conf`, then reload it (`tmux source-file ~/.tmux.conf`) and detach and re-attach so your terminal starts sending focus reports.
 
-Attention cues apply to the interactive TUI. For headless runs, chain a command after Ante, for example `ante -p "…"; notify-send "Ante done"`.
+Attention cues apply to the interactive TUI. For headless runs or custom alerts on specific events, see [Send desktop notifications](/extend/hooks#send-desktop-notifications).
 
 Settings can be overridden per-session via CLI flags.
 
