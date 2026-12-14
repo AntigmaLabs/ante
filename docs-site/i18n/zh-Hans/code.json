@@ -364,8 +364,8 @@
   "theme.navbar.item.label.Antix": {
     "message": "Antix"
   },
-  "theme.navbar.item.label.Live Eval": {
-    "message": "实时评测"
+  "theme.navbar.item.label.Eval": {
+    "message": "评测"
   },
   "theme.navbar.item.label.Home": {
     "message": "官网"
@@ -397,8 +397,8 @@
   "theme.footer.link.Home": {
     "message": "官网"
   },
-  "theme.footer.link.Live Eval": {
-    "message": "实时评测"
+  "theme.footer.link.Eval": {
+    "message": "评测"
   },
   "theme.footer.link.Discord": {
     "message": "Discord"

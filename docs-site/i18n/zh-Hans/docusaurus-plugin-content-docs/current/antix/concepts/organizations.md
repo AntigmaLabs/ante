@@ -19,7 +19,7 @@ Antix 在设计上是多租户的。**组织（Organizations）** 是顶级的�
 
 ## 管理成员 {#managing-members}
 
-组织管理员可以直接从 Antix 门户仪表板 [https://portal.antigma.ai](https://portal.antigma.ai) 邀请成员、分配角色和移除成员。
+组织管理员可以直接从 Antix Console仪表板 [https://portal.antigma.ai](https://portal.antigma.ai) 邀请成员、分配角色和移除成员。
 
 **撤销（Revocation）**
 从门户中移除成员会归档其个人端点并移除其组织成员资格——这近乎瞬间完成，因为解析器缓存是同步失效的，而不是等待缓存的 TTL 过期。

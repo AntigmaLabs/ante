@@ -16,7 +16,7 @@ sidebar_position: 4
 
 ## 创建端点 {#creating-an-endpoint}
 
-端点是从 [Antix 门户](https://portal.antigma.ai) 的 **Endpoints（端点）** 选项卡创建的。
+端点是从 [Antix Console](https://portal.antigma.ai) 的 **Endpoints（端点）** 选项卡创建的。
 
 ### 范围：个人 vs. 组织 {#scope-personal-vs-organization}
 

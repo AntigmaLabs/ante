@@ -10,7 +10,7 @@ sidebar_position: 3
 
 ## 创建密钥 {#creating-a-key}
 
-可以直接在 Antix 门户仪表板 [https://portal.antigma.ai](https://portal.antigma.ai) 中生成密钥。
+可以直接在 Antix Console仪表板 [https://portal.antigma.ai](https://portal.antigma.ai) 中生成密钥。
 
 创建密钥时，您可以设置：
 - **Key Name（密钥名称）**：用于在门户和追踪中标识密钥的标签。

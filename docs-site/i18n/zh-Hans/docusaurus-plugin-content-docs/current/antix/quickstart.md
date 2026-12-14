@@ -15,7 +15,7 @@ Antix 在同一个代理上支持四种网络协议——OpenAI Chat Completions
 
 ## 登录 {#signing-in}
 
-在 [https://portal.antigma.ai](https://portal.antigma.ai) 的 Antix 门户默认无密码登录。输入您的邮箱并点击 **Send link（发送链接）**——门户会给您发送一封带有魔术链接的邮件，点击即可登录（无需输入密码或验证码）。Google 和 GitHub OAuth 也作为一键登录选项在同一页面提供。
+在 [https://portal.antigma.ai](https://portal.antigma.ai) 的 Antix Console默认无密码登录。输入您的邮箱并点击 **Send link（发送链接）**——门户会给您发送一封带有魔术链接的邮件，点击即可登录（无需输入密码或验证码）。Google 和 GitHub OAuth 也作为一键登录选项在同一页面提供。
 
 ## 获取密钥 {#getting-a-key}
 

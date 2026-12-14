@@ -75,7 +75,7 @@ curl --silent --show-error --fail-with-body \
 
 ## 联系支持 {#contact-support}
 
-当您所在的部署启用了支持功能时，可在 [Antix 门户](https://portal.antigma.ai)中打开 **Support（支持）**：
+当您所在的部署启用了支持功能时，可在 [Antix Console](https://portal.antigma.ai)中打开 **Support（支持）**：
 
 - **Report an issue（报告问题）** — 用于反馈 API 或产品故障。
 - **Feature request（功能建议）** — 用于提交您需要的新能力或改进建议。

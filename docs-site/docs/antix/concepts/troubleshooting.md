@@ -75,7 +75,7 @@ If a payment stays pending or under review, or the expected credit is missing, u
 
 ## Contact support
 
-Open **Support** in the [Antix Portal](https://portal.antigma.ai) when enabled:
+Open **Support** in the [Antix Console](https://portal.antigma.ai) when enabled:
 
 - **Report an issue** — for API or product failures.
 - **Feature request** — for a capability you need.

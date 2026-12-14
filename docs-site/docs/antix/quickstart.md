@@ -15,7 +15,7 @@ Antix speaks four wire protocols — OpenAI Chat Completions, OpenAI Responses, 
 
 ## Signing in
 
-The Antix portal at [https://portal.antigma.ai](https://portal.antigma.ai) is passwordless by default. Enter your email and click **Send link** — the portal emails you a magic link, and clicking it signs you in (no password or code to type). Google and GitHub OAuth are also available as one-click alternatives on the same login page.
+The Antix Console at [https://portal.antigma.ai](https://portal.antigma.ai) is passwordless by default. Enter your email and click **Send link** — the portal emails you a magic link, and clicking it signs you in (no password or code to type). Google and GitHub OAuth are also available as one-click alternatives on the same login page.
 
 ## Getting a key
 

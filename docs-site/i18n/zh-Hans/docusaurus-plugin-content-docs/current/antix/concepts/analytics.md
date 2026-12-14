@@ -6,7 +6,7 @@ sidebar_position: 6
 
 # 追踪导出与分析 {#trace-export--analytics}
 
-在 [Antix 门户](https://portal.antigma.ai)中查看账户用量，并深入分析通过[端点](/antix/concepts/endpoints)发送的请求。账户用量与端点追踪的统计范围不同。
+在 [Antix Console](https://portal.antigma.ai)中查看账户用量，并深入分析通过[端点](/antix/concepts/endpoints)发送的请求。账户用量与端点追踪的统计范围不同。
 
 ## 选择合适的视图 {#find-the-right-view}
 

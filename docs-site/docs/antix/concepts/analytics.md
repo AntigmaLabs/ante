@@ -6,7 +6,7 @@ sidebar_position: 6
 
 # Trace Export & Analytics
 
-Use the [Antix Portal](https://portal.antigma.ai) to inspect account usage and drill into requests sent through an [Endpoint](/antix/concepts/endpoints). Account usage and endpoint traces have different scopes.
+Use the [Antix Console](https://portal.antigma.ai) to inspect account usage and drill into requests sent through an [Endpoint](/antix/concepts/endpoints). Account usage and endpoint traces have different scopes.
 
 ## Find the right view
 

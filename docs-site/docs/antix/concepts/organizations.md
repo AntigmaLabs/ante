@@ -20,7 +20,7 @@ Role enforcement ensures that operations are securely gated by checking the call
 
 ## Managing members
 
-Org Admins can invite members, assign roles, and remove members directly from the Antix portal dashboard at [https://portal.antigma.ai](https://portal.antigma.ai).
+Org Admins can invite members, assign roles, and remove members directly from the Antix Console dashboard at [https://portal.antigma.ai](https://portal.antigma.ai).
 
 **Revocation**
 Removing a member from the portal archives their personal endpoints and removes their organization membership — near-instant, since the resolver cache is invalidated synchronously rather than waiting on a caching TTL.
