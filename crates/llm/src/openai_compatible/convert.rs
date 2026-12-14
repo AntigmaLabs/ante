@@ -227,7 +227,7 @@ pub(in crate::openai_compatible) fn to_open_ai_message(
             Ok(vec![OpenAIMessage::new(role, Some(OpenAIContent::Text(text.clone())))])
         }
         Content::Parts(parts) => {
-            let mut messages = Vec::new();
+            let mut tool_messages = Vec::new();
             let mut image_messages = Vec::new();
             let mut items = Vec::new();
             let mut tool_calls = Vec::new();
@@ -244,7 +244,7 @@ pub(in crate::openai_compatible) fn to_open_ai_message(
                         // APIs that require all tool responses to immediately follow the
                         // assistant message with tool_calls).
                         let conversion = tool_result_to_openai(result);
-                        messages.push(conversion.tool_message);
+                        tool_messages.push(conversion.tool_message);
                         if let Some(image_msg) = conversion.image_message {
                             image_messages.push(image_msg);
                         }
@@ -268,6 +268,13 @@ pub(in crate::openai_compatible) fn to_open_ai_message(
                 }
             }
 
+            // A message that carries tool results is sent as those results
+            // alone, their images after the last one.
+            if !tool_messages.is_empty() {
+                tool_messages.extend(image_messages);
+                return Ok(tool_messages);
+            }
+
             // OpenAI/DeepSeek require `content` or `tool_calls` on every
             // assistant message. When the only parts were Thinking blocks
             // (e.g. DeepSeek hit `finish_reason: "length"` mid-thought, or a
@@ -276,41 +283,28 @@ pub(in crate::openai_compatible) fn to_open_ai_message(
             // tool_calls must be set". Send empty text instead.
             let content = if !items.is_empty() {
                 Some(OpenAIContent::List(items))
-            } else if is_assistant && tool_calls.is_empty() && messages.is_empty() {
+            } else if is_assistant && tool_calls.is_empty() {
                 Some(OpenAIContent::Text(String::new()))
             } else {
                 None
             };
 
+            let mut msg = OpenAIMessage::new(role, content);
+            if !tool_calls.is_empty() {
+                msg.tool_calls = Some(tool_calls);
+                // DeepSeek's thinking mode answers HTTP 400 to a tool call
+                // that comes back without the field, so an empty string
+                // stands in for no reasoning.
+                if profile.requires_assistant_reasoning() {
+                    reasoning_content.get_or_insert_default();
+                }
+            }
             // Reasoning goes back as `reasoning_content` on every profile:
             // without it a chat template such as Qwen's renders an empty
             // thought for each earlier step, and the model stops reasoning.
             // A server that refuses the field (Cerebras) is not supported.
-            if tool_calls.is_empty() {
-                if messages.is_empty() {
-                    let mut msg = OpenAIMessage::new(role, content);
-                    msg.reasoning_content = reasoning_content;
-                    messages.push(msg);
-                }
-            } else if messages.is_empty() {
-                // DeepSeek's thinking mode answers HTTP 400 to a tool call
-                // that comes back without the field, so an empty string
-                // stands in for no reasoning.
-                let reasoning_content = reasoning_content
-                    .or_else(|| profile.requires_assistant_reasoning().then(String::new));
-                messages.push(OpenAIMessage::with_tool_calls(
-                    role,
-                    content,
-                    reasoning_content,
-                    tool_calls,
-                ));
-            }
-
-            // Append image user messages after all tool response messages so they
-            // don't break the tool_call_id response chain.
-            messages.extend(image_messages);
-
-            Ok(messages)
+            msg.reasoning_content = reasoning_content;
+            Ok(vec![msg])
         }
     }
 }

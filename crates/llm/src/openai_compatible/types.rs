@@ -57,21 +57,6 @@ impl OpenAIMessage {
         }
     }
 
-    pub(in crate::openai_compatible) fn with_tool_calls(
-        role: impl Into<String>,
-        content: Option<OpenAIContent>,
-        reasoning_content: Option<String>,
-        tool_calls: Vec<OpenAIToolCall>,
-    ) -> Self {
-        Self {
-            role: role.into(),
-            content,
-            reasoning_content,
-            tool_calls: Some(tool_calls),
-            tool_call_id: None,
-        }
-    }
-
     pub(in crate::openai_compatible) fn tool_response(
         tool_use_id: String,
         content: OpenAIContent,

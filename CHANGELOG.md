@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.4.8 - 2026-12-14
+
+You can rebind TUI shortcuts in `/config`. Bash commands now wait up to 60 seconds before going to the background, and an automatic compaction still finishes when its summary call fails.
+
+### Added
+- **Keyboard shortcuts** in `/config`: rebind steer, newline and the transcript toggle. Pick a key, press Enter or double-click, then press the new key. You see a preview before anything is saved. Confirmed changes go into `~/.ante/keymap.json` and take effect right away, and the hints change to match. Bindings that conflict are refused, and an invalid file shows a warning and falls back to the defaults
+
+### Changed
+- Bash commands wait up to 60 seconds by default, up from 10, before they go to the background. A command that ends with `&` starts and returns its handle right away, unless the model sets `max_wait_ms`
+- Hooks no longer get `ANTE_MESSAGE`. Read the event JSON on stdin instead: subscribe to `AgentMessage` for the full reply. Hook names and `if` filters are checked against the typed protocol events
+- If the summary call fails during an automatic compaction, the old messages are still removed and a note says no summary was written. Before, the dialog stayed over its limit and the turn could end with an error. The newest step is always kept: if it is too large, its tool results are cut to their head and tail
+- Prompt updates for verification, shell use and the message that continues a session after compaction
+- OpenRouter offers GPT-6.3 Astra, GPT-6.2 Astra Pro and GPT-6.2 Sol (standard and Pro). Gemini Argon is removed
+- The release binary is about 250 KB smaller
+
+### Fixed
+- Typing and moving the cursor stay fast after a large paste is expanded into the composer
+- An `offline.json` with two `models` fields blocks saves instead of silently dropping the first set of models
+- `/diff` can no longer open the wrong untracked file when a filename isn't valid UTF-8, and it stops reading a binary file at its first NUL byte
+- On OpenAI-compatible providers, tool results are replayed with their attachments in order, and DeepSeek keeps its empty reasoning field next to tool calls
+
+### Crates
+- Public crates published as 0.4.8: ante-protocol-shape, ante-llm, ante-sdk
+
 ## v0.4.7 - 2026-12-13
 
 Hooks run your own bash commands when session events happen. `--prompt-level` picks how much the built-in tool descriptions say. OpenAI subscription sessions reuse the prompt cache again.
