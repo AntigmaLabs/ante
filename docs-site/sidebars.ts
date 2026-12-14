@@ -89,6 +89,7 @@ const sidebars: SidebarsConfig = {
       collapsed: true,
       items: [
         'configuration/preference',
+        'configuration/keyboard-shortcuts',
         'configuration/profiles',
         'configuration/permission',
         'extend/skills',
