@@ -69,7 +69,7 @@ See [Trace Export & Analytics](/antix/concepts/analytics) for formats, limits, a
 
 ## Payment or credit still pending
 
-Use **Usage & billing** to review the existing top-up and its status. Returning from checkout, or closing its browser tab, does not establish payment or cancellation. Do not open repeated checkouts to resolve a payment that may already have succeeded.
+In Antix Console, open **Usage & billing** to review the existing top-up and its status. Returning from checkout, or closing its browser tab, does not establish payment or cancellation. Do not open repeated checkouts to resolve a payment that may already have succeeded.
 
 If a payment stays pending or under review, or the expected credit is missing, use its billing-support action when available. Include the top-up intent ID or reference, approximate time and amount, plus the displayed status. Never include card details. A billing case records a request for help — it does not approve a refund or instantly change the balance.
 

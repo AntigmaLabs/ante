@@ -19,7 +19,7 @@ Antix Console at [https://portal.antigma.ai](https://portal.antigma.ai) is passw
 
 ## Getting a key
 
-Once signed in, create a Virtual Key from your dashboard. Keys created in Antix Console start with **`sk-antix-…`**.
+Once signed in, create a Virtual Key in Antix Console. Keys created there start with **`sk-antix-…`**.
 
 Keys are stored securely; you see the plaintext exactly once at creation.
 

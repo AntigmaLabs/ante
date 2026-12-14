@@ -19,7 +19,7 @@ Antix Console（[https://portal.antigma.ai](https://portal.antigma.ai)）默认�
 
 ## 获取密钥 {#getting-a-key}
 
-登录后，从您的仪表板创建一个虚拟密钥。在 Antix Console 中创建的密钥以 **`sk-antix-…`** 开头。
+登录后，在 Antix Console 中创建一个虚拟密钥。这些密钥以 **`sk-antix-…`** 开头。
 
 密钥会被安全存储；您仅在创建时能看到一次明文。
 
