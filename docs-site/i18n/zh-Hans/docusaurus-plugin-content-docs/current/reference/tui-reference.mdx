@@ -48,6 +48,8 @@ Markdown 渲染原生支持 LaTeX 数学公式：`$...$`、`$$...$$`、`\(...\)`
 
 当智能体需要进一步明确意图或在多个设计方案间进行权衡时，会在输入框区域以交互组件形式呈现 1 到 4 个结构化的多选题。每个选项均配有详细说明，必要时还提供代码或配置预览。按 Enter 键确认选中推荐选项，方向键切换选项，按 Esc 跳过以交由智能体自行判断，点击“继续讨论”可返回正常对话输入自由文本。
 
+提问期间可按 `Ctrl+O` 查看完整记录。在全屏模式下，仍可使用 `PageUp`、`PageDown` 和鼠标滚轮滚动对话。
+
 ### 提醒 {#attention-cues}
 
 在用户设置中配置 `"attention": { "enabled": true }`，即可为完成或失败的轮次、审批提示和问题启用终端响铃与桌面通知。响铃不受焦点影响；桌面通知要求终端已报告失去焦点。参见[提醒设置与终端配置](/configuration/preference#attention-notifications)。
@@ -57,6 +59,8 @@ Ante 会自动通过 OSC 7501 向支持该协议的终端报告轮次状态，�
 在 tmux 中，状态转发取决于窗格的 `allow-passthrough` 设置。`on` 转发可见窗格的状态，`all` 也转发隐藏窗格的状态，`off` 则关闭转发。Ante 遵循现有设置。
 
 ### 全屏 Diff 代码审查视图 {#diff-view}
+
+在任意子目录中运行 `/diff`，即可查看整个仓库的改动，包括未跟踪文件。该命令使用 `PATH` 上的 Git，在首次提交之前也能运行。Git 无法读取改动时，Ante 会显示错误。
 
 当智能体提议修改文件时，Ante 会切换至全屏 Diff 视图（在终端 Alternate 备用屏幕上渲染）。您可以在批准前逐行审查变动。Diff 视图提供行号槽、全宽增删背景色块以及顶部的 `+N -M` 改动统计。对话流中已完成的编辑结果采用 32 行内联预算，按文件顺序完整保留 diff hunk，超出部分汇总显示并可通过 `Ctrl+O` 完整记录视图查看完整改动。 连续超过三行的未改动上下文仅保留首尾行，不再显示“未改动 N 行”占位行；行号仍反映真实位置。
 
@@ -131,7 +135,7 @@ TUI 根据分发给客户端的用量事件自行统计。对于 Anthropic 和 C
 恢复会话时，Ante 会：
 - 还原经过回退后保留的对话历史
 - 重新发现当前项目目录中的 Agent 和 Skills（除非会话是以 `--no-skills` 启动）
-- 保留已保存的系统提示词及提示词模式（包括 `--system-prompt`、`--append-system-prompt` 与 `--short-prompt`），并刷新工具定义
+- 保留已保存的系统提示词及提示词模式（包括 `--system-prompt`、`--append-system-prompt` 与 `--prompt-level`），并刷新工具定义
 - 在每轮之前的上下文中提供环境信息，并在[自动记忆](/extend/memory#how-it-works) 适用于已保存提示词时重新加载记忆索引
 - 保留 TUI 当前的权限模式，回退后也不例外；权限规则从当前设置重新加载，旧快照不会还原历史模式
 - 回放持久化日志中的可见事件以重建 TUI 对话视图，略过已回退的分支，没有 200 条事件上限
@@ -177,7 +181,7 @@ TUI 根据分发给客户端的用量事件自行统计。对于 Anthropic 和 C
 
 | 快捷键 | 功能 |
 |---|---|
-| `Enter` | 发送消息（在 [Bash 模式](#bash-mode) 下以 `!` 开头时直接执行 Shell 命令） |
+| `Enter` | 发送消息或运行以 `!` 开头的 [Shell 命令](#bash-mode)。轮次运行期间，输入框有内容时将消息加入队列，输入框为空时将排队消息送入当前轮次 |
 | `Alt+Enter` | 换行 |
 | `Ctrl+Enter` / `Shift+Enter` | 换行（在支持 kitty 键盘协议的终端中有效，如 kitty、Ghostty、WezTerm、iTerm2 3.5+、Alacritty 0.13+，包括全屏 TUI 模式） |
 | `Up` / `Down` | 移动光标，随后在历史提示词之间导航 |
@@ -200,6 +204,10 @@ set -s extended-keys-format csi-u
 
 终端支持转发修饰键时，`Ctrl+Enter` 和 `Shift+Enter` 都可在 tmux 中换行。关闭全屏弹窗后（包括 zellij 中），Ante 会恢复键盘报告模式；`Alt+Enter` 可作为备用。
 
+**粘贴较长的文本**
+
+默认情况下，Ante 会将至少 5 行或 300 个字符的文本粘贴折叠为占位符，例如 `[Pasted text #1 +5 lines]`。发送消息时仍会发送完整文本。若要在输入框中直接查看或编辑，请在 `/config` 中启用 **Expand pasted text**，或将用户设置中的 `expand_pasted_text` 设为 `true`。
+
 ### 单行编辑快捷键 {#line-editing}
 
 输入框支持标准 Readline 编辑与多级撤销/重做：
@@ -211,6 +219,7 @@ set -s extended-keys-format csi-u
 | `Alt+B` / `Ctrl+←` | 向前移动一个单词 |
 | `Alt+F` / `Ctrl+→` | 向后移动一个单词 |
 | `Ctrl+W` / `Alt+Backspace` | 删除光标前的一个单词 |
+| `Ctrl+Backspace` | 在支持 Kitty 键盘协议的终端中，删除输入框或拒绝反馈中光标前的一个单词 |
 | `Alt+D` | 删除光标后的一个单词 |
 | `Ctrl+D` | 删除光标所在位置的字符 |
 | `Ctrl+K` | 剪切从光标处到行尾的内容 |
@@ -308,7 +317,7 @@ Bash 模式在本地直接执行，无需权限审批 —— 输入 `!` 即代�
 
 ## 动态思考状态语 {#spinner-thinking-phrase}
 
-在输入较长提示词时，Ante 会在后台预生成与任务相关的简短状态语作为加载动画的标签，替代默认的固定 `Running…` 标签。与提示词建议类似，它在关键路径之外尽力生成，并自动过滤掉具有破坏性或警告色彩的词汇。默认开启；可在 `~/.ante/settings.json` 中配置 `"ambient_thinking_phrase": false` 关闭。
+输入较长的提示词时，Ante 会为加载动画预测一句与任务相关的短语。若没有预测短语，加载动画会使用五个内置标签之一。可在 `~/.ante/settings.json` 中设置 `"ambient_thinking_phrase": false` 关闭预测。
 
 ## 加载状态技巧提示 {#spinner-tips}
 

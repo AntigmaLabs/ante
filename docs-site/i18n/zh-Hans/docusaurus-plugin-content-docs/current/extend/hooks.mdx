@@ -1,0 +1,60 @@
+---
+title: 钩子
+description: 在 Ante 会话事件发生时运行本地命令。
+---
+
+会话事件发生时，钩子会运行您配置的 Bash 命令。您可以用它记录事件，或在轮次结束、需要您处理时通知其他程序。自 v0.4.7 起，TUI、无头模式和 `ante serve` 均支持钩子。
+
+## 记录轮次结束事件 {#record-when-a-turn-finishes}
+
+创建 `~/.ante/hooks.json`，写入以下事件映射。
+
+```json title="~/.ante/hooks.json"
+{
+  "TurnEnd": "printf '%s\\n' \"$ANTE_EVENT\" >> \"$HOME/.ante-turns.log\""
+}
+```
+
+重启 Ante 并发送一条提示词。轮次结束后，运行 `tail -n 5 ~/.ante-turns.log` 查看结果，例如 `TurnEnd.Completed`。轮次中断或失败时也会运行该命令。
+
+## 仅在出错时运行钩子 {#run-a-hook-only-on-errors}
+
+将 `TurnEnd` 条目替换为匹配 `Error` 状态的规则。此示例将完整事件以 JSON 形式追加到本地文件。
+
+```json title="~/.ante/hooks.json"
+{
+  "TurnEnd": {
+    "if": { ".status": "Error" },
+    "run": "cat >> \"$HOME/.ante-turn-errors.jsonl\""
+  }
+}
+```
+
+事件键区分大小写。请使用 `TurnEnd` 等事件名，或用 `*` 匹配所有可观察事件。每个键接受一条命令字符串、一个规则对象，或由字符串和规则对象组成的列表。规则中的 `run` 接受一条命令字符串或字符串列表。
+
+`if` 可检查下表中对应事件的字段。填写一个类型，或填写列表以匹配其中任一类型。需要进一步筛选时，可在命令中读取事件。
+
+| 事件 | 字段 | 类型 |
+| --- | --- | --- |
+| `TurnEnd` | `.status` | `Completed`、`Interrupted`、`Error` |
+| `TurnPause` | `.reason` | `Approval`、`Question` |
+| `ToolEnd` | `.status` | `Completed`、`Cancelled`、`Denied`、`Failed` |
+| `SessionEnd` | `.reason` | `Replaced`、`Shutdown` |
+
+钩子可匹配 `SessionStart`、`UserInput`、`AgentMessage` 和 `ToolStart` 等实时事件。流式增量、进度更新和恢复时回放的历史事件会被跳过。事件名与载荷结构见[协议事件](/reference/protocol-reference#events-daemon--client)。
+
+## 配置与输入 {#configuration-and-input}
+
+同一 Ante 主目录下的配置方案共用 `hooks.json`。如需为单个配置方案设置钩子，请在对应的用户设置文件中将事件映射放在 `"hooks"` 下。用户设置中的事件键会完整替换 `hooks.json` 中的同名条目。项目配置中的 `hooks` 会被忽略，并显示提示。修改钩子后请重启 Ante。
+
+命令通过 `bash -c` 在会话工作目录内执行，并继承 Ante 的环境。标准输入接收一条以换行结尾的 JSON 格式[协议事件](/reference/protocol-reference#events-daemon--client)，另外还会收到下列环境变量。
+
+| 变量 | 值 |
+| --- | --- |
+| `ANTE_EVENT` | 事件名。事件带有类型时会追加类型，例如 `TurnEnd.Error` |
+| `ANTE_MESSAGE` | 事件的简短首行（如有），例如成功时的最后一条回复或失败时的错误摘要 |
+| `ANTE_SESSION_ID` | 会话启动后的会话 ID |
+
+钩子在后台运行。同一命令按顺序处理事件，不同命令可以并行。即使多条规则都匹配，同一命令对每个事件也只运行一次。Ante 会丢弃标准输出，并终止运行超过 60 秒的命令。进程退出时，Ante 最多等待两秒，让排队和正在运行的钩子完成。
+
+Ante 会在会话启动时报告无效条目，并在连接仍打开时显示每条命令的首次失败。后续失败可在本地日志中查看。遥测按事件和结果统计运行次数。命令及其输出仅保留在本地，遥测和 `ante rage` 诊断包均省略这些内容。

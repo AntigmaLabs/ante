@@ -7,7 +7,7 @@ Ante keeps project memory across conversations so you can carry useful feedback,
 
 ## How it works
 
-Each project has a memory directory at `~/.ante/projects/<project-id>/memory/`, where `<project-id>` is a sanitized form of the project's absolute path. `MEMORY.md` is the index: Ante reads it when a session starts or resumes and includes it in the context before the conversation. The system prompt holds the general memory instructions; the project directory and index travel in a separate reminder prepared at each turn's start.
+Each project has a memory directory at `~/.ante/projects/<project-id>/memory/`, where `<project-id>` is a sanitized form of the project's absolute path. Ante reads the `MEMORY.md` index when a session starts or resumes, and reads it again when compaction reaches the stage that summarizes older context. The model receives the current index in a reminder before the conversation, along with the memory directory.
 
 Auto-memory is enabled by default in the interactive TUI and disabled by default in headless `-p` runs. Use `--enable-auto-memory` to opt a headless run into memory, or `--disable-auto-memory` to turn it off for a TUI session. To make either choice persistent, set `auto_memory` in [`settings.json`](/configuration/preference#settings-file).
 
@@ -23,7 +23,7 @@ As the agent works on your project, it:
 
 ### MEMORY.md
 
-The main memory index is included up to a cap of 200 lines or 25 KB, whichever comes first (a truncation note is appended when it overflows). Keep one short pointer per memory and put details in topic files:
+Ante loads the beginning of `MEMORY.md` in whole lines, up to 200 lines or 25 KiB. With a smaller model context window, the byte budget can be lower. Ante reports how many lines it loaded when the index is cut short. If the file cannot be read, the model is told about the error and asked to preserve it. Put the most important pointers first and keep details in topic files.
 
 ```markdown title="MEMORY.md"
 # Project memory
@@ -39,7 +39,7 @@ For detailed notes, create separate files and reference them from `MEMORY.md`:
 
 ```
 memory/
-├── MEMORY.md             # Index (auto-loaded, max 200 lines or 25 KB)
+├── MEMORY.md             # Index (Ante loads the opening lines)
 ├── review-feedback.md    # Confirmed working preferences
 ├── release-context.md    # Decision context not recorded in the repo
 └── service-ownership.md  # Pointer to an external source of truth
@@ -77,7 +77,7 @@ The agent deliberately **does not** save secrets, in-progress task state, or any
 
 The memory system follows these principles:
 
-- **Concise** — `MEMORY.md` is truncated after 200 lines, so keep it focused
+- **Concise** — keep one short line per topic and order entries by importance
 - **Semantic** — Organize by topic, not chronologically
 - **Accurate** — Update or remove outdated information
 - **Actionable** — Record what worked, what didn't, and why
@@ -92,4 +92,4 @@ Memory is scoped to each project directory. Different projects have independent 
 
 ## Manual editing
 
-You can edit memory files directly — they are plain markdown. The agent can also update them using the `Write` and `Edit` tools during a session. The index is read from disk at session start or resume, not on every turn. To use an external edit in an already open conversation, ask the agent to read the changed file or resume the session to reload the index.
+You can edit the Markdown files directly or ask the agent to update them. To use an edit in an open conversation right away, ask the agent to read the changed file. Ante refreshes the index at the next compaction that reaches summarization, or when you resume the session.

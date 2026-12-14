@@ -95,6 +95,7 @@ const sidebars: SidebarsConfig = {
         'extend/skills',
         'extend/subagents',
         'extend/mcp',
+        'extend/hooks',
         'extend/agents-md',
       ],
     },

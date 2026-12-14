@@ -1,0 +1,60 @@
+---
+title: Hooks
+description: Run a local command when an Ante session event occurs.
+---
+
+Hooks run your Bash commands when session events occur. Use them to record events or notify another program when a turn finishes or needs your attention. Hooks are available in v0.4.7 and later in the TUI, headless mode, and `ante serve`.
+
+## Record when a turn finishes
+
+Create `~/.ante/hooks.json` with this event map.
+
+```json title="~/.ante/hooks.json"
+{
+  "TurnEnd": "printf '%s\\n' \"$ANTE_EVENT\" >> \"$HOME/.ante-turns.log\""
+}
+```
+
+Restart Ante and send a prompt. When the turn finishes, run `tail -n 5 ~/.ante-turns.log` to see its outcome, such as `TurnEnd.Completed`. The command runs for interrupted and failed turns too.
+
+## Run a hook only on errors
+
+Replace the `TurnEnd` entry with a rule that matches the `Error` status. This example appends the full event as JSON to a local file.
+
+```json title="~/.ante/hooks.json"
+{
+  "TurnEnd": {
+    "if": { ".status": "Error" },
+    "run": "cat >> \"$HOME/.ante-turn-errors.jsonl\""
+  }
+}
+```
+
+An event key is case-sensitive. Use the event name, such as `TurnEnd`, or `*` for all observable events. Each key accepts one command string, one rule object, or a list of strings and rule objects. A rule's `run` accepts a string or a list of strings.
+
+Use `if` with one of the fields below. The value can be a single kind or a list that matches any of its kinds. For more specific checks, read the event in your command.
+
+| Event | Field | Kinds |
+| --- | --- | --- |
+| `TurnEnd` | `.status` | `Completed`, `Interrupted`, `Error` |
+| `TurnPause` | `.reason` | `Approval`, `Question` |
+| `ToolEnd` | `.status` | `Completed`, `Cancelled`, `Denied`, `Failed` |
+| `SessionEnd` | `.reason` | `Replaced`, `Shutdown` |
+
+Hooks can match live events such as `SessionStart`, `UserInput`, `AgentMessage`, and `ToolStart`. Streaming deltas, progress updates, and history replay on resume are skipped. See the [protocol events](/reference/protocol-reference#events-daemon--client) for event names and payloads.
+
+## Configuration and input
+
+`hooks.json` is shared by profiles in the same Ante home. To set hooks for a single profile, add the event map under `"hooks"` in its user settings file. A key in that file replaces the entire entry for the same key in `hooks.json`. Project `hooks` settings are ignored with a notice. Restart Ante after changing hooks.
+
+Commands run as `bash -c` in the session's working directory with Ante's environment. They receive one newline-terminated [protocol event](/reference/protocol-reference#events-daemon--client) on stdin and these variables.
+
+| Variable | Value |
+| --- | --- |
+| `ANTE_EVENT` | Event name, with the kind appended where applicable, such as `TurnEnd.Error` |
+| `ANTE_MESSAGE` | A short first line when the event has one, such as the last reply on completion or the error headline on failure |
+| `ANTE_SESSION_ID` | The session ID after the session starts |
+
+Hooks run in the background. Each command handles events in order, different commands can run concurrently, and the same command runs once per event even if several rules match. Ante discards stdout. It terminates a run after 60 seconds and gives queued and running hooks up to two seconds to finish at process exit.
+
+Ante reports invalid entries at session start and shows a command's first failure while the connection is open. Check the local logs for later failures. Telemetry counts runs by event and outcome. The command and its output stay out of telemetry and `ante rage` bundles.

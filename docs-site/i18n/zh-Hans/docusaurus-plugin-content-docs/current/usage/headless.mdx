@@ -36,6 +36,8 @@ echo "function add(a, b) { return a + b }" | ante -p "add TypeScript types"
 
 当同时提供标准输入与提示词参数时，两者会自动拼接（先拼接 stdin 内容，后拼接提示词）。
 
+Ante 会等到标准输入关闭后再启动。如果脚本或 CI 运行器一直保持标准输入打开，且您只想使用提示词参数，请运行 `ante -p "review this repo" < /dev/null`。
+
 重定向标准输出仅适用于无头模式。在未提供提示词的情况下直接运行 `ante > out.txt` 会被拒绝启动，因为 TUI 需要将界面绘制到 stdout 并在启动时探测游标位置。请传入提示词或通过管道输入以捕获输出到文件。
 
 ## 命令行参数参考（CLI reference） {#cli-reference}
@@ -57,20 +59,23 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `--system-prompt <PROMPT>` | 完全替换默认的系统提示词（与 `--system-prompt-file` 互斥） |
 | `--system-prompt-file <PATH>` | 从 UTF-8 文本文件中读取系统提示词替换内容（与 `--system-prompt` 互斥） |
 | `--append-system-prompt <TEXT>` | 向系统提示词末尾追加额外内容 |
-| `--short-prompt` | 使用更短的内置工具描述；系统指令已经精简，保持不变 |
+| `--prompt-level <LEVEL>` | 为全新会话选择内置工具描述级别 `full`、`short` 或 `min`。`--short-prompt` 和 `--min-prompt` 是简写 |
 | `--skills` / `--no-skills` | 加载或跳过技能发现（覆盖 `skills` 配置）；使用 `--no-skills` 时不会加载或声明任何技能 |
 | `--include-skills <SKILLS>` | 为本次运行添加精确匹配的技能名称，并替换 `include_skills` 设置。可传入逗号分隔值或重复使用参数 |
 | `--exclude-skills <SKILLS>` | 从本次运行移除精确匹配的技能名称，并替换 `exclude_skills` 设置。可传入逗号分隔值或重复使用参数；排除优先 |
 | `--enable-auto-memory` / `--disable-auto-memory` | 启用或禁用[自动记忆](/extend/memory)（覆盖 `auto_memory` 设置，无头模式默认关闭） |
 | `--tools <TOOLS>` | 用这些工具精确替换默认工具集。传入逗号分隔的值或重复使用参数；空格分隔列表会报错。旧参数名 `--allowed-tools` 已移除 |
-| `--include-tools <TOOLS>` | 在默认工具集或 `--tools` 基础集之上添加工具。传入逗号分隔的值或重复使用参数 |
-| `--exclude-tools <TOOLS>` | 在 `--tools` 与 `--include-tools` 处理后移除工具。传入逗号分隔的值或重复使用参数；已弃用的别名 `--disallowed-tools` 仍可使用 |
+| `--include-tools <TOOLS>` | 在默认工具集或 `--tools` 基础集之上添加工具。传入逗号分隔的值或重复使用参数。覆盖本次运行对应的设置列表。 |
+| `--exclude-tools <TOOLS>` | 在 `--tools` 与 `--include-tools` 处理后移除工具。传入逗号分隔的值或重复使用参数；已弃用的别名 `--disallowed-tools` 仍可使用。覆盖本次运行对应的设置列表。 |
 | `-r`, `--resume <SESSION_ID>` | 根据会话 ID 恢复之前保存的历史会话 |
 | `--session-save` / `--no-session-save` | 保存或跳过会话持久化（覆盖 `session_save` 设置）。使用 `--no-session-save` 时不写入记录快照；与 `--resume` 互斥 |
 | `--check` | 在主任务完成后自动执行一轮自我验证检查 |
+| `--max-steps-per-turn <N>` | 限制智能体每轮的回复步骤数。每一轮都会重新计数，包括 `--check` 验证轮次。适用于新建与恢复的会话 |
 | `--offline-model [MODEL]` | 通过 llama.cpp 运行[离线模型](/local/offline)：可传模型 ID、GGUF 路径或文件名，或 Hugging Face 上的 GGUF 文件。省略值时使用已保存的模型。引擎和模型缺失时会自动安装和下载。与 `--model`、`--provider` 互斥 |
 
 无头模式恢复会话时保留已保存的系统提示词及提示词模式；提示词参数只作用于全新会话。模型调用与 TUI 共用流式传输及空闲超时，即使选定输出格式只显示完整消息也是如此。
+
+上限按智能体的回复步骤计数。在最后一步给出最终回复时，该轮会正常结束。最后一次回复请求的工具调用仍会在轮次结束前接受会话权限检查。
 
 ## 输出格式（Output formats） {#output-formats}
 

@@ -32,6 +32,7 @@ Ante 将配置与状态持久化保存在本地文件系统中。本页面为 An
 | `~/.ante/llama.cpp/` | 托管的 llama.cpp 运行时安装目录 |
 | `~/.ante/offline.json` | [离线模式](/local/offline#configuration-reference)设置，所有 Profile 共用；`settings.json` 中的 `offline` 键优先 |
 | `~/.ante/mcp.json` | `mcpServers` 格式的 [MCP 服务器](/extend/mcp)，所有 Profile 共用；Ante 只读取该文件 |
+| `~/.ante/hooks.json` | 共用的[观察钩子](/extend/hooks)事件映射，Ante 只读。当前用户设置可按事件键覆盖条目 |
 | `~/.ante/channels.json` | Slack 与 Discord 机器人网关配置 |
 | `~/.ante/versions.json` | 缓存的版本更新检查与发布说明状态 |
 | `~/.ante/user_input_history.jsonl` | TUI 历史输入提示词记录 |

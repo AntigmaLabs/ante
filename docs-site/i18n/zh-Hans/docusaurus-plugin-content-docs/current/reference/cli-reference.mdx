@@ -49,7 +49,8 @@ TUI 要求 stdout 连接到系统终端。若重定向或通过管道输出（�
 | `--system-prompt <PROMPT>` | 完全替换默认的系统提示词。与 `--system-prompt-file` 互斥。持久化默认值请配置 `system_prompt` [设置](/configuration/preference)。 |
 | `--system-prompt-file <PATH>` | 从 UTF-8 文件中读取替换的系统提示词。与 `--system-prompt` 互斥。 |
 | `--append-system-prompt <TEXT>` | 向默认系统提示词末尾追加内容。持久化默认值请配置 `append_system_prompt` [设置](/configuration/preference)。 |
-| `--short-prompt` | 本次运行使用更短的内置工具描述；系统指令已经精简，保持不变。持久化请配置 `short_prompt` [设置](/configuration/preference)。 |
+| `--prompt-level <LEVEL>` | 为全新会话设置内置工具描述的级别，可选 `full`、`short` 或 `min`。系统指令保持不变。用 [`prompt_level` 设置](/configuration/preference#settings-file) 保存默认值。 |
+| `--short-prompt` / `--min-prompt` | 分别是 `--prompt-level short` 和 `--prompt-level min` 的简写。请只使用一个级别参数。 |
 | `--skills` | 强制加载技能系统，覆盖配置项。与 `--no-skills` 互斥。 |
 | `--no-skills` | 跳过技能发现，覆盖配置项。不会向模型声明技能，也不提供斜杠命令。 |
 | `--include-skills <SKILLS>` | 为本次会话添加精确匹配的技能名称，并替换 `include_skills` 设置。可传入逗号分隔值或重复使用参数；`--no-skills` 或 `"skills": false` 生效时不会重新启用技能。 |
@@ -57,12 +58,13 @@ TUI 要求 stdout 连接到系统终端。若重定向或通过管道输出（�
 | `--enable-auto-memory` | 强制启用自动记忆，覆盖配置项。与 `--disable-auto-memory` 互斥。 |
 | `--disable-auto-memory` | 强制禁用自动记忆，覆盖配置项。与 `--enable-auto-memory` 互斥。 |
 | `--tools <TOOLS>` | 用这些工具精确替换默认工具集。每次传入逗号分隔的值，也可重复使用参数；空格分隔列表会报错。覆盖 `tools` 配置。旧参数名 `--allowed-tools` 已移除。 |
-| `--include-tools <TOOLS>` | 在默认工具集或 `--tools` 基础集之上添加工具。每次传入逗号分隔的值，也可重复使用参数。 |
-| `--exclude-tools <TOOLS>` | 在 `--tools` 与 `--include-tools` 处理后移除工具。每次传入逗号分隔的值，也可重复使用参数。已弃用的别名 `--disallowed-tools` 仍可使用。 |
+| `--include-tools <TOOLS>` | 在默认工具集或 `--tools` 基础集之上添加工具。每次传入逗号分隔的值，也可重复使用参数。覆盖本次运行对应的设置列表。 |
+| `--exclude-tools <TOOLS>` | 在 `--tools` 与 `--include-tools` 处理后移除工具。每次传入逗号分隔的值，也可重复使用参数。已弃用的别名 `--disallowed-tools` 仍可使用。覆盖本次运行对应的设置列表。 |
 | `--output-format <FORMAT>` | 无头模式输出格式：`json`、`human` 或 `minimal`（默认）。 |
 | `-p`, `--prompt <PROMPT>` | 无头模式下执行的任务提示词。支持标准输入管道。 |
 | `--draft <TEXT>` | 启动交互式 TUI 时，将文字放入输入框供编辑，不自动发送。可搭配 `--resume <SESSION_ID>`；与 `-p` / `--prompt` 互斥。 |
 | `--check` | 在无头任务完成后自动执行一轮自我验证检查。 |
+| `--max-steps-per-turn <N>` | 限制智能体每轮的回复步骤数。达到上限后若还需再次调用，该轮次会以错误结束。每轮重新计数，包括 `--check` 验证轮次。适用于 TUI 和无头模式的新建与恢复会话。默认上限为 1,000。子智能体取父会话上限与 500 中的较小值。 |
 | `-r`, `--resume [SESSION_ID]` | 按 ID 恢复会话；省略 ID 时直接打开当前目录的交互式会话选择器。无头模式必须提供 ID。 |
 | `--session-save` | 保存会话记录与可恢复快照，覆盖配置项。与 `--no-session-save` 互斥。 |
 | `--no-session-save` | 不保存会话记录与快照，覆盖配置项。与 `--resume` 互斥。 |
@@ -85,7 +87,7 @@ ante --resume ses_01ARZ3NDEKTSV4RRFFQ69G5FAV -p "now add tests"
 ante -p "summarize this repo" --enable-auto-memory
 ```
 
-恢复会话时，已保存的系统提示词和提示词模式优先于 `--system-prompt`、`--system-prompt-file`、`--append-system-prompt` 与 `--short-prompt`。这些参数只作用于本次启动中的全新会话，包括稍后通过 `/clear` 创建的会话。
+恢复会话时会载入已保存的系统提示词和提示词级别。启动参数 `--system-prompt`、`--system-prompt-file`、`--append-system-prompt`、`--prompt-level` 及其简写均作用于全新会话，包括用 `/clear` 创建的会话。
 
 自 v0.3.1 起，`--resume` 也会应用 `--tools`、`--include-tools` 和 `--exclude-tools`。省略 `--tools` 时，基础集合来自当前 `tools` 设置或默认工具集，不会从已保存的对话中恢复。示例请参阅[恢复无头会话](/usage/headless#resuming-a-session)。
 
@@ -266,7 +268,7 @@ ante update [OPTIONS] [CHANNEL]
 | 参数标识 | 说明 |
 |---|---|
 | `--channel <CHANNEL>` | 更新追踪的发布通道。等同于位置参数形式。 |
-| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.4.2` 或 `0.4.2`）。与通道参数互斥。 |
+| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.4.7` 或 `0.4.7`）。与通道参数互斥。 |
 | `-h`, `--help` | 打印帮助信息。 |
 
 ### 使用示例 {#ante-update-examples}
@@ -275,7 +277,7 @@ ante update [OPTIONS] [CHANNEL]
 ante update
 ante update nightly
 ante update --channel stable
-ante update --version v0.4.2
+ante update --version v0.4.7
 ```
 
 通过 Homebrew 安装（`brew install antigmalabs/tap/ante`）时，更新通过 `brew upgrade antigmalabs/tap/ante` 完成，仅跟踪 `stable`，并拒绝 `--version` 及其他通道。

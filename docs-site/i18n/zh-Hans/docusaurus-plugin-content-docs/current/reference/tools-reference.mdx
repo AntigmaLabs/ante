@@ -10,7 +10,7 @@ description: "Ante 会话中可供智能体调用的完整工具集及权限说�
 
 ### Read {#read}
 
-读取文本文件、图片和 PDF。长行内容完整返回而不截断。
+读取文本文件、图片和 PDF。长行内容完整返回而不截断。 读取文本文件时，`limit: 0` 与省略 `limit` 使用相同的范围。
 
 PDF 在客户端本地完成页面渲染与内嵌文本提取，无需网络往返，且支持按页码范围限制读取，以便大文档分块阅读。
 
@@ -63,6 +63,16 @@ Grep 会在页脚报告无法读取、解码、打开或过大的文件。与 Gl
 受跟踪的后台任务完成时，客户端会收到关联原始工具调用的 [`TaskEnd`](/reference/protocol-reference#taskend) 事件；TUI 会原地更新该调用的任务状态。
 
 针对交互式程序和持久 Shell，智能体通过内置的 `tmux` 技能在常规 Bash 调用中驱动命名 tmux 会话（`ante-*`）—— 发送的每个击键均经过正常的 Bash 权限检查。可通过 [`/term <name>`](/usage/tui#terminal-sessions) 随时查看或在会话中键入内容。
+
+#### 选择 Shell {#ante-bash}
+
+Bash 工具默认使用 `PATH` 上的 `bash` 执行 `bash -lc <command>`。要改用其他程序，请在启动 Ante 前设置 `ANTE_BASH`。Ante 按 Shell 引号规则拆分该值，再将待执行的命令作为最后一个参数追加。
+
+```bash
+ANTE_BASH='nix develop -c bash -lc' ante
+```
+
+同一进程中的所有会话与子智能体共用此设置。指定的程序应转发标准输出、标准错误和退出码，并一直运行到命令结束。启动前，Ante 仍会对工具提交的原始命令进行权限检查。如果 `ANTE_BASH` 为空或指定的程序无法启动，工具会报告错误。取消设置后即可恢复 `bash -lc`。交互式 [Bash 模式](/reference/tui-reference#bash-mode)（`!cmd`）仍使用 `$SHELL`。
 
 ## 内置核心工具 {#builtin}
 

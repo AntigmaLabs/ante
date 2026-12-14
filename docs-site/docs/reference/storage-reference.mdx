@@ -31,6 +31,7 @@ Ante persists configuration and state on the local filesystem. This page is a re
 | `~/.ante/llama.cpp/` | Managed llama.cpp installation |
 | `~/.ante/offline.json` | [Offline mode](/local/offline#configuration-reference) settings, shared by every profile; an `offline` key in `settings.json` wins |
 | `~/.ante/mcp.json` | [MCP servers](/extend/mcp) in the `mcpServers` format, shared by every profile; Ante only reads it |
+| `~/.ante/hooks.json` | Shared [observer hooks](/extend/hooks) in a read-only event map. The selected user settings file can override entries by event key |
 | `~/.ante/channels.json` | Slack and Discord gateway configuration |
 | `~/.ante/versions.json` | Cached update check and release-note state |
 | `~/.ante/user_input_history.jsonl` | TUI prompt history |

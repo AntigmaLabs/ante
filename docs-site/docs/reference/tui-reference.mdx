@@ -50,6 +50,8 @@ Press `Tab` to preview the proposed diff or request details before deciding.
 
 When the agent needs clarification or your input on a design decision, it presents one to four structured multiple-choice questions in place of the composer. Each question displays option descriptions and optional visual previews. Enter selects the recommended option, arrow keys move between choices, Esc skips so the model proceeds on its own judgment, and "Chat about this" returns to conversation for free-form discussion.
 
+While a question is open, press `Ctrl+O` to read the transcript. In fullscreen mode, `PageUp`, `PageDown`, and the mouse wheel still scroll the conversation.
+
 ### Attention cues
 
 Opt in to a terminal bell and desktop notifications for completed or failed turns, approval prompts, and questions with `"attention": { "enabled": true }` in your user settings. The bell works regardless of focus; desktop notifications require the terminal to report that it is unfocused. See [Attention settings and terminal setup](/configuration/preference#attention-notifications).
@@ -59,6 +61,8 @@ Ante automatically reports turn activity through OSC 7501 to supporting terminal
 Inside tmux, `allow-passthrough` controls which reports reach the outer terminal. Use `on` for visible panes or `all` to include hidden panes. With `off`, tmux blocks the reports. Ante respects the pane’s existing setting.
 
 ### Diff view
+
+Run `/diff` from any subdirectory to review changes across the repository, including untracked files. It uses Git from your `PATH` and works before the first commit. If Git can't read the changes, Ante shows the error.
 
 When the agent proposes file edits, Ante switches to a fullscreen diff view on an alternate screen. You can review the exact changes before approving. Diff views use numbered gutters, full-width added/removed bands, and `+N -M` change counts in their headers. Completed edit results in the conversation view use a 32-row inline budget that preserves complete diff hunks in file order, with remaining changes summarized and accessible in full via `Ctrl+O`. Runs of more than three unchanged context lines keep only their first and last lines, without an “unchanged lines” placeholder; line numbers still reflect their original positions.
 
@@ -133,7 +137,7 @@ Ante persists sessions to disk when session saving is enabled (the default). Use
 On resume, Ante:
 - Restores the conversation history remaining after any rewinds
 - Re-discovers agents and skills in the project directory (unless the session was started with `--no-skills`)
-- Preserves the saved system prompts and prompt mode (including `--system-prompt`, `--append-system-prompt`, and `--short-prompt`) while refreshing tool definitions
+- Preserves the saved system prompts and prompt mode (including `--system-prompt`, `--append-system-prompt`, and `--prompt-level`) while refreshing tool definitions
 - Supplies environment details in the context before each turn and reloads the memory index when [auto-memory](/extend/memory#how-it-works) applies to the saved prompts
 - Keeps the TUI's current permission mode, including after a rewind, and reloads permission rules from current settings; old snapshots do not restore a saved mode
 - Replays visible events from the persisted log to rebuild the conversation view, omitting rewound branches with no 200-event cap
@@ -219,6 +223,7 @@ The composer supports readline-style editing with multi-step undo/redo:
 | `Alt+B` / `Ctrl+←` | Move to previous word |
 | `Alt+F` / `Ctrl+→` | Move to next word |
 | `Ctrl+W` / `Alt+Backspace` | Delete the previous word |
+| `Ctrl+Backspace` | Delete the previous word in the composer or rejection feedback, in terminals that support the Kitty keyboard protocol |
 | `Alt+D` | Delete the next word |
 | `Ctrl+D` | Delete the character under the cursor |
 | `Ctrl+K` | Kill (cut) from the cursor to end of line |
@@ -316,7 +321,7 @@ The prediction is generated off the critical path on the cheapest available mode
 
 ## Spinner thinking phrase
 
-While you type a longer prompt, Ante predicts a short, task-specific phrase and uses it as the spinner label for that turn instead of the stable default `Running…` label. Like the next-prompt suggestion, it runs best-effort on the cheapest model off the critical path, and alarming or destructive words are filtered out of the phrase. On by default; disable with `"ambient_thinking_phrase": false` in `~/.ante/settings.json`.
+While you type a longer prompt, Ante predicts a short, task-specific phrase for the spinner. If there is no predicted phrase, the spinner uses one of five built-in labels. You can turn off predictions with `"ambient_thinking_phrase": false` in `~/.ante/settings.json`.
 
 ## Spinner tips
 

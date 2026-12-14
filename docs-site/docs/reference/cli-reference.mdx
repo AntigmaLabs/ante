@@ -57,7 +57,8 @@ The TUI needs stdout attached to a terminal. Redirecting or piping it (`ante > l
 | `--system-prompt <PROMPT>` | Replace the default system prompt entirely. Conflicts with `--system-prompt-file`. Persist a default with the `system_prompt` [setting](/configuration/preference). |
 | `--system-prompt-file <PATH>` | Read the replacement system prompt from a UTF-8 file. Conflicts with `--system-prompt`. |
 | `--append-system-prompt <TEXT>` | Append content to the default system prompt. Persist a default with the `append_system_prompt` [setting](/configuration/preference). |
-| `--short-prompt` | Use shorter built-in tool descriptions for this run; the system instructions are already compact and stay the same. Persist the default with the `short_prompt` [setting](/configuration/preference). |
+| `--prompt-level <LEVEL>` | Set built-in tool description detail to `full`, `short`, or `min` for fresh sessions. System instructions stay the same. Use the [`prompt_level` setting](/configuration/preference#settings-file) to persist a default. |
+| `--short-prompt` / `--min-prompt` | Shorthand for `--prompt-level short` or `--prompt-level min`. Choose one prompt-level flag. |
 | `--skills` | Load skills for this run, overriding the `skills` setting. Conflicts with `--no-skills`. |
 | `--no-skills` | Skip skill discovery for this run, overriding the `skills` setting. No skills are advertised to the model or available as slash commands. |
 | `--include-skills <SKILLS>` | Add exact skill names to this session, replacing the `include_skills` setting. Pass a comma-separated value or repeat the flag. Does not re-enable skills when `--no-skills` or `"skills": false` is active. |
@@ -65,13 +66,13 @@ The TUI needs stdout attached to a terminal. Redirecting or piping it (`ante > l
 | `--enable-auto-memory` | Enable auto-memory for this run, overriding the `auto_memory` setting. Conflicts with `--disable-auto-memory`. |
 | `--disable-auto-memory` | Disable auto-memory for this run, overriding the `auto_memory` setting. Conflicts with `--enable-auto-memory`. |
 | `--tools <TOOLS>` | Replace the default tool set with exactly these tools. Pass a comma-separated value or repeat the flag; a space-separated list is rejected. Overrides the `tools` setting. The old `--allowed-tools` name has been removed. |
-| `--include-tools <TOOLS>` | Add tools on top of the default set, or on top of the `--tools` base set. Pass a comma-separated value or repeat the flag. |
-| `--exclude-tools <TOOLS>` | Remove tools after `--tools` and `--include-tools` are applied. Pass a comma-separated value or repeat the flag. The deprecated `--disallowed-tools` alias remains accepted. |
+| `--include-tools <TOOLS>` | Add tools on top of the default set, or on top of the `--tools` base set. Pass a comma-separated value or repeat the flag. Replaces the matching setting for this run. |
+| `--exclude-tools <TOOLS>` | Remove tools after `--tools` and `--include-tools` are applied. Pass a comma-separated value or repeat the flag. The deprecated `--disallowed-tools` alias remains accepted. Replaces the matching setting for this run. |
 | `--output-format <FORMAT>` | Headless output format: `json`, `human`, or `minimal`. Defaults to `minimal`. |
 | `-p`, `--prompt <PROMPT>` | Prompt to run in headless mode. Also supports stdin when piped. |
 | `--draft <TEXT>` | Start the interactive TUI with editable text in the composer, without sending it. Works with `--resume <SESSION_ID>`; conflicts with `-p` / `--prompt`. |
 | `--check` | Run a verification pass after the headless task completes. |
-| `--max-steps-per-turn <N>` | Cap the steps one turn may take; a turn that needs more ends with an error. One step is one model call and the tools it runs. Every turn starts its count again, a `--check` turn included. Applies to fresh runs and resumes, headless and TUI. |
+| `--max-steps-per-turn <N>` | Cap the agent’s response steps per turn. A turn that needs another call after reaching the cap ends with an error. Each turn starts a new count, including a `--check` turn. Applies to fresh and resumed sessions in the TUI and headless mode. The default is 1,000. A subagent uses the lower of the parent’s cap and 500. |
 | `-r`, `--resume [SESSION_ID]` | Resume by ID, or omit the ID to open the interactive session picker for the current directory. Headless runs require an ID. |
 | `--session-save` | Save the session transcript and resumable snapshot, overriding the `session_save` setting. Conflicts with `--no-session-save`. |
 | `--no-session-save` | Do not save the session transcript or resumable snapshot, overriding the `session_save` setting. Conflicts with `--resume`. |
@@ -96,7 +97,7 @@ ante --resume ses_01ARZ3NDEKTSV4RRFFQ69G5FAV -p "now add tests"
 ante -p "summarize this repo" --enable-auto-memory
 ```
 
-When resuming, the saved system prompts and prompt mode take precedence over `--system-prompt`, `--system-prompt-file`, `--append-system-prompt`, and `--short-prompt`. These flags apply to fresh sessions from this launch, including a later `/clear`.
+Resume restores the saved system prompts and prompt level. The launch flags `--system-prompt`, `--system-prompt-file`, `--append-system-prompt`, and `--prompt-level` and its aliases apply to fresh sessions, including those started with `/clear`.
 
 Since v0.3.1, `--resume` also honors `--tools`, `--include-tools`, and `--exclude-tools`. Without `--tools`, the base set comes from the current `tools` setting or the default tool set; it is not restored from the saved conversation. See [resuming a headless session](/usage/headless#resuming-a-session) for examples.
 
@@ -279,7 +280,7 @@ The update command checks for a newer Ante release and installs it when one is a
 | Flag | Description |
 |---|---|
 | `--channel <CHANNEL>` | Release channel to update from. Equivalent to the positional form. |
-| `--version <VERSION>` | Install an exact release instead of the channel's newest release. Accepts values with or without a leading `v`, such as `v0.4.2` or `0.4.2`. Conflicts with channel arguments. |
+| `--version <VERSION>` | Install an exact release instead of the channel's newest release. Accepts values with or without a leading `v`, such as `v0.4.7` or `0.4.7`. Conflicts with channel arguments. |
 | `-h`, `--help` | Print command help. |
 
 ### Examples
@@ -288,7 +289,7 @@ The update command checks for a newer Ante release and installs it when one is a
 ante update
 ante update nightly
 ante update --channel stable
-ante update --version v0.4.2
+ante update --version v0.4.7
 ante --profile work update
 ```
 
