@@ -1,0 +1,49 @@
+---
+title: Keyboard shortcuts
+description: Change the keys for steering, inserting a newline, and toggling the transcript in /config.
+---
+
+If your terminal uses `Ctrl+O` for something else, you can move the transcript to `F6` without editing a file.
+
+## Change a shortcut
+
+1. Run `/config`, type `keyboard`, then press `↓` and `Enter` to open **Keyboard shortcuts**.
+2. Use `↑` and `↓` to select **Transcript**. If an action has several shortcuts, use `←` and `→` to select the one to replace.
+3. Press `Enter` or double-click the shortcut, then press `F6`.
+4. Check that the preview says `Transcript: ctrl+o → f6`. Press `Enter` to save or `Esc` to cancel.
+
+![The shortcut editor previews replacing Ctrl+O with F6 for Transcript.](/assets/keyboard-shortcuts.png)
+
+Return to chat and press `F6` to open the transcript. Press it again to close it. The change takes effect immediately in this session. Other running sessions keep their current bindings.
+
+## What you can change
+
+| Action | Default shortcuts | What it does |
+| --- | --- | --- |
+| **Steer** | `Ctrl+S` | [Send queued messages into the current turn](/usage/steering). |
+| **Newline** | `Shift+Enter`, `Alt+Enter`, `Ctrl+Enter` | Insert a line break without sending the draft. |
+| **Transcript** | `Ctrl+O` | Open or close the full conversation. |
+
+Press `A` to add another shortcut, `D` to remove the selected one, or `R` to restore **all defaults for that action**. Review the change and press `Enter` to confirm. Removing the last shortcut leaves the action unbound. You can still steer queued messages with `Enter` in an empty input and close the transcript with `q` or `Esc`.
+
+When you **replace** a shortcut with one assigned to another editable action, Ante offers a swap if both assignments are valid. Check both changes before confirming. **Adding** a shortcut with `A` never swaps keys. If `R` reports a conflict, move or remove the other action's binding first, then retry `R`.
+
+Fixed shortcuts such as `Ctrl+R` for history search can't be reassigned. See the [full shortcut reference](/reference/tui-reference#keyboard-shortcuts).
+
+## Edit keymap.json directly
+
+Ante saves personal shortcuts in `~/.ante/keymap.json` (or `$ANTE_HOME/keymap.json`). Projects and profiles share the same file. If you edit it by hand, restart Ante to load the changes.
+
+```json title="~/.ante/keymap.json"
+{
+  "transcript.toggle": ["f6"],
+  "composer.newline": ["shift+enter", "alt+enter"],
+  "composer.steer": []
+}
+```
+
+Each list **replaces** the defaults for that action. This example keeps two newline shortcuts and removes the dedicated steer shortcut. Delete an action's entry to restore its defaults.
+
+## If the wrong key appears
+
+Ante can only record what your terminal and multiplexer (such as tmux) send. Some setups report `Ctrl+Enter` as plain `Enter`, which can send a draft. If the preview is wrong or no key arrives, press `Esc` and try a different combination.

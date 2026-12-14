@@ -1,0 +1,49 @@
+---
+title: 键盘快捷键
+description: 在 /config 中修改发送排队消息、输入换行和开关会话记录的快捷键。
+---
+
+如果终端已经占用了 `Ctrl+O`，可以直接在 Ante 里把会话记录的快捷键改成 `F6`，不用手写配置文件。
+
+## 修改快捷键 {#change-a-shortcut}
+
+1. 运行 `/config`，输入 `keyboard`，依次按 `↓` 和 `Enter` 打开 **Keyboard shortcuts**。
+2. 用 `↑`、`↓` 选中 **Transcript**。如果一个动作有多个快捷键，用 `←`、`→` 选中要替换的那个。
+3. 按 `Enter` 或双击选中的快捷键，然后按 `F6`。
+4. 检查预览是否显示 `Transcript: ctrl+o → f6`。按 `Enter` 保存，或按 `Esc` 取消。
+
+![快捷键编辑器预览：将 Transcript 的 Ctrl+O 改为 F6。](/assets/keyboard-shortcuts.png)
+
+回到聊天界面，按 `F6` 打开会话记录，再按一次关闭。修改在当前会话立即生效，其他已经打开的会话仍沿用原来的键位。
+
+## 可以修改的动作 {#what-you-can-change}
+
+| 动作 | 默认快捷键 | 用途 |
+| --- | --- | --- |
+| **Steer** | `Ctrl+S` | [把排队的消息送进当前回合](/usage/steering)。 |
+| **Newline** | `Shift+Enter`、`Alt+Enter`、`Ctrl+Enter` | 在输入框中换行，不发送草稿。 |
+| **Transcript** | `Ctrl+O` | 打开或关闭完整会话记录。 |
+
+按 `A` 添加备用键，按 `D` 移除选中的键，按 `R` 恢复**当前动作的全部默认键位**。检查预览后按 `Enter` 确认。移除最后一个键即为解绑。解绑后，仍可在输入框为空时按 `Enter` 把排队消息送进当前回合，也可用 `q` 或 `Esc` 关闭会话记录。
+
+**替换**快捷键时，如果新键已绑定给另一个可编辑的动作，且互换后两个动作都没有冲突，Ante 会列出两项变化，供你确认互换。用 `A` **添加**备用键时不会互换。如果按 `R` 恢复默认时提示冲突，先改绑或移除另一个动作占用的键，再按 `R` 重试。
+
+`Ctrl+R`（搜索历史记录）等固定快捷键不能改绑。所有快捷键见[快捷键参考](/reference/tui-reference#keyboard-shortcuts)。
+
+## 直接编辑 keymap.json {#edit-keymapjson-directly}
+
+Ante 将个人快捷键保存在 `~/.ante/keymap.json`。如果设置了 `ANTE_HOME`，则使用 `$ANTE_HOME/keymap.json`。所有项目和配置档案（profile）共用这份文件。手动修改文件后，重启 Ante 才会生效。
+
+```json title="~/.ante/keymap.json"
+{
+  "transcript.toggle": ["f6"],
+  "composer.newline": ["shift+enter", "alt+enter"],
+  "composer.steer": []
+}
+```
+
+每个列表都会**替换**该动作的整组默认键位。上例保留了两个换行键，并用空列表解绑了 Steer 的专用快捷键。删除某个动作的配置项即可恢复它的默认键位。
+
+## 录到的键不对怎么办 {#if-the-wrong-key-appears}
+
+Ante 只能识别终端和 tmux 等工具实际传来的按键。有些环境会把 `Ctrl+Enter` 作为普通 `Enter` 发送，这时按它可能会直接提交草稿。如果预览不符或按键没有反应，请按 `Esc` 取消，换一个组合再试。
