@@ -17,7 +17,7 @@ const docsFooterItems = isZhHansBuild
   ? [
       { label: '概览', to: '/' },
       { label: '快速入门', to: '/start/quickstart' },
-      { label: '基准评测', to: '/benchmarks/eval' },
+      { label: 'Terminal-Bench 评测', to: '/benchmarks/eval' },
       { label: '本地模型', to: '/local/overview' },
       { label: '连接提供商', to: '/usage/providers' },
     ]
