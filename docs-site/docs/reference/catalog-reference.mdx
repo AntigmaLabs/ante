@@ -13,7 +13,7 @@ Open `/providers` to see which providers are connected. From the shell, run `ant
 ante catalog | jq '.providers[] | {id, credential}'
 ```
 
-An `env:` reference names an environment variable. For sign-in and API-key setup, see [Connect a provider](/usage/providers).
+An `env:` reference names an environment variable. For sign-in and API-key setup, see [Connect a provider](/usage/providers). For DashScope credentials and regional endpoints, see [Connect to Qwen](/usage/providers#qwen).
 
 ## Find a model {#models-by-provider}
 
@@ -239,6 +239,8 @@ Notes:
 
 ### OpenAI-compatible providers
 
+Ante sends prior assistant reasoning back in `reasoning_content` for every Chat Completions profile. The endpoint must accept this field to use reasoning models with Ante. Endpoints that reject it, including Cerebras, are incompatible with this history format. DeepSeek also receives an empty `reasoning_content` string on prior assistant tool calls that have no reasoning text.
+
 Many LLM providers expose an OpenAI-compatible API (e.g., Together AI, Fireworks, Groq Cloud, Perplexity). For a one-off you can reuse the built-in `openai-compatible` provider via env vars (no catalog edit needed):
 
 1. Set the base URL — the per-provider variable takes precedence over `MODEL_BASE_URL`:
@@ -371,7 +373,7 @@ On the `AnthropicMessage` wire, Ante automatically marks the final tool definiti
 
 ### OpenAI Responses caching and reasoning {#openai-responses-caching}
 
-On the `OpenAiResponse` wire, Ante places the system prompt in the first developer message in `input`, making it part of the cacheable prefix. With reasoning enabled, Ante also requests and returns opaque encrypted reasoning content on subsequent calls so the model can continue its reasoning with `store: false`. Both behaviors are automatic and independent of whether `thinking_display` shows readable reasoning.
+On the `OpenAiResponse` wire, Ante places the system prompt in the first developer message in `input`, making it part of the cacheable prefix. With reasoning enabled, Ante also requests and returns opaque encrypted reasoning content on subsequent calls so the model can continue its reasoning with `store: false`. Both behaviors are automatic and independent of whether `thinking_display` shows readable reasoning. This includes OpenAI subscription sessions. Check `/usage` to see how much of your input was read from cache.
 
 ### Extra request fields
 

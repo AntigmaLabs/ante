@@ -7,9 +7,11 @@ description: "Settings file, project settings, and environment variables"
 
 Ante stores user preferences in `~/.ante/settings.json`. A repository can layer its own `.ante/settings.json` on top for everyone working in it — see [Project settings](#project-settings). Only explicitly set keys are written to `settings.json`; omitted keys keep their defaults.
 
-If `settings.json` or `offline.json` can't be read or parsed, Ante leaves the file as it is, runs on defaults, and shows a notice naming the file and the error. Nothing is saved to that file until you fix or delete it. An empty file counts as absent.
+If Ante can't read or parse `settings.json` or `offline.json`, it reports the file and error, uses defaults for that file, and leaves the original on disk. Saves that would rewrite the file are blocked until you fix or remove it. An empty file counts as absent.
 
-Most of these settings can also be viewed and changed interactively with the `/config` command in the TUI — a searchable settings dialog with in-place toggles (tips, ambient predictions, grouped tool activity, chat render mode, short prompt, auto compact, resize reflow, default permission mode, update channel) and shortcuts into the dedicated dialogs (theme, model, provider, status line, MCP servers, offline mode). Changes are persisted to `settings.json` immediately; render-mode changes apply live, while settings consumed at startup, such as `resize_reflow`, are marked "(next session)" and take effect on the next session.
+When a file loads with an invalid [permission rule](/configuration/permission#rules) or [offline model entry](/local/offline#configuration-reference), the notice identifies the bad entry. The notice also tells you what to fix before Ante can save that file.
+
+Most of these settings can also be viewed and changed interactively with the `/config` command in the TUI — a searchable settings dialog with in-place toggles (tips, ambient predictions, grouped tool activity, chat render mode, prompt level, auto compact, resize reflow, default permission mode, update channel) and shortcuts into the dedicated dialogs (theme, model, provider, status line, MCP servers, offline mode). Changes are persisted to `settings.json` immediately; render-mode changes apply live, while settings consumed at startup, such as `resize_reflow`, are marked "(next session)" and take effect on the next session.
 
 An example `settings.json`:
 
@@ -36,7 +38,7 @@ An example `settings.json`:
   "tips": true,
   "group_tool_activity": true,
   "expand_pasted_text": false,
-  "short_prompt": false,
+  "prompt_level": "full",
   "max_concurrent_subagents": 0,
   "auto_compact": true,
   "channel": "stable",
@@ -73,7 +75,9 @@ An example `settings.json`:
 | `theme` | TUI color theme |
 | `system_prompt` | Replacement system prompt for fresh sessions. The `--system-prompt` / `--system-prompt-file` CLI flags override it for a run. Persisted prompt text is redacted from `ante rage` bundles |
 | `append_system_prompt` | Extra text appended to the system prompt of fresh sessions. `--append-system-prompt` overrides it for a run |
-| `tools` | Base tool set for fresh sessions, replacing the default set (an empty list selects no tools). `--tools` overrides it for a run; `--include-tools` / `--exclude-tools` still apply on top |
+| `tools` | Base tool set for a session. An empty list selects no base tools. `--tools` overrides it, and the inclusion and exclusion lists below apply on top |
+| `include_tools` | Add names to the base set, including MCP tools. User and project lists combine. `--include-tools` replaces the combined list for one run |
+| `exclude_tools` | Remove names after inclusions. User and project lists combine. `--exclude-tools` replaces the combined list for one run |
 | `auto_memory` | Whether [auto-memory](/extend/memory) is on. When unset, the launch mode decides: on in the TUI, off in headless runs. `--enable-auto-memory` / `--disable-auto-memory` override it for a run |
 | `skills` | Whether [skills](/extend/skills) are discovered and loaded. On unless set to `false`; `--skills` / `--no-skills` override it for a run |
 | `include_skills` | Skill names equipped on top of the session's base skill set — additive, like `--include-tools` for tools. Names match exactly; `--include-skills` replaces this list for one run |
@@ -87,7 +91,7 @@ An example `settings.json`:
 | `tips` | Whether the TUI shows a [tip line](/reference/tui-reference#spinner-tips) under the spinner while the agent works. On unless set to `false` |
 | `group_tool_activity` | Collapse contiguous quiet tool calls into a single activity summary in the chat. On unless set to `false`; full per-call details remain in the **Ctrl+O** transcript. Changes apply to new tool activity only |
 | `expand_pasted_text` | Show large text pastes inline in the composer instead of collapsing them into placeholders. Off by default. Changes in `/config` apply immediately to new text pastes. Image pastes are unaffected. |
-| `short_prompt` | Use shorter built-in tool descriptions for fresh sessions; the system instructions are already compact and stay the same. Resumes retain their saved prompt mode. Off unless set to `true`; the `--short-prompt` CLI flag enables it for a single run |
+| `prompt_level` | Detail in built-in tool descriptions for new sessions. Use `full` (default), `short`, or `min`. Set it in **Prompt level** in `/config` or override it for a launch with `--prompt-level`. If you used `"short_prompt": true`, replace it with `"prompt_level": "short"` |
 | `max_concurrent_subagents` | Cap on how many subagents a session runs at once. When the model spawns more `Agent` calls than this in one message, the extra calls wait for a slot (the TUI shows `waiting for a subagent slot`) instead of starting immediately, and the `Agent` tool description tells the model about the cap. Unset, `null`, or `0` means no cap. Set it to `1` for a local model that serves one request at a time, so queued subagents don't sit in the server's queue until [`stream_idle_timeout_secs`](/reference/catalog-reference#provider-fields) fires. Settings-only, applied when starting or resuming a session; see [Concurrency limit](/extend/subagents#concurrency-limit) |
 | `auto_compact` | Automatically summarize older context as the conversation nears the model's context limit. On unless set to `false`; `/compact` and overflow recovery still work when disabled. Toggling it in `/config` applies to the running session |
 | `channel` | Release channel `ante update` and background updates track (`stable` or `nightly`). Defaults to `stable`; legacy `latest` values are treated as `stable`. See [Update & Channels](/start/update). |
@@ -100,10 +104,11 @@ An example `settings.json`:
 | `model_effort` | Per-model [effort](/usage/models-and-thinking#effort) overrides — keys are model names, values are `min` / `low` / `medium` / `high` / `xhigh` / `max`. Written automatically when you move the effort slider in `/model` |
 | `providers` | Per-provider preferences: `providers.<id>.model` remembers the last model and `providers.<id>.credential` remembers a qualified credential reference chosen in `/providers`. A bare `--offline-model` uses `providers.offline.model`. Never put a key or token here. Legacy `provider_model` entries are read into this map; an existing `providers.<id>.model` wins, and the next save writes only `providers` |
 | `mcp_servers` | MCP servers to launch over stdio or connect to over Streamable HTTP at session start; `mcpServers` is also read. Servers in `~/.ante/mcp.json` join these (see [MCP Servers](/extend/mcp)) |
+| `hooks` | [Observer hooks](/extend/hooks) for this user settings file. An event key here replaces the same key in the shared `hooks.json`. Restart Ante to apply changes |
 | `disabled_mcp_servers` | Names of MCP servers to leave off, whichever file defines them; `Space` in `/mcp` toggles it. A project file may add names |
 | `offline` | [Offline mode](/local/offline#configuration-reference) settings. When absent, they live in `~/.ante/offline.json` |
 
-Resumed sessions keep their saved system prompts and prompt mode. Changes to `system_prompt`, `append_system_prompt`, or `short_prompt` (including project settings and CLI overrides) apply to fresh sessions, such as those started with `/clear`. Other session settings, including permission rules and tool selection, resolve from current settings plus any supported client overrides. The TUI carries its current permission mode through a resume or rewind; CLI permission flags also apply when resuming.
+Resumed sessions keep their saved system prompts and prompt level. Changes to `system_prompt`, `append_system_prompt`, or `prompt_level` (including project settings and CLI overrides) apply to fresh sessions, such as those started with `/clear`. Other session settings, including permission rules and tool selection, resolve from current settings plus any supported client overrides. The TUI carries its current permission mode through a resume or rewind; CLI permission flags also apply when resuming.
 
 ### Named profiles
 
@@ -124,13 +129,15 @@ A repository can carry its own settings. When a session starts or resumes, Ante 
 }
 ```
 
-Unlike [profiles](/configuration/profiles), this is a layer, not a replacement: keys the project file omits keep their value from `~/.ante/settings.json`, and only the keys it sets are overridden. Scalar values are replaced; maps merge by key, while permission rules and skill lists append. CLI or client overrides still take precedence. Nothing needs to be passed on the command line — checking the file into the repository is enough for everyone working in it.
+Project settings override only the values they specify. Scalar values replace the user’s values, maps merge by key, and permission rules and tool and skill filters append to the user’s lists. CLI and client overrides take precedence. Check the file into the repository to share these settings with everyone working in it.
 
 #### What a project may set
 
 A project may set session options including `mcp_servers`, `permissions.allow`, `permissions.ask`, `permissions.deny`, `permission_mode`, `system_prompt`, tool and skill filters, memory, and reasoning effort. **Running Ante in a folder trusts its project files:** configured project servers start without a separate confirmation, and project allow rules can pre-approve tool calls.
 
 The per-user connection choices `model`, `provider`, and `providers` are ignored with a notice. UI and device preferences such as `auto_compact`, `theme`, `channel`, `attention`, status-line settings, ambient features, and `offline` are also ignored.
+
+Configure [hooks](/extend/hooks) in your user files. Ante ignores a project-level `hooks` key and shows a notice.
 
 Ante independently searches for the nearest `.mcp.json` above the session directory (including that directory). It uses the `mcpServers` format; `.ante/settings.json` wins for a server defined in both project files. See [MCP configuration](/extend/mcp#configuration) for the full precedence. A name in your `disabled_mcp_servers` keeps that server off even when a project defines it.
 
@@ -150,7 +157,7 @@ The `status_line` field controls which items appear in the top row of the TUI fo
 | `effort` | Current [effort level](/usage/models-and-thinking#effort). On its own it reads `effort: high` and is omitted at `min` |
 | `provider` | Current provider |
 | `current-dir` | Current working directory. In a linked Git worktree, the main project and the worktree, as `project ⊂ worktree` |
-| `git-branch` | Current Git branch, as `⑂main` (omitted when unavailable, and in a linked worktree) |
+| `git-branch` | Current Git branch, as `⑂main`. Omitted when unavailable, in linked worktrees, and in repositories using reftable for refs |
 | `pr-link` | GitHub pull request link for the current branch (requires `gh`) |
 | `context-used` | Context-window usage, shown as `N% ctx` of the window remaining (omitted until known) |
 | `context-tokens` | Context-window usage in tokens, shown as `76k/200k ctx` (used over the window limit, the same figure as `/context`; omitted until known; off by default) |
@@ -202,7 +209,7 @@ The JSON input is a compatible subset of [Claude Code's statusline input](https:
 {
   "cwd": "/work/repo",
   "session_id": "ses_...",
-  "version": "0.4.2",
+  "version": "0.4.7",
   "model": { "id": "claude-sonnet-5-5", "display_name": "claude-sonnet-5-5" },
   "workspace": { "current_dir": "/work/repo", "project_dir": "/work/repo" },
   "thinking": { "enabled": true },
@@ -303,7 +310,7 @@ set -g allow-passthrough on
 
 Add them to `~/.tmux.conf`, then reload it (`tmux source-file ~/.tmux.conf`) and detach and re-attach so your terminal starts sending focus reports.
 
-Attention cues apply to the interactive TUI. For headless runs, chain a command after Ante, for example `ante -p "…"; notify-send "Ante done"`.
+Attention cues apply to the interactive TUI. For headless runs or custom alerts on specific events, see [Send desktop notifications](/extend/hooks#send-desktop-notifications).
 
 Settings can be overridden per-session via CLI flags.
 

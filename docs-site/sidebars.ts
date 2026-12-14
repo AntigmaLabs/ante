@@ -89,11 +89,13 @@ const sidebars: SidebarsConfig = {
       collapsed: true,
       items: [
         'configuration/preference',
+        'configuration/keyboard-shortcuts',
         'configuration/profiles',
         'configuration/permission',
         'extend/skills',
         'extend/subagents',
         'extend/mcp',
+        'extend/hooks',
         'extend/agents-md',
       ],
     },

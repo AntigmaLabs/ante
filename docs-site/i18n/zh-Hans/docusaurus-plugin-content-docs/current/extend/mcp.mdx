@@ -118,7 +118,9 @@ Ante 会自动发现该服务的登录方式，打开浏览器，并以服务名
 
 由服务端提供的每个工具在智能体中会统一命名为 `mcp__<server>__<tool>`。非字母数字字符会自动替换为下划线 `_`。例如名为 `my-server` 的服务中名为 `do.thing` 的工具将暴露为 `mcp__my_server__do_thing`。
 
-MCP 工具同样遵循 `--tools` / `--include-tools` / `--exclude-tools` 命令行过滤。若基础 `--tools` 未声明 MCP 工具则会被剔除。若想独立控制每个服务暴露哪些工具而不受会话过滤影响，请使用 `enabled_tools`：
+MCP 工具与内置工具使用相同的选择规则。 要为使用该配置的会话持续添加某个已发现的工具，请在用户或项目的 `settings.json` 中将完整名称写入 `include_tools`。例如，`"include_tools": ["mcp__search__query"]` 会添加名为 `search` 的服务器提供的 `query` 工具。`exclude_tools` 在添加工具后生效。配置优先级见[设置](/configuration/preference#settings-file)。
+
+使用服务器的 `enabled_tools` 可选择它向会话提供哪些工具。
 
 ```json title="~/.ante/mcp.json"
 {
@@ -141,7 +143,7 @@ MCP 工具同样遵循 `--tools` / `--include-tools` / `--exclude-tools` 命令�
 3. 所有服务的发现流程完成后，成功发现的工具会一起注册，并在**下一轮 Turn** 中可用（当前正在运行的轮次保持工具 Schema 冻结快照）。
 4. 预热完成后触发第二次 `ExtensionRefreshed`，使得 `/mcp` 面板填充展示每个服务发现的工具列表。
 
-连接失败或获取工具列表失败的服务端会被记录到日志并跳过。所有失败会汇总在一条通知中：
+Ante 会跳过连接失败或无法获取工具列表的服务器。日志记录服务器名称，错误详情则出现在会话提示中。MCP 发现日志不会将这些详情写入[遥测](/configuration/preference#telemetry)。
 
 ```
 * MCP: 3 of 4 servers connected

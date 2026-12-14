@@ -15,11 +15,11 @@ Antix 在同一个代理上支持四种网络协议——OpenAI Chat Completions
 
 ## 登录 {#signing-in}
 
-在 [https://portal.antigma.ai](https://portal.antigma.ai) 的 Antix Console默认无密码登录。输入您的邮箱并点击 **Send link（发送链接）**——门户会给您发送一封带有魔术链接的邮件，点击即可登录（无需输入密码或验证码）。Google 和 GitHub OAuth 也作为一键登录选项在同一页面提供。
+Antix Console（[https://portal.antigma.ai](https://portal.antigma.ai)）默认无密码登录。输入您的邮箱并点击 **Send link（发送链接）**——Antix 会给您发送一封带有魔术链接的邮件，点击即可登录（无需输入密码或验证码）。Google 和 GitHub OAuth 也作为一键登录选项在同一页面提供。
 
 ## 获取密钥 {#getting-a-key}
 
-登录后，从您的仪表板创建一个虚拟密钥。门户发出的密钥以 **`sk-antix-…`** 开头。
+登录后，在 Antix Console 中创建一个虚拟密钥。这些密钥以 **`sk-antix-…`** 开头。
 
 密钥会被安全存储；您仅在创建时能看到一次明文。
 
@@ -113,13 +113,13 @@ export ANTHROPIC_BASE_URL="https://antix.antigma.ai"
 
 ## 使用端点标记流量 {#tagging-traffic-with-an-endpoint}
 
-上述基地址在您的整个组织中共享。要获得**按应用程序**分类的支出、追踪和代理会话分析，请在门户中创建一个**端点（Endpoint）**并使用其 URL 代替。端点 URL 的格式如下：
+上述基地址在您的整个组织中共享。要获得**按应用程序**分类的支出、追踪和代理会话分析，请在 Antix Console 中创建一个**端点（Endpoint）**并使用其 URL 代替。端点 URL 的格式如下：
 
 ```
 https://antix.antigma.ai/v1/<endpoint_uuid>/<provider>
 ```
 
-流经该 URL 的每个请求都会自动打上该端点 ID 的标签，以便门户能够按端点细分成本、延迟和追踪。身份验证仍然使用您的虚拟密钥（或 BYOK）——端点决定了*流量的去向*，而不是*谁付费*。
+流经该 URL 的每个请求都会自动打上该端点 ID 的标签，以便 Antix Console 能够按端点细分成本、延迟和追踪。身份验证仍然使用您的虚拟密钥（或 BYOK）——端点决定了*流量的去向*，而不是*谁付费*。
 
 关于端点创建、作用域限制和分析选项卡的内容，请参阅[端点](/antix/concepts/endpoints)。
 

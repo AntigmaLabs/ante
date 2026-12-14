@@ -6,7 +6,7 @@ sidebar_position: 6
 
 # Trace Export & Analytics
 
-Use the [Antix Console](https://portal.antigma.ai) to inspect account usage and drill into requests sent through an [Endpoint](/antix/concepts/endpoints). Account usage and endpoint traces have different scopes.
+Use [Antix Console](https://portal.antigma.ai) to inspect account usage and drill into requests sent through an [Endpoint](/antix/concepts/endpoints). Account usage and endpoint traces have different scopes.
 
 ## Find the right view
 
@@ -40,18 +40,20 @@ BYOK estimates are not an Antix charge or your provider's invoice. Current-price
 
 Seedance usage currently has **no endpoint attribution**. Look for it in account history and key usage, not endpoint traces or their exports. Endpoint export token fields are text and cache counts, not video-token totals. See [Video Models & API](/antix/concepts/videos).
 
-## Export from the portal
+## Export from Antix Console
 
 1. Open **Endpoints**, select an endpoint you can view, then open **Traces**.
 2. Expand the filter controls and choose a bounded time range. Add model, key, auth-mode, or content filters as needed.
 3. Use the download control to choose **JSON** or **NDJSON** and whether to include bodies.
 4. Inspect the downloaded file's final manifest before treating it as complete.
 
-Exports use the signed-in portal identity and the same endpoint visibility checks as trace viewing. An endpoint URL alone grants no access. The API is:
+Exports use your signed-in Antix Console identity and the same endpoint visibility checks as trace viewing. An endpoint URL alone grants no access. The API is:
 
 ```text
 GET /api/portal/endpoints/{endpoint_id}/traces/download
 ```
+
+This is the route Antix Console itself uses for downloads, and it is authenticated by your Antix Console sign-in session. Use the `/api/portal/` prefix exactly as shown.
 
 ### Export parameters
 
@@ -69,39 +71,6 @@ Timestamp bounds are inclusive. If you split an export into adjacent windows, de
 
 The result cap is **10,000 rows**. Narrow the window or filters after `400 cap_exceeded`; the response includes the limit and estimated row count. The current implementation also limits exports to five admitted download attempts per user per hour **per gateway instance**. `429 rate_limited` includes `retry_after_seconds`; wait rather than looping.
 
-### Download through your portal session
-
-For an API example, run this JavaScript in the browser console on your **signed-in portal origin**. Replace `YOUR_ENDPOINT_UUID` with the endpoint ID. It exports the last 24 hours without request/response bodies and checks the manifest before saving.
-
-```javascript
-const endpointId = 'YOUR_ENDPOINT_UUID';
-const to = new Date();
-const from = new Date(to.getTime() - 24 * 60 * 60 * 1000);
-const query = new URLSearchParams({
-  from: from.toISOString(),
-  to: to.toISOString(),
-  format: 'json',
-  include_bodies: 'false',
-});
-const response = await fetch(
-  `/api/portal/endpoints/${encodeURIComponent(endpointId)}/traces/download?${query}`,
-  { credentials: 'same-origin' },
-);
-if (!response.ok) throw new Error(`Export failed (${response.status}): ${await response.text()}`);
-const data = await response.json();
-if (!data.manifest || data.manifest.error_code !== null) {
-  throw new Error(`Export incomplete: ${data.manifest?.error_code ?? 'missing manifest'}`);
-}
-const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-const link = document.createElement('a');
-link.href = url;
-link.download = 'antix-traces.json';
-link.click();
-setTimeout(() => URL.revokeObjectURL(url), 1000);
-```
-
-This uses your existing portal session; do not paste an API key or session cookie into the example or an export file.
-
 ## Read the file and verify completeness
 
 **JSON** returns an object with a `traces` array and a `manifest` object. **NDJSON** returns one trace per line followed by a final line with `_manifest: true`; that last line is metadata, not another trace.
@@ -118,7 +87,7 @@ A stream that already sent HTTP `200` cannot replace it with an error status. `c
 
 ### Bodies and visibility
 
-Bodies are omitted by default. With `include_bodies=true`, permitted `input` and `output` fields go through the portal's shared body projection/redaction rules. Raw provider request/response fields and authentication material remain excluded by policy; an export is not a byte-for-byte replay of the upstream exchange.
+Bodies are omitted by default. With `include_bodies=true`, permitted `input` and `output` fields go through the same body projection/redaction rules that Antix Console uses for trace viewing. Raw provider request/response fields and authentication material remain excluded by policy; an export is not a byte-for-byte replay of the upstream exchange.
 
 :::warning Sensitive data in trace bodies
 Redaction does not promise removal of every secret or personal detail in a user's prompt or a model's answer. Treat body-bearing files as sensitive. Export access and the bodies option are recorded in read-audit metadata. A 90-day query window is an export limit, not a data-retention guarantee — see [Privacy, Security & Data Retention](/antix/concepts/security).

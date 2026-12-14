@@ -37,7 +37,7 @@ Keep the returned **`X-Antix-Request-Id`**, timestamp with timezone, route, mode
 
 ## Balance, throttling, and temporary failures
 
-- **`402` `ledger_budget_exceeded`** — available balance cannot cover the request's reservation. Pending requests and video tasks can hold funds before their final charge. Check the portal balance and existing tasks before starting more work.
+- **`402` `ledger_budget_exceeded`** — available balance cannot cover the request's reservation. Pending requests and video tasks can hold funds before their final charge. Check your Antix Console balance and existing tasks before starting more work.
 - **`429`** — inspect the error code. `ledger_admission_busy`, provider throttling, `video_task_limit`, and `video_download_busy` have different causes. Honor `Retry-After` when present, reduce concurrency, and back off. Trace-export throttling instead reports `retry_after_seconds` in its response body.
 - **`502` / `503`** — preserve the request ID and error body. Retry read-only operations with backoff. For generation requests, first consider whether the original request could already have reached the provider; a connection failure is not a general guarantee that generation was cancelled or uncharged.
 
@@ -69,18 +69,18 @@ See [Trace Export & Analytics](/antix/concepts/analytics) for formats, limits, a
 
 ## Payment or credit still pending
 
-Use **Usage & billing** to review the existing top-up and its status. Returning from checkout, or closing its browser tab, does not establish payment or cancellation. Do not open repeated checkouts to resolve a payment that may already have succeeded.
+In Antix Console, open **Usage & billing** to review the existing top-up and its status. Returning from checkout, or closing its browser tab, does not establish payment or cancellation. Do not open repeated checkouts to resolve a payment that may already have succeeded.
 
 If a payment stays pending or under review, or the expected credit is missing, use its billing-support action when available. Include the top-up intent ID or reference, approximate time and amount, plus the displayed status. Never include card details. A billing case records a request for help — it does not approve a refund or instantly change the balance.
 
 ## Contact support
 
-Open **Support** in the [Antix Console](https://portal.antigma.ai) when enabled:
+Open **Support** in [Antix Console](https://portal.antigma.ai) when enabled:
 
 - **Report an issue** — for API or product failures.
 - **Feature request** — for a capability you need.
 - **Billing** — for missing credits, charges, or refunds. Use the affected top-up's support action if available.
 
-Availability depends on the deployment. If a form is not offered, use the support link shown in the portal or contact your deployment administrator. Keep the returned case reference. General issue and feature intake is submit-only; do not assume a case conversation or status page exists. Billing intake supports case status and detail where enabled.
+Availability depends on the deployment. If a form is not offered, use the support link shown in Antix Console or contact your deployment administrator. Keep the returned case reference. General issue and feature intake is submit-only; do not assume a case conversation or status page exists. Billing intake supports case status and detail where enabled.
 
 Include the symptom, expected behavior, reproduction steps, timestamp with timezone, route and model, status and error code, response request ID, and relevant task, trace, or top-up identifiers. Share a minimal sanitized request only if needed. Remove API keys, bearer tokens, cookies, signed storage URLs, and private prompt content — support forms can reject sensitive material. For an export problem, its manifest and filters are usually more useful than a file containing customer prompts.

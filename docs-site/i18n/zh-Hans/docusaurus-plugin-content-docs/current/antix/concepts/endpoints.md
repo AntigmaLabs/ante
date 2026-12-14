@@ -27,7 +27,7 @@ sidebar_position: 4
 
 ### 步骤 {#steps}
 
-1. 在门户中打开 **Endpoints（端点）** 选项卡。
+1. 在 Antix Console 中打开 **Endpoints（端点）** 选项卡。
 2. 在 **Create Endpoint（创建端点）** 卡片中，选择端点所属的组织。
 3. 选择 **Personal（个人）** 或 **Org-shared（组织共享）**。
 4. 输入 **Display Name（显示名称）**（例如，`CI Runner`，`Frontend Production`）。
@@ -47,7 +47,7 @@ sidebar_position: 4
 https://antix.antigma.ai/v1/<endpoint_uuid>/<provider>/<native_path>
 ```
 
-在门户中，找到与您的 SDK 匹配的行，点击 **Copy（复制）**，然后将其粘贴到您的应用程序的 `base_url` 配置中。
+在 Antix Console 中，找到与您的 SDK 匹配的行，点击 **Copy（复制）**，然后将其粘贴到您的应用程序的 `base_url` 配置中。
 
 ### 按提供商 SDK 分类 {#by-provider-sdk}
 
@@ -109,14 +109,14 @@ https://antix.antigma.ai/v1/<endpoint_uuid>/<provider>/<native_path>
 
 - **Edit name（编辑名称）** — 更新显示名称。
 - **Duplicate as Org Endpoint（复制为组织端点）** *（仅限个人端点）* — 组织管理员可以将个人端点提升为一个拥有*新* URL 的全新组织共享端点。原始个人端点在您将其归档之前将保持活动状态。
-- **Archive（归档）** — 软删除该端点。任何仍指向被归档 URL 的客户端都会立即收到 `410 Gone`（请参阅[错误处理](/antix/concepts/error-handling)）。门户中仍可查看历史追踪记录和消费数据。**归档操作不可撤销。**
+- **Archive（归档）** — 软删除该端点。任何仍指向被归档 URL 的客户端都会立即收到 `410 Gone`（请参阅[错误处理](/antix/concepts/error-handling)）。Antix Console 中仍可查看历史追踪记录和消费数据。**归档操作不可撤销。**
 
 ## 身份验证 {#authentication}
 
 端点 URL 只负责路由流量；您仍须通过 `Authorization` 标头验证请求。
 
 - **Virtual Keys（虚拟密钥）（推荐）** — 由 Antix 签发的密钥（`sk-antix-…`）。请求费用按该密钥设置的限额计入您的 Antix 组织账户。请参阅[虚拟密钥](/antix/concepts/virtual-keys)。
-- **Bring Your Own Key (BYOK)（自带密钥）** — 发送您原始的提供商密钥（例如 `sk-ant-…`）。Antix 会将请求原封不动地传递给提供商，并且不会为此向您计费；门户网站上会给此类成本打上 *(est.)（估算）* 的徽章。
+- **Bring Your Own Key (BYOK)（自带密钥）** — 发送您原始的提供商密钥（例如 `sk-ant-…`）。Antix 会将请求原封不动地传递给提供商，并且不会为此向您计费；Antix Console 会给此类成本打上 *(est.)（估算）* 的徽章。
 
 端点能够处理这两种身份验证模式 — 这是基于每个请求的选择，而不是端点的设置。
 

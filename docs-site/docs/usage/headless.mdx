@@ -35,6 +35,8 @@ echo "function add(a, b) { return a + b }" | ante -p "add TypeScript types"
 
 When both stdin and a prompt argument are provided, they are concatenated (stdin first, then the prompt).
 
+Ante waits for piped input to close before starting. If a script or CI runner leaves stdin open and you only want to use the prompt argument, run `ante -p "review this repo" < /dev/null`.
+
 Redirected stdout is headless-only. Plain `ante > out.txt` with no prompt refuses to start, because the TUI draws to stdout and boots by asking the terminal where the cursor is. Pass a prompt, or pipe one in, to capture output to a file.
 
 ## CLI reference
@@ -56,20 +58,23 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `--system-prompt <PROMPT>` | Replace the default system prompt entirely. Conflicts with `--system-prompt-file` |
 | `--system-prompt-file <PATH>` | Read the replacement system prompt from a UTF-8 file. Conflicts with `--system-prompt` |
 | `--append-system-prompt <TEXT>` | Append text to the system prompt |
-| `--short-prompt` | Use shorter built-in tool descriptions; the system instructions are already compact and stay the same |
+| `--prompt-level <LEVEL>` | Choose `full`, `short`, or `min` built-in tool descriptions for fresh sessions. `--short-prompt` and `--min-prompt` are shorthands |
 | `--skills` / `--no-skills` | Load or skip skill discovery, overriding the `skills` setting. With `--no-skills`, no skills are advertised or invocable |
 | `--include-skills <SKILLS>` | Add exact skill names for this run, replacing the `include_skills` setting. Use a comma-separated value or repeat the flag |
 | `--exclude-skills <SKILLS>` | Remove exact skill names for this run, replacing the `exclude_skills` setting. Use a comma-separated value or repeat the flag; exclusions win |
 | `--enable-auto-memory` / `--disable-auto-memory` | Turn [auto-memory](/extend/memory) on or off, overriding the `auto_memory` setting (headless default: off) |
 | `--tools <TOOLS>` | Replace the default tool set with exactly these tools. Use a comma-separated value or repeat the flag; the removed `--allowed-tools` name is rejected |
-| `--include-tools <TOOLS>` | Add tools on top of the default set, or on top of the `--tools` base set. Use a comma-separated value or repeat the flag |
-| `--exclude-tools <TOOLS>` | Remove tools after `--tools` and `--include-tools` are applied. Use a comma-separated value or repeat the flag; the deprecated `--disallowed-tools` alias remains accepted |
+| `--include-tools <TOOLS>` | Add tools on top of the default set, or on top of the `--tools` base set. Use a comma-separated value or repeat the flag. Replaces the matching setting for this run. |
+| `--exclude-tools <TOOLS>` | Remove tools after `--tools` and `--include-tools` are applied. Use a comma-separated value or repeat the flag; the deprecated `--disallowed-tools` alias remains accepted. Replaces the matching setting for this run. |
 | `-r`, `--resume <SESSION_ID>` | Resume a previously saved session by its ID |
 | `--session-save` / `--no-session-save` | Save or skip session persistence, overriding the `session_save` setting. With `--no-session-save`, no transcript or resumable snapshot is written; conflicts with `--resume` |
 | `--check` | Run a verification pass after the main task completes |
+| `--max-steps-per-turn <N>` | Cap the agent’s response steps per turn. The count resets for each turn, including a `--check` turn. Applies to fresh and resumed sessions |
 | `--offline-model [MODEL]` | Run on an [offline model](/local/offline) through llama.cpp: a model id, a GGUF path or name, or a Hugging Face GGUF file. Bare, the saved model. Installs the engine and downloads the model when missing. Conflicts with `--model` and `--provider` |
 
 A resumed headless session keeps its saved system prompts and prompt mode; prompt flags affect fresh sessions only. Model calls use the same streaming transport and idle timeout as the TUI, even when the selected output format shows only completed messages.
+
+The cap counts the agent’s response steps. A final answer at the cap completes normally. Tool calls requested by the last response still go through the session’s permission checks before the turn ends.
 
 ## Output formats
 

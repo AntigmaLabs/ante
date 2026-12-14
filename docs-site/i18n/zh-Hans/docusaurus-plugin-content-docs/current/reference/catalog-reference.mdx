@@ -14,7 +14,7 @@ Ante 会在启动时加载内置预设，并合并 [`~/.ante/catalog.json`](#cat
 ante catalog | jq '.providers[] | {id, credential}'
 ```
 
-以 `env:` 开头的引用给出了环境变量名。登录和 API 密钥的配置方法见[连接提供商](/usage/providers)。
+以 `env:` 开头的引用给出了环境变量名。登录和 API 密钥的配置方法见[连接提供商](/usage/providers)。 DashScope 凭据与地域端点的配置方法见[连接 Qwen](/usage/providers#qwen)。
 
 ## 查找模型 {#models-by-provider}
 
@@ -237,6 +237,8 @@ ANTE_OPENAI_TRANSPORT=websocket_auto ante --provider openai --model gpt-6-luna
 
 ### 兼容 OpenAI 格式的提供商 {#openai-compatible-providers}
 
+Ante 在所有 Chat Completions 配置中都会通过 `reasoning_content` 发回助手先前的推理内容。要在 Ante 中使用推理模型，端点必须接受此字段。Cerebras 等拒绝此字段的端点与这种历史消息格式不兼容。对于 DeepSeek，若先前的助手工具调用没有推理文本，Ante 会为该调用发送空的 `reasoning_content` 字符串。
+
 许多提供商均提供 OpenAI 兼容的 API（如 Together AI、Fireworks、Groq Cloud、Perplexity 等）。临时调用时可直接利用内置的 `openai-compatible` 提供商而无需编辑 catalog 文件：
 
 1. 设置基础 URL（该特定环境变量优先级高于 `MODEL_BASE_URL`）：
@@ -365,7 +367,7 @@ Anthropic 协议使用 API 版本 `2026-10-21`。Claude 5.5 模型原生接收�
 
 ### OpenAI Responses 缓存与推理续接 {#openai-responses-caching}
 
-在 `OpenAiResponse` 协议上，Ante 将系统提示词放在 `input` 的首条 developer 消息中，使其成为可缓存的前缀。启用推理时，Ante 还会请求并在后续调用中传回不透明的加密推理内容；即使 `store: false`，模型也能接续此前的推理。这些行为自动启用，与 `thinking_display` 是否显示可读推理无关。
+在 `OpenAiResponse` 协议上，Ante 将系统提示词放在 `input` 的首条 developer 消息中，使其成为可缓存的前缀。启用推理时，Ante 还会请求并在后续调用中传回不透明的加密推理内容；即使 `store: false`，模型也能接续此前的推理。这些行为自动启用，与 `thinking_display` 是否显示可读推理无关。 OpenAI 订阅会话也会缓存这一前缀。可在 `/usage` 中查看从缓存读取的输入量。
 
 ### 额外请求字段 {#extra-request-fields}
 

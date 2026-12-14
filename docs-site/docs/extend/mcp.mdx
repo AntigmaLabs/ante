@@ -117,7 +117,9 @@ Ante discovers the server's sign-in, opens your browser, and stores the result u
 
 Each tool offered by a server is exposed to the agent as `mcp__<server>__<tool>`. Non-alphanumeric characters in either part are replaced with `_`, so a server keyed `my-server` with a tool named `do.thing` becomes `mcp__my_server__do_thing`.
 
-MCP tools obey the same `--tools` / `--include-tools` / `--exclude-tools` filtering as built-in tools. A restrictive `--tools` base that doesn't name them will strip them. To shape what each server exposes regardless of the session filter, use `enabled_tools`:
+MCP tools use the same selection rules as built-in tools. To add a discovered tool to every session using these settings, put its full name in `include_tools` in your user or project `settings.json`. For example, use `"include_tools": ["mcp__search__query"]` for the `query` tool on a server named `search`. The matching `exclude_tools` list removes tools after inclusion. See [settings](/configuration/preference#settings-file) for precedence.
+
+Use a server’s `enabled_tools` to choose which tools it offers to the session.
 
 ```json title="~/.ante/mcp.json"
 {
@@ -140,7 +142,7 @@ In the interactive TUI, MCP warm-up runs **lazily** in the background so the dae
 3. Once discovery finishes across all servers, successfully discovered tools are registered together and become callable on the **next turn** (in-flight turns hold a frozen snapshot).
 4. A second `ExtensionRefreshed` is emitted once warm-up finishes so the `/mcp` panel populates with each server's discovered tool list.
 
-A server that fails to connect, or fails to list its tools, is logged and skipped. One notice lists the failures:
+Ante skips servers that fail to connect or list their tools. The log records the server name, and the session notice includes the error details. MCP discovery logs omit those details from [telemetry](/configuration/preference#telemetry).
 
 ```
 * MCP: 3 of 4 servers connected

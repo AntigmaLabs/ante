@@ -14,6 +14,8 @@ Ante 拥有完善的权限系统，用于控制工具调用是自动批准、需
 | `auto` | 优先遵循显式规则。若无规则命中，常规工具自动放行，除非 Bash 检测到危险命令（此时会弹窗询问）。 |
 | `yolo` | 所有工具调用均自动批准 —— 无弹窗询问，不计算规则（包括 `deny` 拒绝规则）。 |
 
+没有匹配的规则时，如果 Bash 命令含有 `rm -f` 或 `rm -rf` 等显式强制删除参数，Auto 会先请求批准。此检查也适用于 `sudo rm` 和由 Shell 变量指定目标的命令。
+
 在 `~/.ante/settings.json` 中配置默认模式：
 
 ```json title="~/.ante/settings.json"
@@ -163,7 +165,7 @@ Glob 模式 `safe-cmd:*` **不会**匹配 `safe-cmd --flag`。请使用 `safe-cm
 单命令通配符**不能**直接为多阶段复合命令担保。`Bash(npm run *)` 可以匹配 `npm run build`，但**绝不能**匹配 `npm run build && rm -rf /` 或 `npm run build | sh` —— `&&` / `||` / `;` / 管道序列中的每一个阶段都必须独立满足规则，防止通过命令拼接将未经授权的阶段夹带执行。
 :::
 
-格式错误的权限规则会被单独跳过，并在会话中提示 `Skipping invalid permission rule ...`。同一文件中的其他有效规则和其他设置仍会正常加载，因此一条错误规则不会导致整个文件被隔离。
+Ante 会跳过格式错误的权限规则，并逐条提示 `Skipping invalid permission rule ...`。其他有效规则和设置会照常加载。若错误位于用户的 `settings.json`，请先修正规则，再保存模型选择、持久授权或 `ante mcp add` 等更改。项目设置中的无效规则也会触发提示，用户设置仍可保存。
 
 ## 工具过滤与权限的区别 {#tool-filtering}
 

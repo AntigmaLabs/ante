@@ -30,4 +30,4 @@ ante auth login antix
 
 - **成本归属** — 工程师在 Ante CLI 中运行的每个提示（prompt）都会在计费分类账和分析时间线上归属到其用户 ID。
 - **模型治理** — 通过组织级别的默认模型设置，限制本地代理可以使用的模型。
-- **部分离职（Partial offboarding）** — 在门户网站中移除成员会将其个人端点归档，几秒内即可切断通过这些 URL 的流量（请参阅[组织](/antix/concepts/organizations)）。这**不会**撤销成员的虚拟密钥或活动的 OAuth 会话——如需彻底切断，请撤销其密钥或删除其账户。
+- **部分离职（Partial offboarding）** — 在 Antix Console 中移除成员会将其个人端点归档，几秒内即可切断通过这些 URL 的流量（请参阅[组织](/antix/concepts/organizations)）。这**不会**撤销成员的虚拟密钥或活动的 OAuth 会话——如需彻底切断，请撤销其密钥或删除其账户。

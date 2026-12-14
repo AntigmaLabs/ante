@@ -71,6 +71,17 @@ If a remembered credential is no longer usable, Ante falls back to the configure
 
 At the prompt, ask “Where does this project handle a missing config file?” and press `Enter`. You can [inspect the code and review a change](/usage/tui) in the same conversation. Use `/model` whenever you want to switch models.
 
+## Connect to Qwen (Alibaba Cloud) {#qwen}
+
+Set your DashScope API key and start a session with the built-in `qwen` provider.
+
+```bash
+export DASHSCOPE_API_KEY="your-dashscope-api-key"
+ante --provider qwen
+```
+
+The provider defaults to Alibaba Cloud's Singapore endpoint (`https://dashscope-intl.aliyuncs.com/compatible-mode/v1`). If your key is for another region, set `DASHSCOPE_BASE_URL` to its OpenAI-compatible endpoint ending in `/compatible-mode/v1` before launching Ante. To store the key, run `ante auth add qwen`. Use `/model` to see the presets for your installed release.
+
 ## Custom endpoints and local models
 
 To connect your own endpoint, run `/add-provider`, follow the setup prompts, then choose it in `/providers` after restarting Ante. For manual configuration, see [Custom providers](/reference/catalog-reference#custom-catalog).

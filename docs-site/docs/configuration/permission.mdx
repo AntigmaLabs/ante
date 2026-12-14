@@ -13,6 +13,8 @@ Ante has a permission system that controls whether tool calls are auto-approved,
 | `auto` | Rules are honored first. If no rule matches, tool calls are allowed unless Bash detects a dangerous command, which asks. |
 | `yolo` | All tool calls are auto-approved — no prompts, no rules evaluation, including `deny` rules. |
 
+When no rule matches, Auto asks for approval before Bash runs `rm` with an explicit force flag, as in `rm -f` or `rm -rf`. This also applies under `sudo` and when the target comes from a shell variable.
+
 Set the mode in `~/.ante/settings.json`:
 
 ```json title="~/.ante/settings.json"
@@ -162,7 +164,7 @@ The glob `safe-cmd:*` does **not** match `safe-cmd --flag`. Use `safe-cmd *` (wi
 A single-command wildcard does **not** vouch for a multi-stage command. `Bash(npm run *)` matches `npm run build`, but **not** `npm run build && rm -rf /` or `npm run build | sh` — every stage of a `&&` / `||` / `;` / pipe sequence must match the rule on its own, so an allowed prefix can't smuggle an unapproved stage past it.
 :::
 
-Malformed permission rules are skipped individually, each reported in the session as `Skipping invalid permission rule ...`. Valid sibling rules and other settings still load, so one bad rule never quarantines the file. While a rule in `~/.ante/settings.json` can't be parsed, Ante doesn't save that file (a model pick, an "always allow", `ante mcp add`), so the rule is never dropped; fix it and saves resume. A bad rule in a project's `.ante/settings.json` blocks nothing, since Ante never writes that file.
+Ante skips malformed permission rules and reports each with `Skipping invalid permission rule ...`. Other rules and settings still load. Fix the reported rule in your user `settings.json` before saving changes such as a model selection, persistent approval, or `ante mcp add`. Invalid rules in project settings still produce a notice, and user settings remain writable.
 
 ## Tool filtering
 

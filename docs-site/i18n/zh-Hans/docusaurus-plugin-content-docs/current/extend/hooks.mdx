@@ -1,0 +1,205 @@
+---
+title: 钩子
+description: 在 Ante 会话事件发生时运行本地命令。
+---
+
+会话事件发生时，钩子会在后台运行您配置的 Bash 命令。您可以用它记录回复、[发送桌面通知](#send-desktop-notifications)，或[向 Herdr 报告会话状态](#report-session-state-to-herdr)。自 v0.4.7 起，TUI、无头模式和 `ante serve` 均支持钩子。
+
+## 记录回合结束事件 {#record-when-a-turn-finishes}
+
+创建 `~/.ante/hooks.json`，写入以下事件映射。
+
+```json title="~/.ante/hooks.json"
+{
+  "TurnEnd": "printf '%s\\n' \"$ANTE_EVENT\" >> \"$HOME/.ante-turns.log\""
+}
+```
+
+重启 Ante 并发送一条提示词。回合结束后，运行 `tail -n 5 ~/.ante-turns.log` 查看结果，例如 `TurnEnd.Completed`。回合中断或失败时也会运行该命令。
+
+## 保存回复正文 {#save-reply-text}
+
+使用 `jq` 从标准输入读取 JSON 事件。下面的命令会将每条完整消息追加到该会话专用的文件中。回复可能包含敏感信息，因此新建的文件仅限当前用户读写。
+
+```json title="~/.ante/hooks.json"
+{
+  "AgentMessage": "umask 077 && jq -r '.event.AgentMessage' >> \"$HOME/.ante/$ANTE_SESSION_ID.messages.txt\""
+}
+```
+
+每个 [`AgentMessage` 事件](/reference/protocol-reference#agentmessage)都包含一条完整消息。同一回合可能产生多个这样的事件。成功结束时，`TurnEnd` 只包含回合 ID、状态和步数。
+
+## 仅在出错时运行钩子 {#run-a-hook-only-on-errors}
+
+用 `if` 按状态类型筛选失败的回合，再用 `jq` 从完整事件中读取错误摘要。
+
+```json title="~/.ante/hooks.json"
+{
+  "TurnEnd": {
+    "if": { ".status": "Error" },
+    "run": "umask 077 && jq -r '.event.TurnEnd.status.Error.headline' >> ~/.ante/errors.log"
+  }
+}
+```
+
+## 筛选事件 {#filter-events}
+
+事件键区分大小写。请使用 `TurnEnd` 等事件名，或用 `*` 匹配所有可观察事件。每个键接受一条命令字符串、一个规则对象，或由字符串和规则对象组成的列表。规则中的 `run` 接受一条命令字符串或字符串列表。
+
+`if` 只支持下表中的事件和字段，不能与 `*` 一起使用。填写一个类型，或填写列表以匹配其中任一类型。`TurnEnd.Error` 这样的完整名称只用于 `ANTE_EVENT`。配置中请使用 `TurnEnd` 作为键，并用 `if` 筛选类型。
+
+| 事件 | 字段 | 类型 |
+| --- | --- | --- |
+| `TurnEnd` | `.status` | `Completed`、`Interrupted`、`Error` |
+| `TurnPause` | `.reason` | `Approval`、`Question` |
+| `ToolEnd` | `.status` | `Completed`、`Cancelled`、`Denied`、`Failed` |
+| `SessionEnd` | `.reason` | `Replaced`、`Shutdown` |
+
+钩子可匹配 `SessionStart`、`UserInput`、`AgentMessage` 和 `ToolStart` 等实时事件。流式增量、进度更新和恢复时回放的历史事件会被跳过。事件名与载荷结构见[协议事件](/reference/protocol-reference#events-daemon--client)。
+
+## 配置与输入 {#configuration-and-input}
+
+同一 Ante 主目录下的配置方案共用 `hooks.json`。如需为单个配置方案设置钩子，请在对应的用户设置文件中将事件映射放在 `"hooks"` 下。用户设置中的事件键会完整替换 `hooks.json` 中的同名条目。项目配置中的 `hooks` 会被忽略，并显示提示。修改钩子后请重启 Ante。
+
+命令通过 `bash -c` 在会话工作目录内执行，并继承 Ante 的环境。标准输入接收一条以换行结尾的 JSON 格式[协议事件](/reference/protocol-reference#events-daemon--client)，另外还会收到下列环境变量。
+
+| 变量 | 值 |
+| --- | --- |
+| `ANTE_EVENT` | 事件名。事件带有类型时会追加类型，例如 `TurnEnd.Error` |
+| `ANTE_SESSION_ID` | 会话启动后的会话 ID |
+
+钩子只能观察事件。会话不会等待钩子，钩子的输出也不会传给模型。同一连接内，每条命令按顺序处理事件。即使多条规则匹配，同一命令对每个事件也只运行一次。不同命令可以并行。
+
+每条命令最多可有 256 个事件排队，队列满时新事件会被丢弃。单次运行超过 60 秒会被终止。进程退出时，Ante 最多等待两秒，让排队和正在运行的钩子完成。
+
+Ante 会在会话启动时报告无效条目，并在连接仍打开时显示每条命令的首次失败。失败时，本地日志可能包含命令和标准错误输出的开头部分。遥测按事件和结果统计运行次数。遥测和 `ante rage` 诊断包均不包含钩子日志。
+
+## 钩子示例 {#hook-recipes}
+
+每个示例都给出一份独立的 `~/.ante/hooks.json`。如需组合使用，请将条目放在同一个对象中，将同一事件键下的多条命令或规则放在一个数组中。先创建 `~/.ante/hooks/` 目录来存放脚本。配置修改后，请重启 Ante。
+
+### 发送桌面通知 {#send-desktop-notifications}
+
+在装有 `notify-send` 的 Linux 桌面上，等待审批或回答问题时发送紧急通知，回合完成或失败时发送普通通知。通知只显示事件名和类型，例如 `TurnPause.Question`。中断回合时不发送通知。
+
+```json title="~/.ante/hooks.json"
+{
+  "TurnPause": "notify-send -u critical 'Ante needs you' \"$ANTE_EVENT\"",
+  "TurnEnd": {
+    "if": { ".status": ["Completed", "Error"] },
+    "run": "notify-send 'Ante' \"$ANTE_EVENT\""
+  }
+}
+```
+
+如果希望在终端失去焦点时使用 TUI 内置的通知功能，请参阅[提醒通知](/configuration/preference#attention-notifications)。
+
+### 仅对指定项目运行脚本 {#run-a-script-for-one-project}
+
+Ante 会忽略项目级钩子配置。请将脚本保存在自己的主目录中，并在脚本内检查会话的工作目录。
+
+```json title="~/.ante/hooks.json"
+{
+  "ToolEnd": "bash ~/.ante/hooks/tool-end.sh"
+}
+```
+
+将 `$HOME/work/app` 替换为您的项目路径。如果会话位于该目录或其子目录中，脚本就会用 `jq` 记录工具名称和执行状态。日志不包含工具参数或返回内容。
+
+```bash title="~/.ante/hooks/tool-end.sh"
+case "$PWD/" in
+  "$HOME/work/app/"*)
+    umask 077
+    jq -c '.event.ToolEnd | {tool_name, status}' >> ~/.ante/app-tools.jsonl
+    ;;
+esac
+```
+
+### 在会话启动时运行脚本 {#run-a-script-at-session-start}
+
+假设您已[配置 MCP 服务器](/extend/mcp)来查找代码。以下脚本仅在 Git 工作树中输出提示。
+
+```bash title="~/.ante/hooks/cbm-discovery-hint.sh"
+if [[ $(git rev-parse --is-inside-work-tree 2>/dev/null) == true ]]; then
+  echo 'Prefer codebase-memory-mcp for code discovery when this repository is indexed.'
+fi
+```
+
+若要留存提示供自己查阅，可以用 `SessionStart` 在每次启动会话时将脚本输出保存到文件。
+
+```json title="~/.ante/hooks.json"
+{
+  "SessionStart": "umask 077 && bash ~/.ante/hooks/cbm-discovery-hint.sh > \"$HOME/.ante/$ANTE_SESSION_ID.hint.txt\""
+}
+```
+
+**如果需要让模型看到提示**，请在启动 Ante 前运行这个可信脚本。`SessionStart` 钩子在后台运行，Ante 会丢弃钩子的标准输出。
+
+```bash
+if hint=$(bash "$HOME/.ante/hooks/cbm-discovery-hint.sh") && [[ -n $hint ]]; then
+  ante --append-system-prompt "$hint"
+else
+  ante
+fi
+```
+
+[`--append-system-prompt`](/reference/cli-reference) 仅对新会话生效，会覆盖 `append_system_prompt` 设置。恢复会话时会沿用已保存的提示词。固定的指引可以直接写入项目的 [`AGENTS.md`](/extend/agents-md)。
+
+### 向 Herdr 报告会话状态 {#report-session-state-to-herdr}
+
+在 [Herdr 窗格](https://herdr.dev/tui/docs/add-herdr-support/)中运行 Ante。此示例需要 Python 3.10+ 和 Herdr 0.9.2+。六个事件键使用完全相同的命令，以便 Ante 按顺序处理事件。切换会话时，脚本会报告新会话的状态。只有退出时才会释放窗格。
+
+```json title="~/.ante/hooks.json"
+{
+  "SessionStart": "python3 -I ~/.ante/hooks/herdr.py",
+  "TurnStart": "python3 -I ~/.ante/hooks/herdr.py",
+  "TurnPause": "python3 -I ~/.ante/hooks/herdr.py",
+  "TurnResume": "python3 -I ~/.ante/hooks/herdr.py",
+  "TurnEnd": "python3 -I ~/.ante/hooks/herdr.py",
+  "SessionEnd": {
+    "if": { ".reason": "Shutdown" },
+    "run": "python3 -I ~/.ante/hooks/herdr.py"
+  }
+}
+```
+
+Collie 等 Herdr 客户端可以通过 `ante` 这个名称识别智能体。回合进行中时，脚本报告 `working`，等待审批或回答问题时报告 `blocked`，回合之间报告 `idle`。在 Herdr 以外运行时，脚本直接退出。调用失败或超过一秒时，脚本会跳过这次报告。
+
+```python title="~/.ante/hooks/herdr.py"
+import os
+import subprocess
+import time
+
+env = os.environ
+required = ("HERDR_BIN_PATH", "HERDR_PANE_ID", "HERDR_SOCKET_PATH", "ANTE_SESSION_ID")
+if env.get("HERDR_ENV") != "1" or not all(env.get(k) for k in required):
+    raise SystemExit
+
+event = env["ANTE_EVENT"]
+session = env["ANTE_SESSION_ID"]
+common = [env["HERDR_PANE_ID"], "--source", "ante", "--agent", "ante",
+          "--seq", str(time.monotonic_ns())]
+
+if event == "SessionEnd.Shutdown":
+    args = ["release-agent", *common]
+else:
+    states = {"SessionStart": "idle", "TurnEnd": "idle", "TurnStart": "working",
+              "TurnResume": "working", "TurnPause": "blocked"}
+    state = states.get(event.split(".")[0])
+    if not state:
+        raise SystemExit
+    args = ["report-agent", *common, "--state", state, "--agent-session-id", session]
+    if state == "blocked":
+        args += ["--message", event]
+    args += ["--", "ante", "--resume", session]
+
+try:
+    subprocess.run([env["HERDR_BIN_PATH"], "pane", *args], timeout=1,
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+except (OSError, subprocess.TimeoutExpired):
+    pass
+```
+
+在另一个窗格中运行 `herdr agent list` 查看状态。如需在 Herdr 服务器重启后恢复会话，请保持会话保存功能开启，并确保可以通过 `PATH` 找到 `ante`。此处的恢复命令使用默认的 Ante 配置方案。如需沿用 `--profile work` 等启动参数，请将它们加入恢复命令的参数列表。
+
+如果使用 Herdr 0.8.2，只需报告状态，可以删去 `args += ["--", "ante", "--resume", session]` 这一行。

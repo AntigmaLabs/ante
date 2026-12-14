@@ -10,16 +10,16 @@ Never distribute raw provider keys. Antix issues **Virtual Keys** that act as mi
 
 ## Creating a key
 
-Keys can be generated directly from the Antix Console dashboard at [https://portal.antigma.ai](https://portal.antigma.ai).
+Keys can be generated directly from Antix Console at [https://portal.antigma.ai](https://portal.antigma.ai).
 
 When creating a key, you can set:
-- **Key Name:** a label to identify the key in the portal and traces.
+- **Key Name:** a label to identify the key in Antix Console and traces.
 - **Budget:** an optional hard spend cap (`max_budget` in USD). There is no day/month/lifetime period picker today — it's a single flat cap.
 
-Keys are stored securely — plaintext is returned **exactly once** at creation. Portal-issued keys start with **`sk-antix-…`**.
+Keys are stored securely — plaintext is returned **exactly once** at creation. Keys created in Antix Console start with **`sk-antix-…`**.
 
 :::note
-Per-key model allow-lists and per-key rate limits (rpm/tpm) are not yet exposed in the portal's key-creation flow. See [Error Handling](/antix/concepts/error-handling) for the gateway's current (global, not per-key) rate limiting.
+Per-key model allow-lists and per-key rate limits (rpm/tpm) are not yet exposed in Antix Console's key-creation flow. See [Error Handling](/antix/concepts/error-handling) for the gateway's current (global, not per-key) rate limiting.
 :::
 
 ## Reliable Billing

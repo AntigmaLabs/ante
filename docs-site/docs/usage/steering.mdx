@@ -10,7 +10,7 @@ Don't wait for the agent to finish a wrong turn. Ante lets you interrupt and red
 
 ## Interrupting
 
-Press `Ctrl+C` to interrupt the turn, or `Escape` when no popup is open.
+Press `Ctrl+C` to interrupt the turn, or `Escape` when no popup is open. You can also use `Escape` while the turn is compacting its context.
 
 If you interrupt before the model produces text, reasoning, or a tool call, Ante puts your prompt back in the input box. Any steering you already sent in that turn follows it, then any messages still queued. Edit the draft and press `Enter` when you are ready to send it. Reattach any pasted images you want to send again.
 
@@ -26,6 +26,8 @@ You don't have to stop the turn to redirect it. Type a message while the agent i
 
 - Press `Ctrl+S`, or `Enter` on an empty composer, to **steer**: flush the queued messages into the running turn as live guidance, without interrupting it.
 - Let the turn finish normally to send the queued messages automatically as the next turn.
+
+The queue preview shows up to 240 characters per message. Ante sends the full message.
 
 <img src="/assets/cookbook/steering.gif" alt="Steering a running Ante turn with queued guidance" className="cookbook-demo" />
 

@@ -69,6 +69,17 @@ ante auth add anthropic
 
 在输入框中提问，例如“项目在哪里处理配置文件缺失的情况？” 然后按 `Enter`。您可以继续[检查代码并审阅修改](/usage/tui)，也可以在会话中用 `/model` 切换模型。
 
+## 连接 Qwen（阿里云） {#qwen}
+
+设置 DashScope API 密钥后，即可用内置的 `qwen` 提供商启动会话。
+
+```bash
+export DASHSCOPE_API_KEY="your-dashscope-api-key"
+ante --provider qwen
+```
+
+默认使用阿里云新加坡端点（`https://dashscope-intl.aliyuncs.com/compatible-mode/v1`）。如果密钥属于其他地域，请在启动 Ante 前将 `DASHSCOPE_BASE_URL` 设为该地域以 `/compatible-mode/v1` 结尾的 OpenAI 兼容端点。可运行 `ante auth add qwen` 保存密钥，并通过 `/model` 查看已安装版本的预设。
+
 ## 自定义端点与本地模型 {#custom-endpoints-and-local-models}
 
 如需连接自己的模型端点，运行 `/add-provider` 并按提示输入端点信息，重启 Ante 后，在 `/providers` 中选择它。手动配置方法见[自定义提供商](/reference/catalog-reference#custom-catalog)。

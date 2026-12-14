@@ -14,6 +14,8 @@ import TabItem from '@theme/TabItem';
 
 Ante 作为单一独立的二进制文件分发，没有任何外部运行时依赖 —— 下载即可直接运行。
 
+Linux RISC-V 构建（`linux-riscv64`）支持托管模型提供商。该二进制文件采用静态链接，在 glibc 发行版上无需另行安装 musl 或 `libgcc` 即可运行。
+
 <Tabs groupId="install">
 <TabItem value="script" label="安装脚本" default>
 
@@ -21,7 +23,7 @@ Ante 作为单一独立的二进制文件分发，没有任何外部运行时依
 curl -fsSL https://ante.run/install.sh | bash
 ```
 
-默认情况下会安装至 `~/.ante/bin`，并配置 Shell 的 `PATH`。打开新终端后可运行 `ante`，或在当前终端中立即使用 `~/.ante/bin/ante`。运行 `ante --version` 可检查安装；本指南对应 **v0.4.2**。
+默认情况下会安装至 `~/.ante/bin`，并配置 Shell 的 `PATH`。打开新终端后可运行 `ante`，或在当前终端中立即使用 `~/.ante/bin/ante`。运行 `ante --version` 可检查安装；本指南对应 **v0.4.7**。
 
 安装脚本会显示发布版本、平台和下载大小，并确认 SHA256 校验结果。若想安装到其他目录，可传入 `--dir PATH` 或设置 `ANTE_INSTALL_DIR` 环境变量：
 
