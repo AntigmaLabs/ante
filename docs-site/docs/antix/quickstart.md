@@ -15,11 +15,11 @@ Antix speaks four wire protocols — OpenAI Chat Completions, OpenAI Responses, 
 
 ## Signing in
 
-The Antix portal at [https://portal.antigma.ai](https://portal.antigma.ai) is passwordless by default. Enter your email and click **Send link** — the portal emails you a magic link, and clicking it signs you in (no password or code to type). Google and GitHub OAuth are also available as one-click alternatives on the same login page.
+Antix Console at [https://portal.antigma.ai](https://portal.antigma.ai) is passwordless by default. Enter your email and click **Send link** — Antix emails you a magic link, and clicking it signs you in (no password or code to type). Google and GitHub OAuth are also available as one-click alternatives on the same login page.
 
 ## Getting a key
 
-Once signed in, create a Virtual Key from your dashboard. Portal-issued keys start with **`sk-antix-…`**.
+Once signed in, create a Virtual Key in Antix Console. Keys created there start with **`sk-antix-…`**.
 
 Keys are stored securely; you see the plaintext exactly once at creation.
 
@@ -113,13 +113,13 @@ Not supported: `/v1/embeddings`, `/v1/audio/*`, `/v1/images/*`, `/v1/files`, fin
 
 ## Tagging traffic with an Endpoint
 
-The base URLs above are shared across your organization. To get **per-application** spend, traces, and agent-session analytics, create an **Endpoint** in the portal and use its URL instead. An endpoint URL looks like:
+The base URLs above are shared across your organization. To get **per-application** spend, traces, and agent-session analytics, create an **Endpoint** in Antix Console and use its URL instead. An endpoint URL looks like:
 
 ```
 https://antix.antigma.ai/v1/<endpoint_uuid>/<provider>
 ```
 
-Every request through that URL is automatically tagged with the endpoint's ID, so the portal can break down cost, latency, and traces per endpoint. Authentication still uses your Virtual Key (or BYOK) — endpoints decide *where the traffic lands*, not *who pays*.
+Every request through that URL is automatically tagged with the endpoint's ID, so Antix Console can break down cost, latency, and traces per endpoint. Authentication still uses your Virtual Key (or BYOK) — endpoints decide *where the traffic lands*, not *who pays*.
 
 See [Endpoints](/antix/concepts/endpoints) for creation, scopes, and the analytics tabs.
 

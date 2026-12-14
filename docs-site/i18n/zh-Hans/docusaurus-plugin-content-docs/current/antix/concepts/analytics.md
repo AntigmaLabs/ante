@@ -6,7 +6,7 @@ sidebar_position: 6
 
 # 追踪导出与分析 {#trace-export--analytics}
 
-在 [Antix 门户](https://portal.antigma.ai)中查看账户用量，并深入分析通过[端点](/antix/concepts/endpoints)发送的请求。账户用量与端点追踪的统计范围不同。
+在 [Antix Console](https://portal.antigma.ai) 中查看账户用量，并深入分析通过[端点](/antix/concepts/endpoints)发送的请求。账户用量与端点追踪的统计范围不同。
 
 ## 选择合适的视图 {#find-the-right-view}
 
@@ -40,18 +40,20 @@ BYOK 估算值既不是 Antix 实际收取的费用，也不是上游提供商�
 
 Seedance 用量目前**不支持按端点归属**。请在账户请求历史和密钥用量中查看，而不要在端点追踪或其导出文件中查找。端点导出文件中的 token 字段仅统计文本和缓存 token，不包含视频 token 总量。详见[视频模型与 API](/antix/concepts/videos)。
 
-## 从门户导出 {#export-from-the-portal}
+## 从 Antix Console 导出 {#export-from-antix-console}
 
 1. 打开 **Endpoints（端点）** 选项卡，选择您有权查看的端点，然后打开 **Traces（追踪）**。
 2. 展开筛选控件并选择明确的时间范围，按需添加模型、密钥、认证模式或内容筛选条件。
 3. 使用下载控件选择 **JSON** 或 **NDJSON** 格式，并选择是否包含请求与响应正文。
 4. 在将导出文件视为完整结果之前，请先检查文件末尾的 `manifest`（清单）。
 
-导出接口使用当前已登录的门户身份，并执行与在线查看追踪完全相同的端点可见性检查。仅凭端点 URL 本身无法获得导出权限。导出 API 路径为：
+导出接口使用您当前在 Antix Console 中的登录身份，并执行与在线查看追踪完全相同的端点可见性检查。仅凭端点 URL 本身无法获得导出权限。导出 API 路径为：
 
 ```text
 GET /api/portal/endpoints/{endpoint_id}/traces/download
 ```
+
+这是 Antix Console 自身用于下载的接口，通过您的 Antix Console 登录会话进行身份验证。请按原样使用 `/api/portal/` 前缀。
 
 ### 导出参数 {#export-parameters}
 
@@ -69,39 +71,6 @@ GET /api/portal/endpoints/{endpoint_id}/traces/download
 
 单次导出的结果上限为 **10,000 行**。若收到 `400 cap_exceeded`，请缩小时间窗口或收紧筛选条件；错误响应中会包含行数上限和预估行数。当前实现还限制**每个网关实例**内每位用户每小时最多发起 5 次获准执行的下载尝试。`429 rate_limited` 响应正文中包含 `retry_after_seconds`；请按该时间等待，切勿循环重试。
 
-### 使用门户会话下载 {#download-through-your-portal-session}
-
-如需通过 API 调用，可在**已登录的门户站点**浏览器控制台中运行以下 JavaScript 示例。请将 `YOUR_ENDPOINT_UUID` 替换为您的端点 ID。该示例会导出最近 24 小时的数据（不含请求和响应正文），并在保存文件前校验 `manifest`：
-
-```javascript
-const endpointId = 'YOUR_ENDPOINT_UUID';
-const to = new Date();
-const from = new Date(to.getTime() - 24 * 60 * 60 * 1000);
-const query = new URLSearchParams({
-  from: from.toISOString(),
-  to: to.toISOString(),
-  format: 'json',
-  include_bodies: 'false',
-});
-const response = await fetch(
-  `/api/portal/endpoints/${encodeURIComponent(endpointId)}/traces/download?${query}`,
-  { credentials: 'same-origin' },
-);
-if (!response.ok) throw new Error(`Export failed (${response.status}): ${await response.text()}`);
-const data = await response.json();
-if (!data.manifest || data.manifest.error_code !== null) {
-  throw new Error(`Export incomplete: ${data.manifest?.error_code ?? 'missing manifest'}`);
-}
-const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-const link = document.createElement('a');
-link.href = url;
-link.download = 'antix-traces.json';
-link.click();
-setTimeout(() => URL.revokeObjectURL(url), 1000);
-```
-
-该示例直接复用您当前的门户登录会话；切勿将 API 密钥或会话 Cookie 粘贴到示例代码或导出文件中。
-
 ## 读取文件并验证完整性 {#read-the-file-and-verify-completeness}
 
 **JSON** 格式返回一个包含 `traces` 数组和 `manifest` 对象的 JSON 对象。**NDJSON** 格式每行输出一条追踪记录，最后一行输出带有 `_manifest: true` 的对象——该行是元数据，而非追踪记录。
@@ -118,7 +87,7 @@ setTimeout(() => URL.revokeObjectURL(url), 1000);
 
 ### 正文与可见性 {#bodies-and-visibility}
 
-导出默认不包含请求与响应正文。当设置 `include_bodies=true` 时，获准导出的 `input` 和 `output` 字段会经过门户共用的正文投影与脱敏规则处理。根据网关策略，原始提供商请求/响应字段以及身份验证凭据仍会被排除在外；导出内容并非上游通信的逐字节回放。
+导出默认不包含请求与响应正文。当设置 `include_bodies=true` 时，获准导出的 `input` 和 `output` 字段会经过与 Antix Console 查看追踪时相同的正文投影与脱敏规则处理。根据网关策略，原始提供商请求/响应字段以及身份验证凭据仍会被排除在外；导出内容并非上游通信的逐字节回放。
 
 :::warning 追踪正文中的敏感数据
 脱敏机制并不保证能移除用户提示词或模型回答中的所有机密信息与个人隐私。请将包含正文的导出文件视为敏感数据。导出访问操作及是否包含正文的选项均会记录在读取审计元数据中。90 天查询窗口仅是导出接口的范围限制，而非数据保留期限承诺——请参阅[隐私、安全与数据保留](/antix/concepts/security)。

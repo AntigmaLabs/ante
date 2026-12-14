@@ -16,7 +16,7 @@ Endpoints are independent of authentication: they decide *where* a request lands
 
 ## Creating an endpoint
 
-Endpoints are created from the **Endpoints** tab of the [Antix Portal](https://portal.antigma.ai).
+Endpoints are created from the **Endpoints** tab of [Antix Console](https://portal.antigma.ai).
 
 ### Scope: Personal vs. Organization
 
@@ -27,7 +27,7 @@ When creating an endpoint, you choose its scope:
 
 ### Steps
 
-1. Open the **Endpoints** tab in the portal.
+1. Open the **Endpoints** tab in Antix Console.
 2. In the **Create Endpoint** card, pick the organization the endpoint belongs to.
 3. Select **Personal** or **Org-shared**.
 4. Enter a **Display Name** (e.g., `CI Runner`, `Frontend Production`).
@@ -47,7 +47,7 @@ Click into an endpoint to see its **Provider base URLs**. Antix supports multipl
 https://antix.antigma.ai/v1/<endpoint_uuid>/<provider>/<native_path>
 ```
 
-In the portal, find the row matching your SDK, click **Copy**, and paste it into your application's `base_url` configuration.
+In Antix Console, find the row matching your SDK, click **Copy**, and paste it into your application's `base_url` configuration.
 
 ### By provider SDK
 
@@ -109,14 +109,14 @@ Manage the endpoint's lifecycle and metadata:
 
 - **Edit name** — update the display name.
 - **Duplicate as Org Endpoint** *(personal endpoints only)* — Org Admins can promote a personal endpoint into a brand-new Org-shared endpoint with a *new* URL. The original personal endpoint stays active until you archive it.
-- **Archive** — soft-delete the endpoint. Any client still pointing at the archived URL will immediately receive `410 Gone` (see [Error Handling](/antix/concepts/error-handling)). Historical traces and spend data remain visible in the portal. **Archiving cannot be undone.**
+- **Archive** — soft-delete the endpoint. Any client still pointing at the archived URL will immediately receive `410 Gone` (see [Error Handling](/antix/concepts/error-handling)). Historical traces and spend data remain visible in Antix Console. **Archiving cannot be undone.**
 
 ## Authentication
 
 The endpoint URL routes traffic; you still authenticate the request via the `Authorization` header.
 
 - **Virtual Keys (recommended)** — an Antix-issued key (`sk-antix-…`). The request is billed to your Antix organization under the limits set on that key. See [Virtual Keys](/antix/concepts/virtual-keys).
-- **Bring Your Own Key (BYOK)** — send your raw provider key (e.g., `sk-ant-…`). Antix passes the request to the provider unchanged and does not bill you for it; the portal labels the cost with an *(est.)* badge.
+- **Bring Your Own Key (BYOK)** — send your raw provider key (e.g., `sk-ant-…`). Antix passes the request to the provider unchanged and does not bill you for it; Antix Console labels the cost with an *(est.)* badge.
 
 Endpoints work with either auth mode — the choice is per-request, not per-endpoint.
 
