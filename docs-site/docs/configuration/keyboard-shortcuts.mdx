@@ -26,7 +26,9 @@ Return to chat and press `F6` to open the transcript. Press it again to close it
 
 Press `A` to add another shortcut, `D` to remove the selected one, or `R` to restore **all defaults for that action**. Review the change and press `Enter` to confirm. Removing the last shortcut leaves the action unbound. You can still steer queued messages with `Enter` in an empty input and close the transcript with `q` or `Esc`.
 
-If the new key belongs to another editable action, Ante offers a swap when both assignments are valid. Check both changes before confirming. Fixed shortcuts such as `Ctrl+R` for history search can't be reassigned. See the [full shortcut reference](/reference/tui-reference#keyboard-shortcuts).
+When you **replace** a shortcut with one assigned to another editable action, Ante offers a swap if both assignments are valid. Check both changes before confirming. **Adding** a shortcut with `A` never swaps keys. If `R` reports a conflict, move or remove the other action's binding first, then retry `R`.
+
+Fixed shortcuts such as `Ctrl+R` for history search can't be reassigned. See the [full shortcut reference](/reference/tui-reference#keyboard-shortcuts).
 
 ## Edit keymap.json directly
 
