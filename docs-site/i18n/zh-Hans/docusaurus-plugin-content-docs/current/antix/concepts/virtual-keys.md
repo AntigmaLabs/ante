@@ -10,16 +10,16 @@ sidebar_position: 3
 
 ## 创建密钥 {#creating-a-key}
 
-可以直接在 Antix 门户仪表板 [https://portal.antigma.ai](https://portal.antigma.ai) 中生成密钥。
+可以直接在 Antix Console（[https://portal.antigma.ai](https://portal.antigma.ai)）中生成密钥。
 
 创建密钥时，您可以设置：
-- **Key Name（密钥名称）**：用于在门户和追踪中标识密钥的标签。
+- **Key Name（密钥名称）**：用于在 Antix Console 和追踪中标识密钥的标签。
 - **Budget（预算）**：可选的硬性支出上限（`max_budget`，单位为美元）。目前没有日/月/生命周期期限选择器——它是一个单一的固定上限。
 
-密钥会被安全存储——明文在创建时仅返回**一次**。由门户签发的密钥以 **`sk-antix-…`** 开头。
+密钥会被安全存储——明文在创建时仅返回**一次**。在 Antix Console 中创建的密钥以 **`sk-antix-…`** 开头。
 
 :::note
-单密钥的模型允许列表和单密钥的速率限制（rpm/tpm）目前尚未在门户的密钥创建流程中暴露。有关网关当前的速率限制（全局而非单密钥），请参阅[错误处理](/antix/concepts/error-handling)。
+单密钥的模型允许列表和单密钥的速率限制（rpm/tpm）目前尚未在 Antix Console 的密钥创建流程中暴露。有关网关当前的速率限制（全局而非单密钥），请参阅[错误处理](/antix/concepts/error-handling)。
 :::
 
 ## 可靠计费 {#reliable-billing}

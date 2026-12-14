@@ -30,4 +30,4 @@ This securely authenticates your local agent with the Antix control plane, grant
 
 - **Cost attribution** — every prompt run from an engineer's Ante CLI is attributed to their user ID in the billing ledger and analytics timeline.
 - **Model governance** — restrict which models local agents can use via organization-level model defaults.
-- **Partial offboarding** — removing a member in the portal archives their personal endpoints, cutting off traffic through those URLs within seconds (see [Organizations](/antix/concepts/organizations)). This does **not** revoke the member's Virtual Key or active OAuth session — for a full cutoff, revoke their keys or delete their account.
+- **Partial offboarding** — removing a member in Antix Console archives their personal endpoints, cutting off traffic through those URLs within seconds (see [Organizations](/antix/concepts/organizations)). This does **not** revoke the member's Virtual Key or active OAuth session — for a full cutoff, revoke their keys or delete their account.
