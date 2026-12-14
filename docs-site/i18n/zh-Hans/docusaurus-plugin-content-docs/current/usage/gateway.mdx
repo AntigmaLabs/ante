@@ -124,13 +124,13 @@ ante gateway [--config PATH] [--connect ENDPOINT] [--model MODEL] [--provider PR
 | 参数标识 | 默认值 | 说明 |
 | --- | --- | --- |
 | `--config` | `~/.ante/channels.json` | 渠道配置文件的路径 |
-| `--connect` | `unix:~/.ante/run/serve.sock` | Ante 宿主端点：`unix:<path>`、`ws://<addr>`、`wss://<addr>` 或 `stdio`。可通过 `ante serve --sock` 启动宿主 |
+| `--connect` | Ante 主目录下的 `run/serve.sock` | Ante 宿主端点：`unix:<path>`、`ws://<addr>`、`wss://<addr>` 或 `stdio`。可通过 `ante serve --sock` 启动宿主 |
 | `--model` | — | 请求的模型（未指定时使用宿主设置） |
 | `--provider` | — | 请求的提供商（未指定时由宿主解析） |
 | `--output-format` | `minimal` | 网关 stdout 输出格式：`minimal`、`human` 或 `json` |
 
 :::tip
-默认情况下，`ante gateway` 连接本地宿主套接字 `unix:~/.ante/run/serve.sock`。若需连接其他端点，请传入 `--connect`（例如 `ante gateway --connect unix:/tmp/ante.sock`）。
+省略 `--connect` 时，网关连接 `ante serve --sock` 在 `ANTE_HOME`（默认为 `~/.ante`）下创建的套接字。显式指定端点时，SDK 会原样使用 `unix:` 后的路径。在 shell 中，可用 `ante gateway --connect "unix:$HOME/.ante/run/serve.sock"` 指定默认位置。写在 `unix:` 后的 `~` 不会展开。
 :::
 
 ### 输出格式 {#output-formats}
