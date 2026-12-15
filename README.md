@@ -28,7 +28,7 @@ ante --offline-model qwen3.8-27b -p "add error handling"        # zero API keys,
 
 > **Already using Claude Code or Codex?** Give them the [`ante` skill](curated/skills/ante/SKILL.md) for cross-model second opinions or to [keep sensitive files local](#keep-sensitive-data-local).  
 > **For AI agents:** [`llms.txt`](https://docs.antigma.ai/llms.txt) · [`llms-full.txt`](https://docs.antigma.ai/llms-full.txt) · [`SKILL.md`](curated/skills/ante/SKILL.md)  
-> **Build on any layer:** [profiles & skills](curated) to shape the whole agent · [`ante-sdk`](crates/ante-sdk) to drive the runtime from your own interface · [`ante-llm`](crates/llm) to write your own loop on Ante's model layer · [how to pick →](https://docs.antigma.ai/usage/build-an-agent)
+> **Build on any layer:** [profiles & skills](curated) to shape the whole agent · [`ante-sdk`](crates/ante-sdk) to drive the runtime from your own interface · [`ante-llm`](crates/llm) to write your own loop on Ante's model layer, starting from the one-file [`mini-ante`](examples/mini-ante) · [how to pick →](https://docs.antigma.ai/usage/build-an-agent)
 
 We care about **the harness, not a co-trained model or a secret prompt**. The harness and the model are a dynamic duo: they should evolve together without being bound together, and prompts belong to the user. In Ante, [one settings profile](#one-binary-many-agents) can define the whole agent, replacement system prompt included.
 
