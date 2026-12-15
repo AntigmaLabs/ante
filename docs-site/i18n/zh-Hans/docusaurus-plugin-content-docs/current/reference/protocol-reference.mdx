@@ -26,7 +26,7 @@ Project (项目)
 
 客户端发送操作指令（`Op`），接收事件（`Evt`）。典型会话先发送 `StartSession`，每个轮次发送一次 `UserInput`，然后读取事件直到 `TurnEnd`。轮次暂停时，客户端以 `ApprovalResponse` 或 `QuestionResponse` 作答，同一轮次随即恢复。`Interrupt` 以 `Interrupted` 状态结束当前轮次，会话保持打开，等待下一次 `UserInput`。完整消息序列参见[完整交互生命周期示例](#complete-flow-example)。
 
-当对话接近模型的上下文上限时，Ante 会总结较早的历史并保留近期消息，并通过 `CompactStart` 与 `CompactEnd` 事件告知客户端。客户端也可以通过 [`Compact`](#compact) 主动请求压缩；`auto_compact` [配置项](/configuration/preference#settings-file)可关闭自动触发。过长或较早的工具输出可能在模型上下文中被缩短，完整结果仍保留在已保存会话的事件日志中。
+当对话接近模型的上下文上限时，Ante 会[压缩较早的历史消息](#compaction-events)，并发出 `CompactStart` 和 `CompactEnd` 事件。客户端可通过 [`Compact`](#compact) 主动请求压缩。将 [`auto_compact`](/configuration/preference#settings-file) 设为 `false` 可关闭自动触发。模型上下文中被裁剪的工具结果仍可在已保存会话的事件日志中完整查看。
 
 工具调用受[权限规则](/configuration/permission)管控。规则判定为 **Ask** 的调用会以 `TurnPause` 暂停轮次，直到客户端作出响应。
 
@@ -243,7 +243,7 @@ Project (项目)
 { "op": { "RewindSession": { "to": "op_01ARZ..." } }, "id": "op_..." }
 ```
 
-会话必须启用保存，且没有运行或排队的轮次、活动目标或运行中的后台任务。输入必须仍可恢复：保存的输入边界在恢复会话后保留，并复制到分叉会话中；切换模型或提供商不会使这些边界失效。成功替换历史的压缩会使之前的边界失效，压缩失败则保留它们。请求被拒绝时发出 `Error`，不改变对话；成功时发出 [`SessionRewound`](#sessionrewound)。
+会话必须启用保存，且没有运行或排队的轮次、活动目标或运行中的后台任务。输入必须仍可恢复：保存的输入边界在恢复会话后保留，并复制到分叉会话中；切换模型或提供商不会使这些边界失效。根据 [`CompactEnd.summary`](#compactend) 判断压缩是否使之前的回退点失效。请求被拒绝时发出 `Error`，不改变对话；成功时发出 [`SessionRewound`](#sessionrewound)。
 
 ### ForkSession {#forksession}
 
@@ -738,6 +738,8 @@ Project (项目)
 
 ### 上下文压缩事件 {#compaction-events}
 
+自动压缩会保留最新一步。如果仅这一步就超出了可用空间，Ante 会保留其工具结果的开头和结尾。如果生成摘要的请求失败，Ante 仍会从模型上下文中移除较早的消息，并插入一条未能生成摘要的提示。
+
 #### CompactStart {#compactstart}
 
 对话历史压缩开始时触发。
@@ -748,7 +750,7 @@ Project (项目)
 
 #### CompactEnd {#compactend}
 
-对话历史压缩完成时触发。`summary` 非 `null` 时，表示该文本已提交为压缩历史的替代内容，并作为后续上下文保留；客户端应使之前的回退与分叉目标失效。`null` 表示未提交历史替换，原有目标仍然有效。不要仅因收到 `CompactStart` 就清除目标。
+收到 `CompactEnd` 后再更新回退和分叉目标。`summary` 非 `null` 时，其中的文本已经替换了较早的历史消息。即使这段文本只是一条未能生成摘要的提示，也应使之前的目标失效。如果 `summary` 为 `null`，Ante 保留了历史消息，之前的目标依然有效。
 
 ```json
 { "event": { "CompactEnd": { "summary": "用户要求进行..." } } }

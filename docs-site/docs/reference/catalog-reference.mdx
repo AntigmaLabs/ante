@@ -195,17 +195,24 @@ A model served by several providers is patched on each one you use.
 
 ## Third-party providers
 
-### Using Open Router
+### Using OpenRouter {#using-open-router}
 
-1. Sign up at [openrouter.ai](https://openrouter.ai/) and generate an API key.
-2. Set your API key:
-   ```bash
-   export OPENROUTER_API_KEY="sk-or-..."
-   ```
-3. Use any model from [Open Router's model list](https://openrouter.ai/models):
-   ```bash
-   ante --provider openrouter --model deepseek/deepseek-v4.1-flash-1017
-   ```
+Set your [OpenRouter API key](https://openrouter.ai/) in the shell where you start Ante. For example, to use GPT-6.3 Astra, select **OpenRouter Responses** in `/providers` or run the following command.
+
+```bash
+export OPENROUTER_API_KEY="sk-or-..."
+ante --provider openrouter-responses --model openai/gpt-6.3-astra
+```
+
+All three providers read `OPENROUTER_API_KEY`. Each has its own `/model` list.
+
+| Provider ID | API | Example model ID |
+| --- | --- | --- |
+| `openrouter` | Chat Completions | `deepseek/deepseek-v4.1-flash-1017` |
+| `openrouter-responses` | Responses | `openai/gpt-6.3-astra` |
+| `openrouter-anthropic` | Anthropic Messages | `anthropic/claude-sonnet-5.5` |
+
+The `openrouter-responses` picker also lists `openai/gpt-6.2-astra-pro`, `openai/gpt-6.2-sol`, and `openai/gpt-6.2-sol-pro`. Gemini Argon is no longer a built-in OpenRouter preset. Use `ante catalog` to check your installed presets or browse [OpenRouter’s model list](https://openrouter.ai/models).
 
 ### OpenAI transports
 
@@ -240,6 +247,8 @@ Notes:
 ### OpenAI-compatible providers
 
 Ante sends prior assistant reasoning back in `reasoning_content` for every Chat Completions profile. The endpoint must accept this field to use reasoning models with Ante. Endpoints that reject it, including Cerebras, are incompatible with this history format. DeepSeek also receives an empty `reasoning_content` string on prior assistant tool calls that have no reasoning text.
+
+When replaying a batch of tool calls, Ante sends all `tool` responses together, then sends any image or document attachments in separate `user` messages. Each attachment group and its tool response carry the same tool call ID, so you can match them even when only some tools return attachments.
 
 Many LLM providers expose an OpenAI-compatible API (e.g., Together AI, Fireworks, Groq Cloud, Perplexity). For a one-off you can reuse the built-in `openai-compatible` provider via env vars (no catalog edit needed):
 

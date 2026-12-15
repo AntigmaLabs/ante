@@ -178,7 +178,7 @@ git diff | ante -p "review this for security issues"
 # Update, switch channels, or pin a release
 ante update
 ante update --channel nightly
-ante update --version v0.4.7
+ante update --version v0.4.8
 ```
 
 ## One binary, many agents

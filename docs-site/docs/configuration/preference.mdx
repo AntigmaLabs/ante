@@ -11,7 +11,9 @@ If Ante can't read or parse `settings.json` or `offline.json`, it reports the fi
 
 When a file loads with an invalid [permission rule](/configuration/permission#rules) or [offline model entry](/local/offline#configuration-reference), the notice identifies the bad entry. The notice also tells you what to fix before Ante can save that file.
 
-Most of these settings can also be viewed and changed interactively with the `/config` command in the TUI — a searchable settings dialog with in-place toggles (tips, ambient predictions, grouped tool activity, chat render mode, prompt level, auto compact, resize reflow, default permission mode, update channel) and shortcuts into the dedicated dialogs (theme, model, provider, status line, MCP servers, offline mode). Changes are persisted to `settings.json` immediately; render-mode changes apply live, while settings consumed at startup, such as `resize_reflow`, are marked "(next session)" and take effect on the next session.
+Use `/config` in the TUI to search and change settings. Ante saves preferences to the active settings file immediately. Changes to **Render mode** apply live. Settings marked **(next session)**, such as `resize_reflow`, take effect the next time you start a session.
+
+To change the keys for steering, inserting a newline, or toggling the transcript, open [Keyboard shortcuts](/configuration/keyboard-shortcuts) in `/config`. Ante saves these bindings separately in `~/.ante/keymap.json`.
 
 An example `settings.json`:
 
@@ -53,11 +55,11 @@ An example `settings.json`:
   },
   "model_effort": {
     "claude-sonnet-5-5": "medium",
-    "gpt-6.1-sol": "high"
+    "gpt-6.2-sol": "high"
   },
   "providers": {
     "anthropic": { "model": "claude-sonnet-5-5" },
-    "openai": { "model": "gpt-6.1-sol" }
+    "openai": { "model": "gpt-6.2-sol" }
   },
   "mcp_servers": {
     "filesystem": {
@@ -93,7 +95,7 @@ An example `settings.json`:
 | `expand_pasted_text` | Show large text pastes inline in the composer instead of collapsing them into placeholders. Off by default. Changes in `/config` apply immediately to new text pastes. Image pastes are unaffected. |
 | `prompt_level` | Detail in built-in tool descriptions for new sessions. Use `full` (default), `short`, or `min`. Set it in **Prompt level** in `/config` or override it for a launch with `--prompt-level`. If you used `"short_prompt": true`, replace it with `"prompt_level": "short"` |
 | `max_concurrent_subagents` | Cap on how many subagents a session runs at once. When the model spawns more `Agent` calls than this in one message, the extra calls wait for a slot (the TUI shows `waiting for a subagent slot`) instead of starting immediately, and the `Agent` tool description tells the model about the cap. Unset, `null`, or `0` means no cap. Set it to `1` for a local model that serves one request at a time, so queued subagents don't sit in the server's queue until [`stream_idle_timeout_secs`](/reference/catalog-reference#provider-fields) fires. Settings-only, applied when starting or resuming a session; see [Concurrency limit](/extend/subagents#concurrency-limit) |
-| `auto_compact` | Automatically summarize older context as the conversation nears the model's context limit. On unless set to `false`; `/compact` and overflow recovery still work when disabled. Toggling it in `/config` applies to the running session |
+| `auto_compact` | [Compact older context](/reference/protocol-reference#compaction-events) as the conversation nears the model’s context limit. On by default. Turning it off in `/config` takes effect immediately. Manual `/compact` and overflow recovery still work. |
 | `channel` | Release channel `ante update` and background updates track (`stable` or `nightly`). Defaults to `stable`; legacy `latest` values are treated as `stable`. See [Update & Channels](/start/update). |
 | `auto_update` | Install new releases in the background. On unless set to `false`, which only announces them; also the **Auto-update** toggle in `/config`. See [Background updates](/start/update#background-updates) |
 | `resize_reflow` | Scrollback strategy on terminal resize: `conservative` (default) or `purge` (see below) |
@@ -163,10 +165,10 @@ The `status_line` field controls which items appear in the top row of the TUI fo
 | `context-tokens` | Context-window usage in tokens, shown as `76k/200k ctx` (used over the window limit, the same figure as `/context`; omitted until known; off by default) |
 | `terminals` | Live `ante-*` tmux sessions, shown by name (omitted when none are running or tmux is unavailable) |
 
-Two pairs collapse into one compound item when both halves are enabled: effort folds into the model name as `gpt-6.1-sol(high)` (every level, `min` included), and the branch folds into the directory as `project ⑂main`. So the default footer reads:
+When both `model-name` and `effort` are enabled, the model name includes the effort in parentheses, even at `min`. With both `current-dir` and `git-branch` enabled, the branch appears beside the directory. Here’s a typical footer.
 
 ```
-gpt-6.1-sol(high) · openai · project ⑂main · 42% ctx
+gpt-6.2-sol(high) · openai · project ⑂main · 42% ctx
 ```
 
 Each half stays an independent toggle — turn `model-name` off and `effort` goes back to its own `effort: high` item.
@@ -174,7 +176,7 @@ Each half stays an independent toggle — turn `model-name` off and `effort` goe
 Ante reads the branch from the nearest `.git` above the working directory, so it also shows when you start in a subfolder. In a linked Git worktree the worktree's name stands in for the branch:
 
 ```
-gpt-6.1-sol(high) · openai · project ⊂ fix-login · 42% ctx
+gpt-6.2-sol(high) · openai · project ⊂ fix-login · 42% ctx
 ```
 
 Default: all items except `context-tokens`, in the order above. Configure via `~/.ante/settings.json` or the `/statusline` command in the TUI.
@@ -209,7 +211,7 @@ The JSON input is a compatible subset of [Claude Code's statusline input](https:
 {
   "cwd": "/work/repo",
   "session_id": "ses_...",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "model": { "id": "claude-sonnet-5-5", "display_name": "claude-sonnet-5-5" },
   "workspace": { "current_dir": "/work/repo", "project_dir": "/work/repo" },
   "thinking": { "enabled": true },
@@ -324,7 +326,7 @@ Settings can be overridden per-session via CLI flags.
 | `GEMINI_API_KEY` | API key for Google Gemini |
 | `VERTEX_GEMINI_API_KEY` | API key for Vertex AI Gemini |
 | `XAI_API_KEY` | API key for Grok (xAI) |
-| `OPENROUTER_API_KEY` | API key for Open Router |
+| `OPENROUTER_API_KEY` | API key for OpenRouter |
 | `ZAI_API_KEY` | API key for Zai |
 | `DEEPSEEK_API_KEY` | API key for DeepSeek |
 | `ANTIX_API_KEY` | API key for Antix |
@@ -332,7 +334,7 @@ Settings can be overridden per-session via CLI flags.
 | `ANTHROPIC_BASE_URL` | Override the Anthropic base URL |
 | `OPENAI_BASE_URL` | Override the OpenAI base URL |
 | `OPENAI_COMPATIBLE_BASE_URL` | Override the base URL for the OpenAI Compatible provider |
-| `OPENROUTER_BASE_URL` | Override the Open Router base URL |
+| `OPENROUTER_BASE_URL` | Override the OpenRouter base URL |
 | `DEEPSEEK_BASE_URL` | Override the DeepSeek base URL |
 | `ANTIX_BASE_URL` | Override the Antix base URL |
 | `MODEL_TEMPERATURE` | Override model temperature (float) |

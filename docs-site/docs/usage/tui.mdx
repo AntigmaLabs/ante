@@ -79,7 +79,7 @@ Run `/rewind`, or press `Esc` twice quickly with an empty composer and no popup 
 
 Ante restores the current conversation to just before the selected input, removes that input and the conversation after it, and puts the prompt text back in the composer for editing. Press `Enter` after editing to start a new turn.
 
-Rewind changes the conversation and model context; **it does not undo file edits, shell commands, or other external actions**. Finish or interrupt the active turn, resolve queued inputs, clear any goal with `/goal clear`, and wait for background jobs to finish before rewinding. Session saving must be enabled. Reachable inputs survive a resume and are carried into forks, so you can also choose prompts from a previous run or copied from the parent. Switching models or providers preserves those restore points. A successful compaction that replaces history makes earlier cut points unavailable; a failed compaction preserves them.
+Rewind changes the conversation and model context; **it does not undo file edits, shell commands, or other external actions**. Finish or interrupt the active turn, resolve queued inputs, clear any goal with `/goal clear`, and wait for background jobs to finish before rewinding. Session saving must be enabled. Reachable inputs survive a resume and are carried into forks, so you can also choose prompts from a previous run or copied from the parent. Switching models or providers preserves those restore points. When [compaction](/reference/protocol-reference#compaction-events) replaces older messages, you lose the rewind points for those messages, even if Ante could only write a note in place of a summary.
 
 ## Fork a conversation {#fork-a-conversation}
 
@@ -127,7 +127,9 @@ These commands run immediately under your authorization. For interactive program
 
 ### Check on background jobs {#background-jobs}
 
-Ask Ante to run a long command in the background, such as a build or a test suite, and keep working while it runs. The footer shows `N bg jobs`. With the composer empty, press `↓` to select it (below the sub-agent list, if one is showing) and `Enter` to see each command's status, runtime, and latest output. `←` goes back to the list and `Esc` closes it. Ante is notified when each job finishes.
+Ask Ante to run a build or test suite in the background so you can keep working. By default, the [Bash tool](/reference/tools-reference#bash) waits up to 60 seconds before a running command becomes a background job. A command ending in `&` goes straight to the background unless the model specifies a wait time.
+
+The footer shows `N bg jobs`. With the composer empty, press `↓` to select it (below the sub-agent list, if one is showing) and `Enter` to see each command's status, runtime, and latest output. `←` goes back to the list and `Esc` closes it. Ante is notified when each job finishes.
 
 <img src="/assets/cookbook/background-jobs.gif" alt="Two background jobs running, opened from the footer to show a build's live output" className="cookbook-demo" />
 
@@ -214,7 +216,9 @@ For a task with a clear finish line, set a goal:
 
 Ante continues checking progress against that condition. Use `/goal` to inspect it and `/goal clear` to end the loop. See [Goal Sessions](/usage/goal-sessions) for how completion and interruptions work.
 
-If the conversation gets long, run `/context` to inspect its size. Use `/compact focus on the remaining test failures` to summarize older work while preserving the thread you need next.
+Run `/context` to check how much of the context window is in use. To summarize older work before the window fills, try `/compact focus on the remaining test failures`.
+
+If automatic compaction reports that it couldn’t write a summary, Ante has already removed older messages from the model’s context. Open the [transcript](#transcript-view) and restate any decisions or constraints the model still needs.
 
 ### Name the work {#session-title}
 

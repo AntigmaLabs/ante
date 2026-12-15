@@ -21,7 +21,9 @@ ANTE_PROFILE=review ante -p "review this change"
 ante update --profile work
 ```
 
-Under a profile, `/config` changes persist to the selected settings file. `mcp.json` and `offline.json` remain shared across profiles; see the exceptions below. Profile names may contain lowercase ASCII letters, digits, `-`, and `_`. An unknown name prints a warning and falls back to `settings.json` rather than creating a new file.
+`/config` saves preferences to the selected profile. All profiles share [keyboard shortcuts](/configuration/keyboard-shortcuts) in `keymap.json`, plus `mcp.json`, `offline.json`, and [hooks.json](/extend/hooks#configuration-and-input). A profile can override individual hook events and supply its own `offline` section.
+
+Profile names may contain lowercase ASCII letters, digits, `-`, and `_`. An unknown name prints a warning and falls back to `settings.json` rather than creating a new file.
 
 Run `ante doctor --profile <name>` to check that a profile loads and see which provider and model it resolves to.
 

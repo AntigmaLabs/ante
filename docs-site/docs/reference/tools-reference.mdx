@@ -45,11 +45,21 @@ In content mode, each long line is clipped to 500 characters including truncatio
 
 ### Bash
 
-Execute shell commands. Each call runs in a fresh non-interactive process — shell state does not persist between calls. Commands receive the calling session ID in `ANTE_SESSION` instead of inheriting stale parent process values. The optional `max_wait_ms` field controls how long Ante waits for the command to finish inline (default `10000`, clamped to `250`–`3600000`, up to one hour). Expiring that window never kills or times out the command: Ante returns a background handle under `~/.ante/run/jobs/<proc-id>/` with its pid, partial output, and growing `status.json`, `stdout.txt`, and `stderr.txt` files. Use a short window such as `250` for a server or watcher; do not append `&`, which is redundant and stripped automatically.
+Each Bash call runs in a fresh non-interactive shell. Shell state does not persist between calls. `ANTE_SESSION` contains the calling session’s ID.
+
+The Bash tool’s wait time controls when Ante returns a background handle. The command can keep running after that.
+
+| Bash call | How long Ante waits |
+| --- | --- |
+| `cargo test` | Up to 60 seconds (`60000` ms) by default |
+| `cargo test &` | Returns a background handle immediately |
+| Either command with `max_wait_ms` set | Uses the supplied wait even with a trailing `&`. Ante clamps the value to `250`–`3600000` ms (up to one hour). |
+
+For a command still running at the end of the wait, the handle includes the PID, partial output, and paths to `status.json`, `stdout.txt`, and `stderr.txt` under `~/.ante/run/jobs/<proc-id>/`.
 
 If the command finishes inside the window, Ante returns its output inline. A stream over 20,000 bytes keeps its beginning and end, with the full-output file named on its first line; those files remain until later collection. Untruncated inline results discard their handle files immediately.
 
-After a background handle has been returned, the job survives Ante restarts and is never collected while live; once settled, its directory is collected on a later startup after sitting unchanged for 24 hours. When a background job exits, its completion notification automatically re-enters the session at the model's next step boundary or turn start (delivering a notification block with exit code, duration, output tails, and file paths), removing the need for manual polling. If the current task depends on the result, choose a longer `max_wait_ms` when starting the command.
+Once Ante returns a handle, the job survives restarts. When the job exits, Ante reports the exit code, duration, output tails, and file paths at the next model step or turn. You can also [check the job in the TUI](/usage/tui#background-jobs). Ante keeps live jobs and removes a finished job’s directory on a later startup once it has been unchanged for 24 hours.
 
 Interrupting a Bash call before it returns a handle terminates the whole process group, including child and grandchild processes. To stop an already-backgrounded job, send a signal to its process group with `kill -- -<pid>`. Requires approval.
 

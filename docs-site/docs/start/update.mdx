@@ -6,7 +6,9 @@ description: "Keep Ante up to date and pick the release channel that fits your a
 
 Ante ships as a single binary and updates itself in place: a running session installs new releases in the background, and `ante update` installs one now. Both re-run the same `install.sh` script that performs the first install, against the channel this binary tracks.
 
-This guide targets **v0.4.7**. Check your installed version with `ante --version`.
+This guide targets **v0.4.8**. Check your installed version with `ante --version`.
+
+If you wrote hooks for v0.4.7 that use `ANTE_MESSAGE`, [update them to read reply text from stdin](/extend/hooks#save-reply-text). Ante no longer sets that variable.
 
 ## Background updates
 
@@ -45,8 +47,8 @@ If Ante cannot write beside its binary, for example an AUR package installed as 
 Install an exact release with `--version`:
 
 ```bash
-ante update --version v0.4.7
-ante update --version 0.4.7
+ante update --version v0.4.8
+ante update --version 0.4.8
 ```
 
 This bypasses the channel's "newer than current" check, so it can upgrade, reinstall the current version, or roll back to an older published release. When rolling back, Ante remembers the version you left so background updates do not immediately reinstall it.

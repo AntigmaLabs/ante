@@ -25,7 +25,7 @@ Project
 
 Clients send operations (`Op`) and receive events (`Evt`). A typical session sends `StartSession`, then a `UserInput` per turn, and reads events until `TurnEnd`. When a turn pauses, the client answers with `ApprovalResponse` or `QuestionResponse` and the same turn resumes. `Interrupt` ends the active turn with status `Interrupted`, and the session stays open for the next `UserInput`. See the [complete flow example](#complete-flow-example) for the full message sequence.
 
-As a conversation nears the model's context limit, Ante summarizes older history while keeping recent messages, and reports it with `CompactStart` and `CompactEnd`. Clients can also request this with [`Compact`](#compact); the `auto_compact` [setting](/configuration/preference#settings-file) turns the automatic trigger off. Large or older tool outputs may be shortened in the model's context, while the full results stay in the saved session's event log.
+Near the model’s context limit, Ante [compacts older history](#compaction-events) and emits `CompactStart` and `CompactEnd`. Clients can request compaction with [`Compact`](#compact). Set [`auto_compact`](/configuration/preference#settings-file) to `false` to disable the automatic trigger. Tool results shortened in the model’s context remain available in the saved session’s event log.
 
 Tool calls are gated by [permission rules](/configuration/permission). A call the rules mark **Ask** pauses the turn with `TurnPause` until the client responds.
 
@@ -242,7 +242,7 @@ Restore the active session's conversation and visible history to just before inp
 { "op": { "RewindSession": { "to": "op_01ARZ..." } }, "id": "op_..." }
 ```
 
-The session must be saved, with no running or queued turn, active goal, or running background job. The input must still be reachable: saved input boundaries survive resume and are copied into forks; switching models or providers preserves them. A successful history-replacing compaction invalidates earlier boundaries; failed compaction leaves them intact. A refused request emits `Error` without changing the conversation. Success emits [`SessionRewound`](#sessionrewound).
+The session must be saved, with no running or queued turn, active goal, or running background job. The input must still be reachable: saved input boundaries survive resume and are copied into forks; switching models or providers preserves them. Use [`CompactEnd.summary`](#compactend) to determine whether compaction invalidated earlier boundaries. A refused request emits `Error` without changing the conversation. Success emits [`SessionRewound`](#sessionrewound).
 
 ### ForkSession
 
@@ -737,6 +737,8 @@ Emitted when tracked work handed off by a tool call finishes, such as a Bash com
 
 ### Compaction events
 
+Automatic compaction keeps the newest step. If that step alone is too large, Ante keeps the beginning and end of its tool results. If the summary request fails, Ante still removes older messages from the model’s context and inserts a note that no summary was written.
+
 #### CompactStart
 
 Emitted when dialog compaction begins.
@@ -747,7 +749,7 @@ Emitted when dialog compaction begins.
 
 #### CompactEnd
 
-Emitted when dialog compaction completes. A non-null `summary` is the text committed as the replacement for compacted history and carried forward as context; clients should invalidate earlier rewind and fork targets. `null` means no history replacement was committed, so those targets remain valid. Do not invalidate targets on `CompactStart` alone.
+Wait for `CompactEnd` before updating rewind and fork targets. A non-null `summary` contains the text that replaced older history. Invalidate earlier targets even when that text is a fallback note. If `summary` is `null`, Ante kept the history and those targets remain valid.
 
 ```json
 { "event": { "CompactEnd": { "summary": "The user asked to..." } } }

@@ -19,7 +19,9 @@ description: 在 Ante 会话事件发生时运行本地命令。
 
 ## 保存回复正文 {#save-reply-text}
 
-使用 `jq` 从标准输入读取 JSON 事件。下面的命令会将每条完整消息追加到该会话专用的文件中。回复可能包含敏感信息，因此新建的文件仅限当前用户读写。
+从 v0.4.8 起，Ante 不再设置 `ANTE_MESSAGE`。如果旧钩子使用了该变量，请改为订阅 `AgentMessage`，用 `jq -r` 从标准输入的 JSON 中读取 `.event.AgentMessage`。
+
+下面的钩子会将每条完整消息追加到以会话 ID 命名的文件中。回复可能包含敏感信息，因此 `umask 077` 将新建文件的读写权限限制为当前用户。
 
 ```json title="~/.ante/hooks.json"
 {
@@ -44,7 +46,7 @@ description: 在 Ante 会话事件发生时运行本地命令。
 
 ## 筛选事件 {#filter-events}
 
-事件键区分大小写。请使用 `TurnEnd` 等事件名，或用 `*` 匹配所有可观察事件。每个键接受一条命令字符串、一个规则对象，或由字符串和规则对象组成的列表。规则中的 `run` 接受一条命令字符串或字符串列表。
+Ante 启动时会根据[协议事件](/reference/protocol-reference#events-daemon--client)校验事件名和 `if` 筛选条件。事件名区分大小写。请使用 `TurnEnd` 等事件名，或用 `*` 匹配所有可观察事件。每个键接受一条命令字符串、一个规则对象，或由字符串和规则对象组成的列表。规则中的 `run` 接受一条命令字符串或字符串列表。
 
 `if` 只支持下表中的事件和字段，不能与 `*` 一起使用。填写一个类型，或填写列表以匹配其中任一类型。`TurnEnd.Error` 这样的完整名称只用于 `ANTE_EVENT`。配置中请使用 `TurnEnd` 作为键，并用 `if` 筛选类型。
 
@@ -55,7 +57,7 @@ description: 在 Ante 会话事件发生时运行本地命令。
 | `ToolEnd` | `.status` | `Completed`、`Cancelled`、`Denied`、`Failed` |
 | `SessionEnd` | `.reason` | `Replaced`、`Shutdown` |
 
-钩子可匹配 `SessionStart`、`UserInput`、`AgentMessage` 和 `ToolStart` 等实时事件。流式增量、进度更新和恢复时回放的历史事件会被跳过。事件名与载荷结构见[协议事件](/reference/protocol-reference#events-daemon--client)。
+钩子可匹配 `SessionStart`、`UserInput`、`AgentMessage` 和 `ToolStart` 等实时事件。流式增量、进度更新和恢复时回放的历史事件会被跳过。
 
 ## 配置与输入 {#configuration-and-input}
 

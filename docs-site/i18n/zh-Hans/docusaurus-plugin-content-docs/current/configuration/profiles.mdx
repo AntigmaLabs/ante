@@ -21,7 +21,9 @@ ANTE_PROFILE=review ante -p "审查本次改动"
 ante update --profile work
 ```
 
-使用 Profile 时，`/config` 的更改保存到所选设置文件。`mcp.json` 与 `offline.json` 仍由所有 Profile 共享，详见下文。名称可包含小写 ASCII 字母、数字、`-` 与 `_`。未知名称会警告并回退到 `settings.json`，不会创建新文件。
+`/config` 将偏好保存到选定的 Profile。所有 Profile 共用 `keymap.json` 中的[键盘快捷键](/configuration/keyboard-shortcuts)，以及 `mcp.json`、`offline.json` 和 [hooks.json](/extend/hooks#configuration-and-input)。每个 Profile 可以按事件覆盖钩子，也可以定义自己的 `offline` 节。
+
+名称可包含小写 ASCII 字母、数字、`-` 与 `_`。未知名称会警告并回退到 `settings.json`，不会创建新文件。
 
 运行 `ante doctor --profile <name>` 可检查 Profile 能否正常加载，并查看其解析到的提供商与模型。
 

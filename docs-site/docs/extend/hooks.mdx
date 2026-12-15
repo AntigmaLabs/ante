@@ -19,7 +19,9 @@ Restart Ante and send a prompt. When the turn finishes, run `tail -n 5 ~/.ante-t
 
 ## Save reply text
 
-Read the JSON event on standard input with `jq`. This command appends each complete message to a file named after the session ID. Replies can contain sensitive data, so `umask 077` restricts new files to your account.
+Since v0.4.8, Ante no longer sets `ANTE_MESSAGE`. To migrate a hook that used it, subscribe to `AgentMessage` and read `.event.AgentMessage` from the JSON on stdin with `jq -r`.
+
+This hook appends each complete message to a file named after the session ID. Replies can contain sensitive data, so `umask 077` restricts new files to your account.
 
 ```json title="~/.ante/hooks.json"
 {
@@ -44,7 +46,7 @@ Use `if` to select failed turns, then read the error headline from the full even
 
 ## Filter events
 
-An event key is case-sensitive. Use the event name, such as `TurnEnd`, or `*` for all observable events. Each key accepts one command string, one rule object, or a list of strings and rule objects. A rule's `run` accepts a string or a list of strings.
+Ante checks event names and `if` filters against the [protocol events](/reference/protocol-reference#events-daemon--client) at startup. Names are case-sensitive. Use the event name, such as `TurnEnd`, or `*` for all observable events. Each key accepts one command string, one rule object, or a list of strings and rule objects. A rule's `run` accepts a string or a list of strings.
 
 Use `if` with the events and fields below. Give one kind or a list to match any listed kind. The wildcard `*` cannot take an `if` filter. A dotted name such as `TurnEnd.Error` is the value of `ANTE_EVENT`. In the configuration, use `TurnEnd` as the key and filter by status.
 
@@ -55,7 +57,7 @@ Use `if` with the events and fields below. Give one kind or a list to match any 
 | `ToolEnd` | `.status` | `Completed`, `Cancelled`, `Denied`, `Failed` |
 | `SessionEnd` | `.reason` | `Replaced`, `Shutdown` |
 
-Hooks can match live events such as `SessionStart`, `UserInput`, `AgentMessage`, and `ToolStart`. Streaming deltas, progress updates, and history replay on resume are skipped. See the [protocol events](/reference/protocol-reference#events-daemon--client) for event names and payloads.
+Hooks can match live events such as `SessionStart`, `UserInput`, `AgentMessage`, and `ToolStart`. Streaming deltas, progress updates, and history replay on resume are skipped.
 
 ## Configuration and input
 

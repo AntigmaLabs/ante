@@ -149,6 +149,8 @@ ANTE_SERVE_TOKEN="your-secret-token" ante serve --ws 127.0.0.1:9000 --offline-mo
 
 如果某个命名模型的条目无效，Ante 会跳过该模型，并报告名称和错误。例如，`context` 应填写整数 `8192`。如果条目位于 `settings.json`，所有写入该文件的操作都会暂停，直到修正条目。如果条目位于 `offline.json`，只有更改离线设置的保存操作会暂停。
 
+请把所有模型条目放在同一个 `models` 对象中。如果 `offline.json` 中有两个 `models` 键，Ante 会停止向该文件写入。请手动合并两组条目，处理重复的模型 ID 后再保存。
+
 ```json title="~/.ante/offline.json"
 {
   "models_dir": "~/models",

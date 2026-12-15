@@ -148,6 +148,8 @@ Offline settings live in `~/.ante/offline.json`, shared by every profile. An `of
 
 If a named model has an invalid entry, Ante skips that model and reports its name and error. For example, set `context` to a token count such as `8192`. An invalid entry in `settings.json` blocks writes to that file until you fix the entry. An invalid entry in `offline.json` blocks only changes to the offline section.
 
+Keep all model entries in a single `models` object. If `offline.json` contains two `models` keys, Ante blocks saves to that file. Merge the entries by hand, resolving any duplicate model IDs, then save again.
+
 ```json title="~/.ante/offline.json"
 {
   "models_dir": "~/models",

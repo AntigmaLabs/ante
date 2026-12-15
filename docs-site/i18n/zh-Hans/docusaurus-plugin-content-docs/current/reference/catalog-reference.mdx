@@ -194,17 +194,24 @@ Ante 为各会话填入对话 ID。恢复会话时保留 ID，分叉则使用新
 
 ## 第三方提供商接入 {#third-party-providers}
 
-### 使用 Open Router {#using-open-router}
+### 使用 OpenRouter {#using-open-router}
 
-1. 在 [openrouter.ai](https://openrouter.ai/) 注册并生成 API 密钥。
-2. 配置环境变量：
-   ```bash
-   export OPENROUTER_API_KEY="sk-or-..."
-   ```
-3. 调用 [Open Router 模型列表](https://openrouter.ai/models) 中的任意模型：
-   ```bash
-   ante --provider openrouter --model deepseek/deepseek-v4.1-flash-1017
-   ```
+在启动 Ante 的 Shell 中设置 [OpenRouter API 密钥](https://openrouter.ai/)。例如，要使用 GPT-6.3 Astra，可以在 `/providers` 中选择 **OpenRouter Responses**，也可以运行以下命令。
+
+```bash
+export OPENROUTER_API_KEY="sk-or-..."
+ante --provider openrouter-responses --model openai/gpt-6.3-astra
+```
+
+这三个提供商都读取 `OPENROUTER_API_KEY`，各有自己的 `/model` 列表。
+
+| 提供商 ID | API | 模型 ID 示例 |
+| --- | --- | --- |
+| `openrouter` | Chat Completions | `deepseek/deepseek-v4.1-flash-1017` |
+| `openrouter-responses` | Responses | `openai/gpt-6.3-astra` |
+| `openrouter-anthropic` | Anthropic Messages | `anthropic/claude-sonnet-5.5` |
+
+`openrouter-responses` 的模型列表还包括 `openai/gpt-6.2-astra-pro`、`openai/gpt-6.2-sol` 和 `openai/gpt-6.2-sol-pro`。OpenRouter 的内置预设已移除 Gemini Argon。运行 `ante catalog` 可查看当前版本的预设，也可浏览 [OpenRouter 模型列表](https://openrouter.ai/models)。
 
 ### OpenAI 传输协议 {#openai-transports}
 
@@ -238,6 +245,8 @@ ANTE_OPENAI_TRANSPORT=websocket_auto ante --provider openai --model gpt-6-luna
 ### 兼容 OpenAI 格式的提供商 {#openai-compatible-providers}
 
 Ante 在所有 Chat Completions 配置中都会通过 `reasoning_content` 发回助手先前的推理内容。要在 Ante 中使用推理模型，端点必须接受此字段。Cerebras 等拒绝此字段的端点与这种历史消息格式不兼容。对于 DeepSeek，若先前的助手工具调用没有推理文本，Ante 会为该调用发送空的 `reasoning_content` 字符串。
+
+回放一批工具调用时，Ante 会先连续发送所有 `tool` 响应，再通过独立的 `user` 消息发送图片或文档附件。每组附件及其对应的工具响应都标有同一个工具调用 ID，即使只有部分工具返回附件，也能按 ID 对应。
 
 许多提供商均提供 OpenAI 兼容的 API（如 Together AI、Fireworks、Groq Cloud、Perplexity 等）。临时调用时可直接利用内置的 `openai-compatible` 提供商而无需编辑 catalog 文件：
 
