@@ -9,11 +9,11 @@
 use std::{env, io::Write, sync::Arc};
 
 use ante_llm::{
-    anthropic::{self, Anthropic},
+    anthropic::Anthropic,
     auth::{AuthedClient, Placement},
     client::{ChatClient, Client},
-    gemini::{self, Gemini},
-    openai::{self, OpenAi},
+    gemini::Gemini,
+    openai::OpenAi,
     openai_compatible::OpenAiCompatible,
     streaming,
     types::{
@@ -169,7 +169,6 @@ async fn run_command(command: &str) -> Result<String, String> {
 /// Pick a provider from the environment. Every client implements the same
 /// `ChatClient` trait, so the loop above never knows which one it drives.
 fn client_from_env() -> Result<(Arc<dyn ChatClient>, String), Box<dyn std::error::Error>> {
-    let http = reqwest::Client::new();
     let model = |default: Option<&str>| match (env::var("MODEL").ok(), default) {
         (Some(model), _) => Ok(model),
         (None, Some(default)) => Ok(default.to_string()),
@@ -178,6 +177,7 @@ fn client_from_env() -> Result<(Arc<dyn ChatClient>, String), Box<dyn std::error
 
     if let Ok(base_url) = env::var("LLM_BASE_URL") {
         // Any Chat Completions server, such as a local llama.cpp.
+        let http = reqwest::Client::new();
         let auth = match env::var("LLM_API_KEY") {
             Ok(key) => AuthedClient::static_key(http, Placement::Bearer, key),
             Err(_) => AuthedClient::unauthenticated(http),
@@ -186,19 +186,13 @@ fn client_from_env() -> Result<(Arc<dyn ChatClient>, String), Box<dyn std::error
         return Ok((Arc::new(client), model(None)?));
     }
     if let Ok(key) = env::var("ANTHROPIC_API_KEY") {
-        let auth = AuthedClient::static_key(http, Placement::Header("x-api-key".into()), key);
-        let client = Anthropic::new(Client::new(anthropic::BASE_URL, auth));
-        return Ok((Arc::new(client), model(Some("claude-sonnet-5-5"))?));
+        return Ok((Arc::new(Anthropic::from_key(key)), model(Some("claude-sonnet-5-5"))?));
     }
     if let Ok(key) = env::var("OPENAI_API_KEY") {
-        let auth = AuthedClient::static_key(http, Placement::Bearer, key);
-        let client = OpenAi::new(Client::new(openai::BASE_URL, auth));
-        return Ok((Arc::new(client), model(Some("gpt-6-luna"))?));
+        return Ok((Arc::new(OpenAi::from_key(key)), model(Some("gpt-6-luna"))?));
     }
     if let Ok(key) = env::var("GEMINI_API_KEY") {
-        let auth = AuthedClient::static_key(http, Placement::Header("x-goog-api-key".into()), key);
-        let client = Gemini::new(Client::new(gemini::BASE_URL, auth));
-        return Ok((Arc::new(client), model(None)?));
+        return Ok((Arc::new(Gemini::from_key(key)), model(None)?));
     }
     Err("set ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or LLM_BASE_URL".into())
 }

@@ -69,8 +69,7 @@ for _ in 0..MAX_STEPS {
 The same loop drives Anthropic, OpenAI, Gemini, or a local server. `client` is a `dyn ChatClient`, and the wire format is the client's concern:
 
 ```rust
-let auth = AuthedClient::static_key(http, Placement::Header("x-api-key".into()), key);
-let client = Anthropic::new(Client::new(anthropic::BASE_URL, auth));
+let client = Anthropic::from_key(key);
 ```
 
 ## The parts that usually go wrong
