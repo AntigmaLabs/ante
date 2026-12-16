@@ -238,7 +238,7 @@ ante gateway [OPTIONS]
 | 参数标识 | 默认值 | 说明 |
 |---|---|---|
 | `--config <PATH>` | `~/.ante/channels.json` | 渠道配置文件的路径。 |
-| `--connect <ENDPOINT>` | `unix:~/.ante/run/serve.sock` | Ante 宿主端点：`unix:<path>`、`ws://<addr>`、`wss://<addr>` 或 `stdio`。通过 `ante serve --sock` 启动宿主。 |
+| `--connect <ENDPOINT>` | Ante 主目录下的 `run/serve.sock` | Ante 宿主端点：`unix:<path>`、`ws://<addr>`、`wss://<addr>` 或 `stdio`。通过 `ante serve --sock` 启动宿主。 |
 | `--model <MODEL>` | — | 请求的模型（未指定时使用宿主设置）。 |
 | `--provider <PROVIDER>` | — | 请求的提供商（未指定时由宿主解析）。 |
 | `--output-format <FORMAT>` | `minimal` | 网关 stdout 输出格式：`json`、`human` 或 `minimal`。 |

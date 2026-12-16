@@ -250,7 +250,7 @@ Since v0.2.2, this command dispatches to the separately installed `ante-gateway`
 | Flag | Default | Description |
 |---|---|---|
 | `--config <PATH>` | `~/.ante/channels.json` | Path to the channels configuration file. |
-| `--connect <ENDPOINT>` | `unix:~/.ante/run/serve.sock` | Ante host endpoint: `unix:<path>`, `ws://<addr>`, `wss://<addr>`, or `stdio`. Start a host with `ante serve --sock`. |
+| `--connect <ENDPOINT>` | `run/serve.sock` in the Ante home | Ante host endpoint: `unix:<path>`, `ws://<addr>`, `wss://<addr>`, or `stdio`. Start a host with `ante serve --sock`. |
 | `--model <MODEL>` | — | Model to request (otherwise uses host settings). |
 | `--provider <PROVIDER>` | — | Provider to request (otherwise resolved by host). |
 | `--output-format <FORMAT>` | `minimal` | Gateway stdout format: `json`, `human`, or `minimal`. |

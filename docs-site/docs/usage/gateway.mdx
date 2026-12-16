@@ -121,13 +121,13 @@ ante gateway [--config PATH] [--connect ENDPOINT] [--model MODEL] [--provider PR
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--config` | `~/.ante/channels.json` | Path to the channels config file |
-| `--connect` | `unix:~/.ante/run/serve.sock` | Ante host endpoint: `unix:<path>`, `ws://<addr>`, `wss://<addr>`, or `stdio`. Start a host with `ante serve --sock` |
+| `--connect` | `run/serve.sock` in the Ante home | Ante host endpoint: `unix:<path>`, `ws://<addr>`, `wss://<addr>`, or `stdio`. Start a host with `ante serve --sock` |
 | `--model` | — | Model to request (otherwise uses host settings) |
 | `--provider` | — | Provider to request (otherwise resolved by host) |
 | `--output-format` | `minimal` | Gateway stdout format: `minimal`, `human`, or `json` |
 
 :::tip
-By default, `ante gateway` connects to a local host socket at `unix:~/.ante/run/serve.sock`. To connect to a different host endpoint, pass `--connect` (e.g. `ante gateway --connect unix:/tmp/ante.sock`).
+Omit `--connect` to use `run/serve.sock` in `ANTE_HOME` (default `~/.ante`). To connect to another host endpoint, pass `--connect` (e.g. `ante gateway --connect unix:/tmp/ante.sock`). The path after `unix:` is taken literally — `~` won't expand in a shell, so use `"unix:$HOME/..."` for paths under your home directory.
 :::
 
 ### Output formats
