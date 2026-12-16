@@ -6,8 +6,8 @@
 use crate::auth::AuthedClient;
 use crate::client::Client;
 use crate::types::{
-    Attachment, ChatRequest, Content, ContentPart, Message, ModelSpec, ToolDefinition, ToolResult,
-    ToolUse,
+    ChatRequest, Content, ContentPart, ImageDimensions, Message, ModelSpec, ToolDefinition,
+    ToolResult, ToolUse,
 };
 
 /// A client for `base_url` that sends no credential.
@@ -42,11 +42,12 @@ pub(crate) fn tool_results(results: Vec<ToolResult>) -> Message {
 pub(crate) fn image_request() -> ChatRequest {
     let content = Content::Parts(vec![
         ContentPart::Text("Look:".into()),
-        ContentPart::Image(Attachment::Base64 {
-            media_type: "image/png".into(),
-            data: "aW1hZ2U=".into(),
-        }),
-        ContentPart::Image(Attachment::Url { url: "https://example.com/image.png".into() }),
+        ContentPart::image(
+            "image/png".into(),
+            "aW1hZ2U=".into(),
+            Some(ImageDimensions { width: 32, height: 16 }),
+        ),
+        ContentPart::image_url("https://example.com/image.png".into()),
     ]);
     chat_request(
         "test-model",

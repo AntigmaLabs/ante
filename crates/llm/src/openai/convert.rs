@@ -240,8 +240,8 @@ fn tool_result_output(content: &Content) -> FunctionOutput {
 
 fn attachment_to_message_part(part: &ContentPart) -> Option<MessageContentPart> {
     match part {
-        ContentPart::Image(attachment) => {
-            Some(MessageContentPart::Image { image_url: attachment.to_uri() })
+        ContentPart::Image(image) => {
+            Some(MessageContentPart::Image { image_url: image.source.to_uri() })
         }
         ContentPart::Document(attachment) => Some(match attachment {
             Attachment::Base64 { media_type, .. } => {

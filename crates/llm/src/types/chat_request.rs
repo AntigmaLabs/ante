@@ -6,9 +6,7 @@ use std::{collections::VecDeque, sync::Arc};
 use anyhow::{Result, bail};
 use tracing::debug;
 
-use super::{
-    Attachment, Content, ContentPart, Effort, Message, ModelSpec, ToolDefinition, ToolResult,
-};
+use super::{Content, ContentPart, Effort, Message, ModelSpec, ToolDefinition, ToolResult};
 
 /// One model call: the conversation plus the model settings that reach the
 /// wire. The caller builds one per call from its conversation and a
@@ -198,10 +196,7 @@ fn project_images(
             }
             ContentPart::Image(image) => {
                 *replaced_images += 1;
-                let media_type = match image {
-                    Attachment::Base64 { media_type, .. } => media_type.clone(),
-                    Attachment::Url { url } => format!("url:{url}"),
-                };
+                let media_type = image.source.omission_label();
                 Some(ContentPart::Text(format!("[Image content (type: {media_type}) {reason}]")))
             }
             ContentPart::ToolResult(result) => {
@@ -229,10 +224,12 @@ fn project_images(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::ImageDimensions;
 
     #[test]
     fn image_budget_preserves_nested_results_and_shares_unchanged_messages() {
-        let image = |data: &str| ContentPart::image("image/png".into(), data.into());
+        let dimensions = Some(ImageDimensions { width: 10, height: 20 });
+        let image = |data: &str| ContentPart::image("image/png".into(), data.into(), dimensions);
         let omitted = |part: &ContentPart| matches!(part, ContentPart::Text(text) if text.contains("omitted by budget"));
         let nested = ContentPart::ToolResult(ToolResult {
             tool_use_id: "inner".into(),

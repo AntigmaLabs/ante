@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.4.9 - 2026-12-15
+
+The model now searches with `find` and `grep` in Bash, and both are built into Ante. New sessions start on each provider's everyday model instead of its flagship, and most read-only searches in Strict mode no longer ask for approval.
+
+### Added
+- **Built-in `find` and `grep`** in the default Bash tool. They work on machines without either program, skip ignored files unless you name them, and can be combined in pipelines. An unsupported option gives an error with a hint. `command find` and `command grep` run your system's own. Outside a session, use `ante tools find` and `ante tools grep`
+- OpenRouter offers Inkling 2 Mini
+
+### Changed
+- Glob and Grep are in the default tools only when Bash is excluded. `--include-tools Glob,Grep` adds them back, and agents that list them keep them
+- Grep prints numbered lines by default, 100 per page, and accepts several paths. `include`, `exclude` and `exclude_dir` replace `glob` and `type`
+- A new session with no model chosen starts on Opus 5.5 for Anthropic, GPT-6.2 Sol for OpenAI, and Gemini 4 Neon for Gemini and Antix. OpenRouter's defaults change the same way. A saved model is kept
+- Weight classes are now `feather`, `light`, `cruiser` and `heavy`. A `catalog.json` provider that still uses `middle` is skipped with a notice
+- Spinner phrases and prompt suggestions now run on xAI
+- Strict mode runs most read-only searches without asking, including ones with `\|` in quotes or `2>/dev/null`. Auto mode now catches an `rm -rf` that follows either of those
+- Headless sessions no longer load `AskUser`, since no one can answer
+- Images count toward the context by their pixel size instead of their file size, and compaction notices report tokens
+- The spinner beats when the model's output arrives
+- The `@` file picker honors `.gitignore` outside a Git checkout and lists the project's top level first. Read, ViewImage and Glob suggest a similar name when a path doesn't exist
+- The offline engine is llama.cpp b13219, with a build for each Apple chip. Ante no longer downloads an engine for Intel Macs
+- OpenRouter's DeepSeek V4.1 Flash moves to the December 14 snapshot. Beam is removed
+
+### Fixed
+- "Allow for session" covers running the same command again when it contains quotes
+- When a tool call arrives without a function name, the model is told and can try again
+
+### Wire
+- `WeightClass` is `feather`, `light`, `cruiser` or `heavy`; `middle` is gone
+- `MISSING_TOOL_NAME` is removed
+- The Grep tool's `path` can be a string or an array
+
+### Crates
+- `ante-llm`: `OpenAi`, `Anthropic` and `Gemini` have `from_key`. `ContentPart::Image` now holds an `Image` with optional pixel dimensions. The TLS features also turn on TLS in `reqwest`. A bad Gemini key is reported as `Auth`
+- Public crates published as 0.4.9: ante-protocol-shape, ante-llm, ante-sdk
+
 ## v0.4.8 - 2026-12-14
 
 You can rebind TUI shortcuts in `/config`. Bash commands now wait up to 60 seconds before going to the background, and an automatic compaction still finishes when its summary call fails.

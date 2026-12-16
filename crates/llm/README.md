@@ -26,18 +26,16 @@ parameters.
 ## Example
 
 ```rust,no_run
-use ante_llm::auth::{AuthedClient, Placement};
-use ante_llm::client::{ChatClient, Client};
+use ante_llm::client::ChatClient;
 use ante_llm::error::LlmError;
-use ante_llm::openai::{self, OpenAi};
+use ante_llm::openai::OpenAi;
 use ante_llm::types::{ChatRequest, StreamEvent};
 use futures_util::StreamExt;
 
 #[tokio::main]
 async fn main() -> Result<(), LlmError> {
     let key = std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY");
-    let http = AuthedClient::static_key(reqwest::Client::new(), Placement::Bearer, key);
-    let client = OpenAi::new(Client::new(openai::BASE_URL, http));
+    let client = OpenAi::from_key(key);
 
     let request = ChatRequest::new("gpt-6-luna")
         .with_system("Answer in one line.")
@@ -57,15 +55,27 @@ async fn main() -> Result<(), LlmError> {
 }
 ```
 
-`client.chat(request)` returns the same call as one complete response. The
-other providers follow the same pattern: `anthropic::Anthropic` with
-`anthropic::BASE_URL` and `Placement::Header("x-api-key".into())`,
-`gemini::Gemini` with `gemini::BASE_URL` and
-`Placement::Header("x-goog-api-key".into())`, and `openai_compatible::OpenAiCompatible` with any
-Chat Completions server's base URL. A local
-server needs no key: build the client with `AuthedClient::unauthenticated`. A
-credential that changes, such as an OAuth token, is a `TokenSource` passed to
-`AuthedClient::new`.
+`client.chat(request)` returns the same call as one complete response.
+`anthropic::Anthropic::from_key` and `gemini::Gemini::from_key` work the same
+way.
+
+For any other endpoint, credential or HTTP client, pass a `Client` to `new`.
+This one talks to a local Chat Completions server, which needs no key:
+
+```rust
+use ante_llm::auth::AuthedClient;
+use ante_llm::client::Client;
+use ante_llm::openai_compatible::OpenAiCompatible;
+
+let http = AuthedClient::unauthenticated(reqwest::Client::new());
+let client = OpenAiCompatible::new(Client::new("http://localhost:8080/v1", http));
+```
+
+`AuthedClient::static_key` sends a fixed key. A credential that changes, such
+as an OAuth token, is a `TokenSource` passed to `AuthedClient::new`.
+
+For a complete program, [`mini-ante`](https://github.com/AntigmaLabs/ante/tree/main/examples/mini-ante)
+is a coding agent in one file: a model, three tools and the loop between them.
 
 ## What it handles
 

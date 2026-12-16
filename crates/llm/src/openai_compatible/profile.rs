@@ -405,6 +405,7 @@ fn deepseek_max_reasoning_effort(provider_id: &str, model_id: &str) -> Reasoning
     if provider_id.eq_ignore_ascii_case("openrouter")
         && !model_id.eq_ignore_ascii_case("deepseek/deepseek-v4-pro-0813")
         && !model_id.eq_ignore_ascii_case("deepseek/deepseek-v4.1-flash-1017")
+        && !model_id.eq_ignore_ascii_case("deepseek/deepseek-v4.1-flash-1214")
     {
         ReasoningEffort::XHigh
     } else {
@@ -580,7 +581,7 @@ mod tests {
         assert!(matches!(openrouter_deepseek_ga.reasoning_effort, Some(ReasoningEffort::Max)));
         assert_eq!(openrouter_deepseek_ga.thinking.unwrap().thinking_type, "enabled");
 
-        let flash = profile("openrouter", "deepseek/deepseek-v4.1-flash-1017")
+        let flash = profile("openrouter", "deepseek/deepseek-v4.1-flash-1214")
             .thinking_params(None, Some(Effort::Max));
         assert_eq!(flash.reasoning_effort, Some(ReasoningEffort::Max));
         assert_eq!(flash.thinking.unwrap().thinking_type, "enabled");
@@ -806,7 +807,7 @@ mod tests {
     /// thinking object and nothing when no effort is set.
     #[test]
     fn declared_levels_replace_the_family_dialect() {
-        let deepseek = profile("openrouter", "deepseek/deepseek-v4.1-flash-1017");
+        let deepseek = profile("openrouter", "deepseek/deepseek-v4.1-flash-1214");
         let declared = [Effort::Low, Effort::High, Effort::Max];
         for (requested, expected) in [
             (Some(Effort::Min), Some(ReasoningEffort::Low)),

@@ -13,7 +13,7 @@ pub enum ContentPart {
     /// Simple text content
     Text(String),
     /// An image.
-    Image(Attachment),
+    Image(Image),
     /// A document, such as a PDF.
     Document(Attachment),
     /// Thinking/reasoning step
@@ -52,13 +52,35 @@ impl ContentPart {
         }
     }
 
-    pub fn image(media_type: String, data: String) -> Self {
-        Self::Image(Attachment::Base64 { media_type, data })
+    pub fn image(media_type: String, data: String, dimensions: Option<ImageDimensions>) -> Self {
+        Self::Image(Image { source: Attachment::Base64 { media_type, data }, dimensions })
+    }
+
+    pub fn image_url(url: String) -> Self {
+        Self::Image(Image { source: Attachment::Url { url }, dimensions: None })
     }
 
     pub fn document(media_type: String, data: String) -> Self {
         Self::Document(Attachment::Base64 { media_type, data })
     }
+}
+
+/// An image in the conversation. Providers receive only its source.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Image {
+    // Keep the existing Image.Base64 and Image.Url paths in saved messages.
+    #[serde(flatten)]
+    pub source: Attachment,
+    /// Pixel dimensions of the attached image after preparation, when known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dimensions: Option<ImageDimensions>,
+}
+
+/// The size of an image in pixels.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ImageDimensions {
+    pub width: u32,
+    pub height: u32,
 }
 
 /// The bytes of an image or document, inline or by address.
@@ -79,6 +101,13 @@ pub enum Attachment {
 }
 
 impl Attachment {
+    pub(crate) fn omission_label(&self) -> Cow<'_, str> {
+        match self {
+            Self::Base64 { media_type, .. } => Cow::Borrowed(media_type),
+            Self::Url { url } => Cow::Owned(format!("url:{url}")),
+        }
+    }
+
     pub(crate) fn to_uri(&self) -> String {
         match self {
             Attachment::Base64 { media_type, data } => format!("data:{media_type};base64,{data}"),
@@ -155,7 +184,7 @@ impl Content {
         self.parts().iter().filter_map(ContentPart::as_tool_use)
     }
 
-    pub fn images(&self) -> impl Iterator<Item = &Attachment> {
+    pub fn images(&self) -> impl Iterator<Item = &Image> {
         self.parts().iter().filter_map(|part| match part {
             ContentPart::Image(image) => Some(image),
             _ => None,
@@ -226,7 +255,32 @@ impl std::fmt::Display for Content {
 
 #[cfg(test)]
 mod tests {
-    use super::{Content, ContentPart, Message};
+    use super::{Content, ContentPart, ImageDimensions, Message};
+    use serde_json::json;
+
+    #[test]
+    fn image_dimensions_round_trip_with_redactable_payloads() {
+        let dimensions = ImageDimensions { width: 640, height: 480 };
+        let content = Content::Parts(vec![
+            ContentPart::image("image/png".into(), "aW1hZ2U=".into(), Some(dimensions)),
+            ContentPart::image("image/jpeg".into(), "anBlZw==".into(), None),
+            ContentPart::image_url("https://example.com/image.png".into()),
+        ]);
+        let saved = serde_json::to_value(&content).unwrap();
+        // Event-log redaction identifies binary data by its sibling MIME type.
+        assert_eq!(
+            saved["Parts"],
+            json!([
+                {"Image": {
+                    "Base64": {"media_type": "image/png", "data": "aW1hZ2U="},
+                    "dimensions": {"width": 640, "height": 480}
+                }},
+                {"Image": {"Base64": {"media_type": "image/jpeg", "data": "anBlZw=="}}},
+                {"Image": {"Url": {"url": "https://example.com/image.png"}}}
+            ])
+        );
+        assert_eq!(serde_json::from_value::<Content>(saved).unwrap(), content);
+    }
 
     // Tags are saved only when set, so a message saved before they existed
     // loads the same as one that has none.

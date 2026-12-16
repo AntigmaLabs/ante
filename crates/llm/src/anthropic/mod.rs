@@ -13,6 +13,7 @@ use self::types::{
 };
 use crate::DEFAULT_MAX_TOKENS;
 use crate::WireStyle;
+use crate::auth::{AuthedClient, Placement};
 use crate::client::{ChatClient, Client, ClientResponse, ProviderClient};
 use crate::error::{LlmError, LlmErrorKind, ProviderError, http_status_to_kind, parse_error_body};
 use crate::extra_body::decorate;
@@ -136,6 +137,17 @@ impl ChatClient for Anthropic {
 }
 
 impl Anthropic {
+    /// A client for [`BASE_URL`] that sends `key` on every request. Use
+    /// [`new`](Self::new) for another endpoint, credential or HTTP client.
+    pub fn from_key(key: impl Into<String>) -> Self {
+        let auth = AuthedClient::static_key(
+            reqwest::Client::new(),
+            Placement::Header("x-api-key".into()),
+            key,
+        );
+        Self::new(Client::new(BASE_URL, auth))
+    }
+
     pub fn new(client: Client) -> Self {
         Self {
             client: provider_client(client),

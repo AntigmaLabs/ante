@@ -14,6 +14,7 @@ use self::types::{
 pub use self::websocket::OpenAiTransport;
 use self::websocket::ResponsesWsTransport;
 use crate::WireStyle;
+use crate::auth::{AuthedClient, Placement};
 use crate::client::{ChatClient, Client, ClientResponse, ProviderClient, within};
 use crate::error::{
     LlmError, LlmErrorKind, ProviderError, error_details, http_status_to_kind, openai_error_kind,
@@ -53,6 +54,13 @@ pub struct OpenAi {
 }
 
 impl OpenAi {
+    /// A client for [`BASE_URL`] that sends `key` on every request. Use
+    /// [`new`](Self::new) for another endpoint, credential or HTTP client.
+    pub fn from_key(key: impl Into<String>) -> Self {
+        let auth = AuthedClient::static_key(reqwest::Client::new(), Placement::Bearer, key);
+        Self::new(Client::new(BASE_URL, auth))
+    }
+
     /// A client that carries every call over HTTP.
     pub fn new(client: Client) -> Self {
         Self {

@@ -1,6 +1,6 @@
 [package]
 name = "ante-llm"
-version = "0.4.8"
+version = "0.4.9"
 edition = "2024"
 rust-version = "1.88"
 description = "Streaming LLM client for Anthropic, OpenAI, Gemini and Chat Completions servers, from the Ante coding agent"
@@ -19,15 +19,15 @@ cargo-args = ["-Zunstable-options", "-Zrustdoc-scrape-examples"]
 
 [features]
 default = ["rustls"]
-# TLS for the OpenAI Responses WebSocket transport (`wss://`). HTTP requests
-# use the caller's `reqwest::Client`, which brings its own TLS. `rustls`
-# selects its crypto provider (aws-lc-rs) explicitly, so it works whatever
-# else the consumer's dependency graph enables on rustls.
-rustls = ["tokio-tungstenite/rustls-tls-webpki-roots", "dep:rustls", "dep:webpki-roots"]
-native-tls = ["tokio-tungstenite/native-tls"]
+# TLS for HTTP requests and the OpenAI Responses WebSocket transport (`wss://`).
+# For the WebSocket, `rustls` selects its crypto provider (aws-lc-rs)
+# explicitly, so it works whatever else the consumer's dependency graph enables
+# on rustls.
+rustls = ["reqwest/rustls", "tokio-tungstenite/rustls-tls-webpki-roots", "dep:rustls", "dep:webpki-roots"]
+native-tls = ["reqwest/native-tls", "tokio-tungstenite/native-tls"]
 
 [dependencies]
-ante-protocol-shape = { version = "=0.4.8", path = "../protocol-shape" }
+ante-protocol-shape = { version = "=0.4.9", path = "../protocol-shape" }
 anyhow = "1.0"
 async-trait = "0.1"
 chrono = { version = "0.4", features = ["serde"] }
@@ -59,9 +59,6 @@ name = "tools"
 doc-scrape-examples = true
 
 [dev-dependencies]
-# The examples call https endpoints; the library leaves TLS to the caller's
-# `reqwest::Client`.
-reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 tempfile = "3.27"
 tokio = { version = "1", features = ["full", "test-util"] }
 tracing-subscriber = { version = "0.3", features = ["fmt"] }

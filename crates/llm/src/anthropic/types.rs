@@ -686,7 +686,7 @@ impl TryFrom<&ContentPart> for ContentBlock {
                 cache_control: None,
             }),
             ContentPart::Image(image) => {
-                Ok(ContentBlock::Image { source: image.into(), cache_control: None })
+                Ok(ContentBlock::Image { source: Source::from(&image.source), cache_control: None })
             }
             ContentPart::Document(document) => {
                 Ok(ContentBlock::Document { source: document.into(), cache_control: None })

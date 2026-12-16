@@ -8,8 +8,8 @@ use super::*;
 use crate::streaming::collect;
 use crate::test_support::{image_request, prompted, tool_request, tool_results};
 use crate::types::{
-    Attachment, Content, ContentPart, Effort, MalformedToolArgs, Message, ToolChoice,
-    ToolDefinition, ToolUse, WebSearchResult,
+    Attachment, Content, ContentPart, Effort, ImageDimensions, MalformedToolArgs, Message,
+    ToolChoice, ToolDefinition, ToolUse, WebSearchResult,
 };
 
 #[test]
@@ -417,10 +417,11 @@ fn test_user_attachments_preserve_content_part_order() {
     let message = Message::user(Content::Parts(vec![
         ContentPart::Text("Contents of `scan.pdf`:".to_string()),
         ContentPart::Text("[PDF page 1 of 1]".to_string()),
-        ContentPart::Image(Attachment::Base64 {
-            media_type: "image/png".to_string(),
-            data: "page1".to_string(),
-        }),
+        ContentPart::image(
+            "image/png".into(),
+            "page1".into(),
+            Some(ImageDimensions { width: 640, height: 480 }),
+        ),
         ContentPart::Text("Attached source document:".to_string()),
         ContentPart::Document(Attachment::Url { url: "https://example.com/scan.pdf".to_string() }),
     ]));
@@ -486,10 +487,7 @@ fn text_only_parts_preserve_wire_bytes() {
 fn test_model_attachments_are_skipped() {
     let message = Message::model_content(Content::Parts(vec![
         ContentPart::Text("before".to_string()),
-        ContentPart::Image(Attachment::Base64 {
-            media_type: "image/png".to_string(),
-            data: "image".to_string(),
-        }),
+        ContentPart::image("image/png".into(), "image".into(), None),
         ContentPart::Document(Attachment::Url { url: "https://example.com/file.pdf".to_string() }),
         ContentPart::Text("after".to_string()),
     ]));
@@ -1143,10 +1141,7 @@ fn test_tool_result_attachments_preserve_call_id_and_part_order() {
             "call_123".into(),
             Content::Parts(vec![
                 ContentPart::Text("Read file".to_string()),
-                ContentPart::Image(Attachment::Base64 {
-                    media_type: "image/png".to_string(),
-                    data: "abc123".to_string(),
-                }),
+                ContentPart::image("image/png".into(), "abc123".into(), None),
                 ContentPart::Text("Source document:".to_string()),
                 ContentPart::Document(Attachment::Url {
                     url: "https://example.com/scan.pdf".to_string(),
@@ -1159,9 +1154,7 @@ fn test_tool_result_attachments_preserve_call_id_and_part_order() {
         ),
         ToolResult::ok(
             "call_789".into(),
-            Content::Parts(vec![ContentPart::Image(Attachment::Url {
-                url: "https://example.com/other.png".into(),
-            })]),
+            Content::Parts(vec![ContentPart::image_url("https://example.com/other.png".into())]),
         ),
     ]);
 

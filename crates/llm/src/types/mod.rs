@@ -12,11 +12,9 @@ mod message;
 mod schema;
 mod tool_args;
 
-pub use ante_protocol_shape::{
-    Effort, MISSING_TOOL_NAME, MalformedToolArgs, ModelSpec, ToolUse, Usage, WeightClass,
-};
+pub use ante_protocol_shape::{Effort, MalformedToolArgs, ModelSpec, ToolUse, Usage, WeightClass};
 pub use chat_request::{CacheTtl, ChatRequest, ToolChoice};
-pub use message::{Attachment, Content, ContentPart, Message, Role};
+pub use message::{Attachment, Content, ContentPart, Image, ImageDimensions, Message, Role};
 pub use schema::normalize_tool_schema;
 pub(crate) use tool_args::{decode_tool_args, decoded_tool_use, replay_safe_tool_args};
 

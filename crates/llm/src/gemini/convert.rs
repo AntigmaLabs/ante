@@ -215,7 +215,7 @@ fn function_response_parts(
     let function_parts: Vec<FunctionResponsePart> = result
         .content
         .images()
-        .map(|image| FunctionResponsePart::from_attachment(image, "Image"))
+        .map(|image| FunctionResponsePart::from_attachment(&image.source, "Image"))
         .chain(
             result
                 .content
@@ -265,7 +265,7 @@ fn gemini_parts(content: &Content, tool_names: &HashMap<&str, &str>) -> Vec<Gemi
 fn gemini_parts_for_part(part: &ContentPart, tool_names: &HashMap<&str, &str>) -> Vec<GeminiPart> {
     match part {
         ContentPart::Text(text) => vec![GeminiPart::text(text.clone())],
-        ContentPart::Image(image) => vec![gemini_part_for_image(image.clone())],
+        ContentPart::Image(image) => vec![gemini_part_for_image(image.source.clone())],
         ContentPart::Document(document) => vec![gemini_part_for_document(document.clone())],
         ContentPart::Thinking { text, signature } => {
             vec![GeminiPart::thought(text.clone(), signature.clone())]

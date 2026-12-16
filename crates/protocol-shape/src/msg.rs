@@ -807,20 +807,13 @@ pub struct MalformedToolArgs {
     pub error: String,
 }
 
-/// Sentinel [`ToolUse::name`] for a call whose stream never delivered a
-/// function name; always paired with `malformed_args`.
-pub const MISSING_TOOL_NAME: &str = "missing_function_name";
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ToolUse {
     pub id: String,
     pub name: String,
     pub args: serde_json::Value,
     /// Present when the model's raw call could not be decoded into an
-    /// executable call: `args` that were not valid JSON, or a stream that
-    /// never delivered the function name (`name` is then
-    /// [`MISSING_TOOL_NAME`]). Such a call is non-executable and must be
-    /// returned as an error result.
+    /// executable call. Such a call never runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub malformed_args: Option<MalformedToolArgs>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -919,16 +912,20 @@ impl std::str::FromStr for Effort {
 }
 
 /// Size/cost class of a model, set once per model in the catalog: roughly
-/// how large and costly it is to run, independent of the per-request
-/// [`Effort`] and of `context_limit`. Ordered `Feather < Middle < Heavy`.
+/// how large, slow and costly it is to run, independent of the per-request
+/// [`Effort`] and of `context_limit`. Ordered
+/// `Feather < Light < Cruiser < Heavy`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WeightClass {
-    /// Small, fast, cheap (Haiku- / GPT-nano-class).
+    /// Smallest, fastest, cheapest (Haiku- / GPT-Luna- / Gemini-Flash-Lite-class).
     Feather,
-    /// Mid workhorse (Sonnet- / GPT-mini- / Gemini-Flash-class).
-    Middle,
-    /// Largest, most capable, costliest (Opus- / GPT-5.x- / Gemini-Pro-class).
+    /// Everyday workhorse (Sonnet- / GPT-Terra- / Gemini-Hydrogen-class).
+    Light,
+    /// Large (Opus- / GPT-Sol- / Gemini-Neon-class).
+    Cruiser,
+    /// Largest and costliest, the flagship (Fable- / GPT-Astra- /
+    /// Gemini-Carbon-class).
     Heavy,
 }
 
@@ -940,9 +937,12 @@ impl<'de> Deserialize<'de> for WeightClass {
         let value = String::deserialize(deserializer)?;
         match value.to_ascii_lowercase().as_str() {
             "feather" => Ok(Self::Feather),
-            "middle" => Ok(Self::Middle),
+            "light" => Ok(Self::Light),
+            "cruiser" => Ok(Self::Cruiser),
             "heavy" => Ok(Self::Heavy),
-            _ => Err(serde::de::Error::unknown_variant(&value, &["feather", "middle", "heavy"])),
+            _ => Err(serde::de::Error::custom(format!(
+                "unknown weight class `{value}`, expected one of `feather`, `light`, `cruiser`, `heavy`"
+            ))),
         }
     }
 }
@@ -1462,7 +1462,8 @@ mod tests {
     fn weight_class_deserializes_case_insensitively() {
         for (value, expected) in [
             ("Feather", WeightClass::Feather),
-            ("MIDDLE", WeightClass::Middle),
+            ("LIGHT", WeightClass::Light),
+            ("Cruiser", WeightClass::Cruiser),
             ("hEaVy", WeightClass::Heavy),
         ] {
             let parsed: ModelSpec =

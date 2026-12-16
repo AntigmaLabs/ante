@@ -15,6 +15,7 @@ use self::types::{
     ListModelsResponse,
 };
 use crate::WireStyle;
+use crate::auth::{AuthedClient, Placement};
 use crate::client::{ChatClient, Client, ClientResponse, ProviderClient};
 use crate::error::{LlmError, LlmErrorKind, http_status_to_kind, parse_error_body};
 use crate::extra_body::decorate;
@@ -78,6 +79,17 @@ impl ChatClient for Gemini {
 }
 
 impl Gemini {
+    /// A client for [`BASE_URL`] that sends `key` on every request. Use
+    /// [`new`](Self::new) for another endpoint, credential or HTTP client.
+    pub fn from_key(key: impl Into<String>) -> Self {
+        let auth = AuthedClient::static_key(
+            reqwest::Client::new(),
+            Placement::Header("x-goog-api-key".into()),
+            key,
+        );
+        Self::new(Client::new(BASE_URL, auth))
+    }
+
     /// A client that sends through `client`, usually built on [`BASE_URL`].
     pub fn new(client: Client) -> Self {
         Self {
@@ -131,7 +143,13 @@ impl Gemini {
 
 fn classify_gemini_http_response(resp: ClientResponse) -> LlmError {
     let (status_name, message) = parse_error_body(&resp.body, &["status"]);
-    let kind = gemini_error_kind(resp.status, status_name.as_deref(), message.as_deref());
+    // Gemini answers a bad API key with 400 INVALID_ARGUMENT; only the reason
+    // in the error details tells it from a malformed request.
+    let kind = if resp.body.contains(r#""API_KEY_INVALID""#) {
+        LlmErrorKind::Auth
+    } else {
+        gemini_error_kind(resp.status, status_name.as_deref(), message.as_deref())
+    };
     LlmError::http(kind, resp.status, status_name, message.unwrap_or(resp.body))
 }
 
@@ -324,6 +342,18 @@ mod tests {
         assert_eq!(error.kind, LlmErrorKind::Quota);
         assert_eq!(error.detail.provider_code.as_deref(), Some("RESOURCE_EXHAUSTED"));
         assert!(error.detail.message.contains("generate_content_free_tier_input_token_count"));
+    }
+
+    #[test]
+    fn invalid_api_key_is_auth() {
+        let error = classify_gemini_http_response(ClientResponse {
+            status: StatusCode::BAD_REQUEST,
+            headers: HeaderMap::new(),
+            body: r#"{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_INVALID","domain":"googleapis.com"}]}}"#.to_string(),
+        });
+
+        assert_eq!(error.kind, LlmErrorKind::Auth);
+        assert_eq!(error.detail.provider_code.as_deref(), Some("INVALID_ARGUMENT"));
     }
 
     #[test]
@@ -867,7 +897,7 @@ mod tests {
 
     #[test]
     fn test_gemini_tool_result_with_image_is_function_response_plus_inline_data() {
-        use crate::types::{Attachment, Content, ContentPart, ToolResult};
+        use crate::types::{Content, ContentPart, ImageDimensions, ToolResult};
 
         let png_1x1_base64 =
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO2lGkQAAAAASUVORK5CYII="
@@ -877,10 +907,11 @@ mod tests {
             "call_calculator_0".to_string(),
             Content::Parts(vec![
                 ContentPart::Text("6".to_string()),
-                ContentPart::Image(Attachment::Base64 {
-                    media_type: "image/png".to_string(),
-                    data: png_1x1_base64.clone(),
-                }),
+                ContentPart::image(
+                    "image/png".into(),
+                    png_1x1_base64.clone(),
+                    Some(ImageDimensions { width: 1, height: 1 }),
+                ),
             ]),
         )])];
 

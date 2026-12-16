@@ -22,9 +22,8 @@ use crate::extra_body::decorate;
 use crate::stream_driver::StreamMapper;
 use crate::system_messages;
 use crate::types::{
-    ChatRequest, ChatResponseStream, Effort, MISSING_TOOL_NAME, MalformedToolArgs, ModelSpec,
-    StopReason, StreamEvent, ToolUse, Usage, WebSearchResult, decode_tool_args,
-    supported_efforts_by_model,
+    ChatRequest, ChatResponseStream, Effort, MalformedToolArgs, ModelSpec, StopReason, StreamEvent,
+    ToolUse, Usage, WebSearchResult, decode_tool_args, supported_efforts_by_model,
 };
 use anyhow::Result;
 use async_trait::async_trait;
@@ -317,9 +316,9 @@ impl OpenAiCompatMapper {
 
     /// Emit one accumulated tool call as a `ToolUse` event. A malformed call
     /// has undecodable `arguments` (including an output-limit cutoff) or a
-    /// name that never arrived (emitted under [`MISSING_TOOL_NAME`]). From a
-    /// completed stream it is kept as a non-executable call for the caller to
-    /// fail back to the model; from an incomplete stream it is dropped,
+    /// name that never arrived (it stays empty). From a completed stream it
+    /// is kept as a non-executable call for the caller to report back to the
+    /// model; from an incomplete stream it is dropped,
     /// because the driver fails the stream and the caller retries. A missing
     /// id is synthesized from the index so the call/result pairing
     /// round-trips.
@@ -333,15 +332,14 @@ impl OpenAiCompatMapper {
         let ActiveToolCall { id, name, arguments } = tool_call;
         let raw_len = arguments.len();
 
-        let (name, args, malformed_args) = if name.is_empty() {
+        let (args, malformed_args) = if name.is_empty() {
             let malformed = MalformedToolArgs {
                 raw: arguments,
                 error: "stream never delivered a function name".to_string(),
             };
-            (MISSING_TOOL_NAME.to_string(), Value::Object(Map::new()), Some(malformed))
+            (Value::Object(Map::new()), Some(malformed))
         } else {
-            let (args, malformed_args) = decode_tool_args(&arguments);
-            (name, args, malformed_args)
+            decode_tool_args(&arguments)
         };
 
         if let Some(malformed) = &malformed_args
@@ -505,7 +503,7 @@ mod tests {
         image_request, prompted, tool_request, tool_results, unauthenticated,
     };
     use crate::types::{
-        Attachment, Content, ContentPart, Message, ModelSpec, ToolChoice, ToolResult, ToolUse,
+        Content, ContentPart, ImageDimensions, Message, ModelSpec, ToolChoice, ToolResult, ToolUse,
     };
 
     const TEST_PROVIDER: &str = "openai-compatible";
@@ -1157,10 +1155,11 @@ mod tests {
             if with_text {
                 parts.push(ContentPart::Text(format!("Content for {id}")));
             }
-            parts.push(ContentPart::Image(Attachment::Base64 {
-                media_type: "image/png".to_string(),
-                data: format!("image-for-{id}"),
-            }));
+            parts.push(ContentPart::image(
+                "image/png".into(),
+                format!("image-for-{id}"),
+                Some(ImageDimensions { width: 16, height: 8 }),
+            ));
             ToolResult::ok(id.to_string(), Content::Parts(parts))
         };
 
@@ -1877,8 +1876,8 @@ mod tests {
     #[test]
     fn test_stream_nameless_tool_call_from_completed_stream_is_preserved() {
         // The stream finished cleanly but never delivered a function name:
-        // the call surfaces under the sentinel name with malformed metadata,
-        // so the caller can fail it back to the model instead of silently losing it.
+        // the call surfaces with its name empty and malformed metadata, so
+        // the caller can tell the model instead of silently losing it.
         let mut mapper = OpenAiCompatMapper::default();
         let calls = serde_json::json!([
             {"index": 0, "id": "call_a", "function": {"arguments": "{\"city\":\"Paris\"}"}}
@@ -1890,7 +1889,7 @@ mod tests {
         match &events[0] {
             StreamEvent::ToolUse(t) => {
                 assert_eq!(t.id, "call_a");
-                assert_eq!(t.name, MISSING_TOOL_NAME);
+                assert!(t.name.is_empty());
                 assert_eq!(t.args, serde_json::json!({}));
                 let malformed = t.malformed_args.as_ref().expect("malformed metadata");
                 assert_eq!(malformed.raw, "{\"city\":\"Paris\"}");

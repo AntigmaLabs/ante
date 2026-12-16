@@ -7,7 +7,7 @@ use super::types::{
 };
 use crate::openai_compatible::OpenAiCompatProfile;
 use crate::types::{
-    Attachment, ChatRequest, Content, ContentPart, Effort, Message, Role, ToolChoice,
+    Attachment, ChatRequest, Content, ContentPart, Effort, Image, Message, Role, ToolChoice,
     ToolDefinition, ToolResult, ToolUse, replay_safe_tool_args,
 };
 use anyhow::Result;
@@ -103,17 +103,14 @@ fn to_openai_role(role: &Role) -> String {
     }
 }
 
-fn openai_item_for_image(image: &Attachment) -> OpenAIContentItem {
-    OpenAIContentItem::ImageUrl { image_url: ImageUrl { url: image.to_uri() } }
+fn openai_item_for_image(image: &Image) -> OpenAIContentItem {
+    OpenAIContentItem::ImageUrl { image_url: ImageUrl { url: image.source.to_uri() } }
 }
 
 /// Note: OpenAI-compatible APIs typically don't support document types (PDFs, etc.).
 /// Documents are converted to a text placeholder explaining the limitation.
 fn openai_item_for_document(document: &Attachment) -> OpenAIContentItem {
-    let media_type = match document {
-        Attachment::Base64 { media_type, .. } => media_type.clone(),
-        Attachment::Url { url } => format!("url:{url}"),
-    };
+    let media_type = document.omission_label();
     OpenAIContentItem::Text {
         text: format!(
             "[Document content (type: {media_type}) - model does not support document vision]"
