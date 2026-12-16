@@ -1,0 +1,102 @@
+---
+title: 使用 ante-llm 构建智能体
+sidebar_label: "构建智能体"
+description: "选择在 Ante 的哪一层上构建，然后用 ante-llm 在单个文件中写出编程智能体循环"
+---
+
+Ante 正在逐层开放。你可以选择合适的一层进行构建，其余部分交给我们。下面两层对应的 crate 采用 Apache-2.0 许可，与 `ante` 二进制文件运行的是同一份代码，而不是专为公开维护的副本。
+
+| 层级 | 你来编写 | Ante 负责 | 从这里开始 |
+|---|---|---|---|
+| 完整智能体 | 提示词、设置与技能 | 其余一切 | [Profile](/configuration/profiles)、[`curated/`](https://github.com/AntigmaLabs/ante/tree/main/curated) |
+| 运行时 | 你的界面：TUI、机器人或编辑器 | 智能体循环、工具、审批、上下文与提供商 | [SDK](/usage/sdk)、[`mini-tui`](https://github.com/AntigmaLabs/ante/tree/main/examples/mini-tui) |
+| 模型层 | 智能体循环及其工具 | 四种接口格式的模型调用 | [`ante-llm`](/usage/crates)、[`mini-ante`](https://github.com/AntigmaLabs/ante/tree/main/examples/mini-ante) |
+
+本页介绍最底层。[`mini-ante`](https://github.com/AntigmaLabs/ante/tree/main/examples/mini-ante) 是一个单文件编程智能体，约 200 行：一个模型、三个工具，以及连接它们的循环。
+
+## 运行示例 {#run-it}
+
+```bash
+git clone https://github.com/AntigmaLabs/ante
+cd ante
+ANTHROPIC_API_KEY=... cargo run --manifest-path examples/mini-ante/Cargo.toml -- "what does mini-tui do?"
+```
+
+它会在你运行命令的目录中工作。如需使用其他提供商，请改为设置 `OPENAI_API_KEY` 或 `GEMINI_API_KEY`；如需连接任意 Chat Completions 服务（例如本地 llama.cpp），请设置 `LLM_BASE_URL`。`MODEL` 用于指定模型。
+
+## 智能体循环 {#the-loop}
+
+智能体循环很短：调用模型，运行它请求的工具，送回结果，如此重复，直到模型不再请求工具而直接作答。
+
+```rust
+let mut request =
+    ChatRequest::new(model).with_system(SYSTEM).with_tools(tools()).with_user_text(task);
+
+for _ in 0..MAX_STEPS {
+    // 1. Call the model, printing text as it streams in.
+    let stream = client.stream_chat(request.clone()).await?;
+    let response = streaming::collect(stream, |event| {
+        if let StreamEvent::TextDelta(text) = event {
+            print!("{text}");
+            let _ = std::io::stdout().flush();
+        }
+    })
+    .await
+    .into_result()?;
+
+    // 2. Keep the model's message as it came back. It can carry
+    //    reasoning the provider needs replayed on the next call.
+    let calls: Vec<ToolUse> = response.message.content.tool_uses().cloned().collect();
+    request = request.with_message(response.message);
+
+    // 3. No tool calls means the model is done.
+    if calls.is_empty() {
+        println!();
+        return Ok(());
+    }
+
+    // 4. Run every call and answer them all in one user message.
+    let mut results = Vec::new();
+    for call in &calls {
+        results.push(ContentPart::ToolResult(run_tool(call).await));
+    }
+    request = request.with_message(Message::user(Content::Parts(results)));
+}
+```
+
+`ChatRequest` 携带整段对话，每一步都向其中追加内容。`streaming::collect` 将流读取完毕并组成完整消息，同时让回调收到每个事件，因此回复会边到达边打印。
+
+同一个循环可以驱动 Anthropic、OpenAI、Gemini 或本地服务。`client` 是一个 `dyn ChatClient`，接口格式由客户端处理：
+
+```rust
+let client = Anthropic::from_key(key);
+```
+
+## 容易出错的地方 {#the-parts-that-usually-go-wrong}
+
+自己编写循环时，以下环节往往容易出问题。`ante-llm` 的处理方式如下：
+
+- **回传推理内容。** 有些提供商要求在下次调用中带回推理内容，包括签名或加密内容。将 `response.message` 原样放回对话即可保留它们。
+- **格式错误的工具参数。** 模型有时会发送不是 JSON 的参数。它们会通过 `call.malformed_args` 返回，不会让整个流失败。`mini-ante` 会将其作为错误结果送回，让模型重试：
+
+  ```rust
+  let outcome = if let Some(bad) = &call.malformed_args {
+      Err(format!("arguments were not valid JSON: {}", bad.error))
+  } else { /* run the tool */ };
+  ```
+
+- **工具 Schema。** 各提供商接受的 JSON Schema 子集不同。`normalize_tool_schema` 会将 Schema 改写为所有提供商都接受的子集。
+- **提供商无响应。** 同一个空闲超时既覆盖建立流的过程，也覆盖每次读取之间的间隔，因此提供商接受请求却始终不响应时，调用也会失败。
+- **错误。** `LlmError` 对所有提供商的失败采用相同分类：触发限流、服务过载、超出上下文窗口、认证错误、配额耗尽。无论使用哪个提供商，密钥无效时都会打印 `error: authentication error: ...`。
+
+## 后续扩展 {#where-to-take-it}
+
+`mini-ante` 没有包含让智能体胜任长任务所需的部分：y/N 提示之外的权限控制、上下文预算与压缩、可恢复的会话，以及整个轮次的重试。Ante 为这些问题分别给出了答案。如果你更愿意自己编写，可以从这里开始。
+
+## 一起构建 {#build-it-with-us}
+
+- **展示你的作品。** 发布到 [Show and tell](https://github.com/AntigmaLabs/ante/discussions/categories/show-and-tell)。
+- **提交示例。** 针对 [`examples/`](https://github.com/AntigmaLabs/ante/tree/main/examples) 的 PR 会直接合并到本仓库。
+- **改进 `ante-llm`。** 提交 [Issue](https://github.com/AntigmaLabs/ante/issues/new/choose)，或针对 [`crates/llm`](https://github.com/AntigmaLabs/ante/tree/main/crates/llm) 提交 PR。维护者会将 crate 的 PR 移植到源仓库，修复随 crate 和 Ante 的下一个版本一同发布。
+
+PR 的审核方式见 [CONTRIBUTING.md](https://github.com/AntigmaLabs/ante/blob/main/CONTRIBUTING.md)。

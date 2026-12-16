@@ -1,0 +1,91 @@
+---
+title: Rust Crate
+sidebar_label: "Rust Crate"
+description: "Ante 的开源 Rust crate：流式模型层 ante-llm，以及 ante-sdk 与 ante-protocol-shape"
+---
+
+Ante 的部分代码以 Apache-2.0 许可的 crate 发布。它们从 Ante 的实际发布代码同步而来，版本号与应用保持一致。
+
+| Crate | 用途 | 链接 |
+|---|---|---|
+| `ante-llm` | Ante 的模型层：用一种请求类型和一种事件流，统一 Anthropic Messages、OpenAI Responses、OpenAI Chat Completions 与 Gemini | [crates.io](https://crates.io/crates/ante-llm) · [docs.rs](https://docs.rs/ante-llm) · [源码](https://github.com/AntigmaLabs/ante/tree/main/crates/llm) |
+| `ante-sdk` | 通过 stdio、Unix 套接字或 WebSocket 驱动 Ante 会话的 Rust 客户端。参见 [SDK](/usage/sdk) | [crates.io](https://crates.io/crates/ante-sdk) · [docs.rs](https://docs.rs/ante-sdk) · [源码](https://github.com/AntigmaLabs/ante/tree/main/crates/ante-sdk) |
+| `ante-protocol-shape` | `ante serve` 使用的协议消息（`Op`、`Evt`）。参见[协议参考](/reference/protocol-reference) | [crates.io](https://crates.io/crates/ante-protocol-shape) · [docs.rs](https://docs.rs/ante-protocol-shape) · [源码](https://github.com/AntigmaLabs/ante/tree/main/crates/protocol-shape) |
+
+## ante-llm {#ante-llm}
+
+Ante 的每一次模型调用都由 `ante-llm` 完成，无论是发布的二进制文件，还是公开的 [Terminal-Bench 评测](https://antigma.ai/eval)。它不是专为这个 crate 另写的一套实现，使用时也无需安装 Ante。
+
+| 接口格式 | 客户端 |
+|---|---|
+| Anthropic Messages | `anthropic::Anthropic` |
+| OpenAI Responses（HTTP 流式传输或 WebSocket） | `openai::OpenAi` |
+| OpenAI Chat Completions 及兼容服务 | `openai_compatible::OpenAiCompatible` |
+| Gemini | `gemini::Gemini` |
+
+Chat Completions 客户端为 DeepSeek、GLM、Kimi、MiniMax、Qwen、OpenRouter 和 llama.cpp 分别提供了配置，因此每个提供商都会收到自己的推理参数。
+
+### 示例 {#example}
+
+带工具的完整智能体循环，请参见[构建智能体](/usage/build-an-agent)。
+
+```bash
+cargo add ante-llm futures-util
+cargo add tokio --features macros,rt-multi-thread
+```
+
+```rust
+use ante_llm::client::ChatClient;
+use ante_llm::error::LlmError;
+use ante_llm::openai::OpenAi;
+use ante_llm::types::{ChatRequest, StreamEvent};
+use futures_util::StreamExt;
+
+#[tokio::main]
+async fn main() -> Result<(), LlmError> {
+    let key = std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY");
+    let client = OpenAi::from_key(key);
+
+    let request = ChatRequest::new("gpt-6-luna")
+        .with_system("Answer in one line.")
+        .with_user_text("Say hello in five words.");
+
+    let mut stream = client.stream_chat(request).await?;
+    while let Some(event) = stream.next().await {
+        match event? {
+            StreamEvent::TextDelta(text) => print!("{text}"),
+            StreamEvent::MessageStop { usage, .. } => {
+                println!("\n{} output tokens", usage.output_tokens)
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+```
+
+`client.chat(request)` 发起同样的调用，但一次性返回完整回复。`anthropic::Anthropic::from_key` 和 `gemini::Gemini::from_key` 的用法相同。
+
+如需使用其他端点、凭据或 HTTP 客户端，请将 `Client` 传给 `new`。下面的示例连接本地 Chat Completions 服务，无需密钥（先运行 `cargo add reqwest`）：
+
+```rust
+use ante_llm::auth::AuthedClient;
+use ante_llm::client::Client;
+use ante_llm::openai_compatible::OpenAiCompatible;
+
+let http = AuthedClient::unauthenticated(reqwest::Client::new());
+let client = OpenAiCompatible::new(Client::new("http://localhost:8080/v1", http));
+```
+
+`AuthedClient::static_key` 发送固定密钥。对于 OAuth Token 这类会变化的凭据，请实现 `TokenSource` 并传给 `AuthedClient::new`。
+
+### 功能特性 {#what-it-handles}
+
+- **流式传输与统一的空闲超时。** 所有调用都采用流式传输。同一个超时既覆盖建立流的过程，也覆盖两次读取之间的静默，因此提供商接受请求却始终不响应时，调用也会失败。
+- **按处理方式分类错误。** `LlmErrorKind` 用同一套分类说明各提供商的失败该如何处理：触发限流、服务过载、上下文超限、凭据无效、配额耗尽或被策略拦截。提供商返回的原始状态码、错误码和消息仍保留在错误中。
+- **压缩上传。** 达到 16 KiB 的请求会压缩后发送：Anthropic Messages 使用 gzip，OpenAI Responses 使用 zstd。
+- **推理。** 一个 `effort` 设置会映射到各提供商自己的级别。若提供商要求在下次调用中带回推理内容（签名、加密内容），也会自动回传。
+- **凭据。** 服务端拒绝 Token 时，`TokenSource` 有一次恢复机会，例如刷新 OAuth Token。
+- **工具。** `normalize_tool_schema` 将 JSON Schema 改写为所有提供商都接受的子集。参数不是有效 JSON 时，会通过 `malformed_args` 返回，而不会丢掉整个轮次。
+
+提示词、对话存储、上下文预算、压缩、轮次级重试和模型选择都由调用方决定。Ante 就是这些问题的一种答案。完整功能列表见 [crate 的 README](https://github.com/AntigmaLabs/ante/tree/main/crates/llm)。

@@ -1,0 +1,152 @@
+---
+title: "自定义登录与 Token 命令"
+sidebar_label: "自定义登录"
+description: "使用自己的 OAuth 配置登录其他服务，或通过命令获取 Token"
+---
+
+Ante 内置了 Antix、Anthropic 和 OpenAI 的登录方式。对于其他服务，请在 `~/.ante/catalog.json` 中添加条目：
+
+- **OAuth 配置**：适用于为应用提供浏览器登录的服务，使用方式与 `ante auth login anthropic` 相同。
+- **Helper**：适用于由命令提供 Token 或密钥的情况，例如 `gcloud`、密码管理器或公司内部的 Token 工具。
+
+两者都在 Ante 下次启动时生效。如果条目有误，Ante 会在启动时跳过它，并在消息中指出有问题的字段；`ante doctor` 也会列出该条目。
+
+## 添加 OAuth 登录 {#oauth-profile}
+
+### 服务需要满足的条件 {#what-the-service-must-support}
+
+Ante 的登录方式与其他命令行工具相同：打开浏览器，由你批准授权，然后浏览器跳转回 Ante 在本机运行的小型服务。该流程是带 PKCE 的 OAuth 授权码流程。你需要从服务方获得：
+
+- **客户端 ID**，对应无需客户端密钥的公开应用。Ante 从不发送客户端密钥。
+- **指向本机的重定向 URI**，例如 `http://localhost:1455/callback` 或 `http://127.0.0.1:1455/callback`，且已为该客户端 ID 注册。
+- **授权 URL 和 Token URL。**
+- **模型 API 接受的访问 Token**，通过 `Authorization: Bearer` 请求头或你指定的其他请求头发送。
+
+这些值可以在服务的开发者文档中找到，或在你向该服务注册应用后获得。Google 等部分服务要求桌面登录提供客户端密钥；对于这类服务，请改用其命令行工具搭配 [Helper](#helpers)。
+
+### 1. 添加配置 {#1-add-the-profile}
+
+下面的示例添加 Grok 登录。请将 `<…>` 替换为 xAI 提供的值：
+
+```json title="~/.ante/catalog.json"
+{
+  "oauth_profiles": {
+    "grok": {
+      "client_id": "<client ID>",
+      "redirect_uri": "http://127.0.0.1:56121/callback",
+      "authorize_url": "<authorize URL>",
+      "token_url": "<token URL>",
+      "scopes": ["openid", "email", "offline_access"],
+      "account_claim": ["email"]
+    }
+  }
+}
+```
+
+配置名称（此处为 `grok`）既用于登录，也用于 `oauth:` 引用。`redirect_uri` 必须与注册的地址完全一致，包括端口和路径。请在 scope 中申请 `offline_access`，或该服务用于刷新 Token 的其他 scope，这样 Ante 无需再次打开浏览器即可续期。
+
+### 2. 让提供商使用该配置 {#2-point-a-provider-at-it}
+
+将提供商的 `credential` 设为 `oauth:<profile>`。在下面的示例中，内置的 `xai` 提供商优先使用该登录，不可用时回退到 `XAI_API_KEY`：
+
+```json title="~/.ante/catalog.json"
+{
+  "oauth_profiles": { "grok": { … } },
+  "providers": {
+    "xai": { "credential": ["oauth:grok", "env:XAI_API_KEY"] }
+  }
+}
+```
+
+对于 Ante 尚未内置的服务，请添加包含 `base_url` 和 `wire_style` 的完整提供商条目，参见[添加自定义提供商](/reference/catalog-reference#custom-catalog)。
+
+### 3. 登录 {#3-sign-in}
+
+```bash
+ante auth login grok
+```
+
+Ante 会打开浏览器并等待重定向。在没有浏览器的机器上，请添加 `--no-browser`，然后自行打开终端中打印的链接。在 TUI 中，运行 `/providers`，选中提供商，按 `m`，然后选择 **Sign in to …**。
+
+如需添加第二个账户，请为其指定标签：`ante auth login grok/work`。使用 `oauth:grok/work` 可只使用该账户。
+
+### 4. 检查登录状态 {#4-check-it}
+
+```bash
+ante auth list
+```
+
+列表会显示该登录的状态；如果配置中设置了 `account_claim`，还会显示所属账户。Token 到期时 Ante 会自动刷新。运行 `ante auth logout grok` 可移除登录。
+
+### 配置字段 {#profile-fields}
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `client_id` | 是 | 应用的客户端 ID |
+| `redirect_uri` | 是 | 浏览器跳转回的地址。必须以 `http://localhost` 或 `http://127.0.0.1` 开头；Ante 会监听其中的端口 |
+| `authorize_url` | 是 | 授权端点的绝对 URL |
+| `token_url` | 是 | Token 端点的绝对 URL |
+| `scopes` | 否 | 要申请的 scope |
+| `required_scopes` | 否 | 仅当登录获得其中至少一个 scope 时才会使用 |
+| `resource` | 否 | 资源标识符（resource indicator），用于要求提供该值的服务 |
+| `authorize_params` | 否 | 附加到授权 URL 的查询参数，格式为 `{"name": "value"}` |
+| `token_request_encoding` | 否 | `json`（默认）或 `form`。如果 Token 端点拒绝 JSON，请使用 `form` |
+| `derived_headers` | 否 | 根据访问 Token 填充的请求头，格式为 `[{"name": "x-account", "jwt_claim": ["account_id"]}]` |
+| `account_claim` | 否 | 作为账户显示的 Token claim，以路径表示，例如 `["email"]` |
+
+字符串值可以使用 `${NAME}` 和 `${NAME:-default}` 读取环境变量，例如避免将客户端 ID 写入文件。与内置配置（`anthropic`、`openai`、`antix`）同名的配置会替换内置配置。
+
+### 登录失败时 {#if-sign-in-fails}
+
+- **浏览器显示重定向错误**：`redirect_uri` 与该客户端 ID 注册的地址不一致。
+- **获取 Token 时失败**：尝试设置 `"token_request_encoding": "form"`，并确认该客户端不要求密钥。
+- **登录后请求失败**：该服务的模型 API 可能不接受登录 Token，或需要你未申请的 scope。请查阅其文档，确认访问 API 所需的 scope。
+
+## 通过命令获取 Token {#helpers}
+
+Helper 是一条会打印凭据的命令。Ante 在需要 Token 时运行它，并在 `ttl_secs` 秒内重复使用其输出。
+
+### 通过 gcloud 使用 Vertex AI {#vertex-ai-with-gcloud}
+
+内置的 `vertex-gemini` 提供商接受 Google Cloud 访问 Token。先用 [gcloud CLI](https://cloud.google.com/sdk/docs/install) 完成登录（`gcloud auth login`），然后添加：
+
+```json title="~/.ante/catalog.json"
+{
+  "helpers": {
+    "gcloud": { "command": ["gcloud", "auth", "print-access-token"], "ttl_secs": 3000 }
+  },
+  "providers": {
+    "vertex-gemini": {
+      "base_url": "https://aiplatform.googleapis.com/v1/projects/my-project/locations/global/publishers/google",
+      "credential": "helper:gcloud"
+    }
+  }
+}
+```
+
+将 `my-project` 替换为你的 Google Cloud 项目 ID，然后运行 `ante --provider vertex-gemini`。gcloud Token 的有效期为一小时，因此将 `ttl_secs` 设为 3000 可在旧 Token 过期前获取新的。
+
+### 从密码管理器读取密钥 {#keys-from-a-password-manager}
+
+Helper 还可以避免将长期密钥写入 `catalog.json` 或 Ante 的凭据存储。以 1Password CLI 为例：
+
+```json title="~/.ante/catalog.json"
+{
+  "helpers": {
+    "openrouter-key": { "command": ["op", "read", "op://Private/OpenRouter/credential"], "ttl_secs": 86400 }
+  },
+  "providers": {
+    "openrouter": { "credential": "helper:openrouter-key" }
+  }
+}
+```
+
+### Helper 的运行方式 {#how-helpers-run}
+
+- **不经过 Shell。** `command` 由程序及其参数组成，按原样运行。如需使用管道或 `$VARS`，请用 Shell 包装：`["sh", "-c", "my-tool token | head -1"]`。
+- **输出的第一行就是凭据。** 其后的内容会被忽略。
+- **最多运行 15 秒。** 因此等待输入密码的命令会失败。请先登录相应工具。
+- **`ttl_secs`** 是 Ante 重复使用输出的时长，最长一年。服务拒绝该凭据时，Ante 也会重新运行命令。
+- **失败会中止请求。** 错误信息会指出 Helper 的名称，Ante 不会回退到其他凭据。请在终端中运行该命令以查明原因。
+
+多个提供商可以共用一个 Helper。所有凭据类型参见[凭据](/reference/catalog-reference#credentials)。
