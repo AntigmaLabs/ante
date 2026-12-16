@@ -130,7 +130,7 @@ ante gateway [--config PATH] [--connect ENDPOINT] [--model MODEL] [--provider PR
 | `--output-format` | `minimal` | 网关 stdout 输出格式：`minimal`、`human` 或 `json` |
 
 :::tip
-省略 `--connect` 时，网关连接 `ante serve --sock` 在 `ANTE_HOME`（默认为 `~/.ante`）下创建的套接字。显式指定端点时，SDK 会原样使用 `unix:` 后的路径。在 shell 中，可用 `ante gateway --connect "unix:$HOME/.ante/run/serve.sock"` 指定默认位置。写在 `unix:` 后的 `~` 不会展开。
+省略 `--connect` 时，默认连接 `ANTE_HOME`（默认为 `~/.ante`）下的 `run/serve.sock`。如需连接其他宿主端点，请传入 `--connect`（例如 `ante gateway --connect unix:/tmp/ante.sock`）。`unix:` 后的路径会按字面解析——shell 不会展开紧跟在 `unix:` 后的 `~`，主目录下的路径请写作 `"unix:$HOME/..."`。
 :::
 
 ### 输出格式 {#output-formats}
