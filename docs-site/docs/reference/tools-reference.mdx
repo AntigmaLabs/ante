@@ -29,13 +29,17 @@ When the agent issues several `Edit`/`Write` calls for the same file in one batc
 
 ### Glob
 
+On by default only when Bash is excluded; see [Default tool set](#default-tool-set).
+
 Find files by glob pattern. Results are sorted by path and returned in pages of 100 files by default. A page ends at `head_limit` entries or the shared output budget, whichever comes first; pass the footer's `next_offset` back as `offset` to continue without skipping or repeating files. Set `head_limit: 0` to remove the entry-count limit (the output budget still applies).
 
 Glob returns matches found before its search deadline as a partial page with an explicit timeout footer. If it times out before finding anything, it fails with a suggestion to narrow the path or pattern. Glob and Grep each have a 20-second deadline.
 
 ### Grep
 
-Search file contents with ripgrep regular expressions. Its modes return matching file paths (the default), match counts, or matching content lines. Results are sorted by path and paged at 250 entries by default; `head_limit`, `offset`, `next_offset`, and the output-budget behavior match Glob. Pages are always cut between complete entries, so a continuation never starts midway through a path, count, or content line.
+On by default only when Bash is excluded; see [Default tool set](#default-tool-set).
+
+Search file contents with Rust regular expressions, or literal text with `-F`. `path` takes one file or directory, or several. `include`, `exclude`, and `exclude_dir` each take a glob or a list of globs, and exclusions win. The output modes return matching lines with their line numbers (the default), matching file paths, or match counts. Results are sorted by path and paged at 100 entries by default; `head_limit`, `offset`, `next_offset`, and the output-budget behavior match Glob. Pages are always cut between complete entries, so a continuation never starts midway through a path, count, or content line.
 
 Grep reports skipped unreadable, undecodable, oversized, or failed files in its footer. Like Glob, a timeout returns matches already found as a clearly marked partial page and becomes an error only when there are no matches to return.
 
@@ -71,6 +75,18 @@ Clients receive a [`TaskEnd`](/reference/protocol-reference#taskend) event when 
 
 For interactive programs and persistent shells, the agent drives durable named tmux sessions (`ante-*`) through ordinary Bash calls, guided by a bundled `tmux` skill — every keystroke it sends goes through normal Bash permission checks. Watch or type in any of those sessions with [`/term <name>`](/usage/tui#terminal-sessions).
 
+#### Built-in find and grep {#find-and-grep}
+
+The agent searches with `find` and `grep` in Bash. In the default shell, both names run versions built into Ante, so they work on machines that have neither program. They combine with pipes and other commands as usual.
+
+They differ from the system programs in a few ways:
+
+- **Ignored files are skipped.** Searches include hidden files but skip version control directories and whatever the project's ignore rules exclude. Name an ignored path to search it.
+- **They support a subset of options.** An unsupported option fails with an error and a hint. `find` has no `-exec` or `-delete`.
+- **`grep -E` uses Rust regular expressions.** Use `grep -F` for literal text.
+
+Use `command find` or `command grep` to run your system's own. With [`ANTE_BASH`](#ante-bash) set, the names run whatever that shell finds. To use the built-in versions outside a session, run [`ante tools`](/reference/cli-reference#ante-tools).
+
 #### Choosing the shell {#ante-bash}
 
 Commands run as `bash -lc <command>`, with the `bash` on your `PATH`. Set `ANTE_BASH` to run them with another program. The value is one command line, split into words by shell quoting, and Ante appends the command as its last argument:
@@ -102,7 +118,7 @@ Spawn a sub-agent to handle a task autonomously. The agent picks which sub-agent
 
 ### AskUser
 
-Ask structured multiple-choice questions (one to four questions) mid-turn to clarify ambiguity or confirm decisions. The TUI renders questions in place of the composer with option previews, free-text notes, and multi-select support; Enter selects the recommended option, Esc skips so the model proceeds on its own judgment, and "Chat about this" returns to conversation. In channel gateways (Slack/Discord), questions render as numbered choices. Subagents do not receive `AskUser`, and unattended sessions never pause for questions.
+Ask structured multiple-choice questions (one to four questions) mid-turn to clarify ambiguity or confirm decisions. The TUI renders questions in place of the composer with option previews, free-text notes, and multi-select support; Enter selects the recommended option, Esc skips so the model proceeds on its own judgment, and "Chat about this" returns to conversation. In channel gateways (Slack/Discord), questions render as numbered choices. Subagents do not receive `AskUser`. Neither do headless runs and other sessions that start unattended, since no one can answer.
 
 Each question accepts one to four options. A single-option question is valid, though plain conversation is usually clearer when there is no meaningful choice. Invalid AskUser calls show their error in chat.
 
@@ -138,9 +154,11 @@ Tools provided by configured [MCP servers](/extend/mcp) are exposed to the agent
 
 ## Default tool set
 
-By default Ante enables `Read`, `Bash`, `Grep`, `Glob`, `AskUser`, `WebFetch`, `Edit`, `Write`, and `Agent`. `WebSearch` is added automatically when the session's provider supports native web search.
+By default Ante enables `Read`, `Bash`, `AskUser`, `WebFetch`, `Edit`, `Write`, and `Agent`. Headless runs leave out `AskUser`. `WebSearch` is added automatically when the session's provider supports native web search.
 
 `TodoWrite` and `ViewImage` are opt-in.
+
+`Glob` and `Grep` join the default set only when Bash is excluded, because the agent otherwise searches with [`find` and `grep` in Bash](#find-and-grep). Add them next to Bash with `--include-tools Glob,Grep`. Agents that list them in `tools` keep them.
 
 ## Tool filtering
 

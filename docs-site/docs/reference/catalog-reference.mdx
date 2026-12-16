@@ -208,7 +208,7 @@ All three providers read `OPENROUTER_API_KEY`. Each has its own `/model` list.
 
 | Provider ID | API | Example model ID |
 | --- | --- | --- |
-| `openrouter` | Chat Completions | `deepseek/deepseek-v4.1-flash-1017` |
+| `openrouter` | Chat Completions | `deepseek/deepseek-v4.1-flash-1214` |
 | `openrouter-responses` | Responses | `openai/gpt-6.3-astra` |
 | `openrouter-anthropic` | Anthropic Messages | `anthropic/claude-sonnet-5.5` |
 
@@ -538,20 +538,22 @@ A model is described inside a provider's `preferred_models`. On a built-in provi
 | `compact_at` | Context occupancy, in tokens, at which auto-compact starts. Defaults to, and is capped at, 90% of `context_limit`; compaction targets scale down with it. Built-in Gemini 4 models set `500000`. Not validated: a very low value compacts on every step. |
 | `effort` | Default [effort level](/usage/models-and-thinking#effort) — `min`, `low`, `medium`, `high`, `xhigh`, or `max`. Omit for models with no reasoning knob (Ante then sends no effort parameter and hides the effort slider). |
 | `supported_efforts` | Levels the model accepts (same values as `effort`). Each API uses the declared levels it can express. An empty list disables the effort parameter. Omit the field to use the built-in levels. |
-| `weight_class` | Size/cost tier — `Feather`, `Middle`, or `Heavy`. Drives automatic default and auxiliary model selection (see [Weight classes](#weight-classes)). |
+| `weight_class` | Size/cost tier — `feather`, `light`, `cruiser`, or `heavy`. Drives automatic default and auxiliary model selection (see [Weight classes](#weight-classes)). |
 | `support_vision` | Whether the model accepts image input. Built-in models declare this explicitly; custom models default to `true` when unspecified, and an overlay that omits it keeps the preset value. Set `false` for a text-only endpoint. Images are filtered out before sending to non-vision models without altering saved history; reading an image returns its metadata instead of pixels. |
 
 As of v0.3.8, `top_p`, `top_k`, and `MODEL_TOP_P` are removed. Delete old overrides from model configuration and launch environments; they no longer control sampling.
 
 ### Weight classes
 
-Every built-in model carries a `weight_class` — `Feather` (small/fast/cheap), `Middle`, or `Heavy` (largest/most capable). Ante uses it to pick models without you naming one:
+Every built-in model carries a `weight_class` for its size, speed, and cost. From lightest to heaviest: `feather` (smallest and cheapest), `light`, `cruiser`, and `heavy` (the flagship). Ante uses it to pick models without you naming one:
 
-- **Default model** — selecting a provider with no explicit model resolves to its **heaviest** model.
-- **Ambient UI calls** — cosmetic thinking phrases and next-prompt suggestions use the provider's **lightest** model when it is classified as Feather or Middle. WebFetch returns page content directly to the active session model and does not use this path.
+- **Default model** — selecting a provider with no explicit model resolves to its heaviest model **up to `cruiser`**. A `heavy` model is the default only when the provider has nothing lighter. Choose one yourself with `/model` or `--model`; a saved model is kept.
+- **Ambient UI calls** — cosmetic thinking phrases and next-prompt suggestions use the provider's **lightest** model when it is classified as `feather` or `light`. WebFetch returns page content directly to the active session model and does not use this path.
 - **Automatic session titles** — use that cheap model when available, otherwise the current session model. Titles are generated only for untitled attended sessions and do not block the task.
 
 Models with no `weight_class` set fall back to catalog order. Set `weight_class` on a custom model to steer these choices.
+
+`middle` was removed in v0.4.9. A provider in `catalog.json` that still uses it is skipped with a notice; change it to `light` or `cruiser`.
 
 ## How a model and provider are chosen
 
@@ -566,7 +568,7 @@ Providers are matched to models too. If you pass only `--model`, Ante picks an a
 
 A provider you name with `--provider` or saved in settings is kept even before it is set up: Ante starts on it and says it needs setup in `/providers`. If you pass both `--provider` and `--model`, Ante uses that provider's model spec before applying environment overrides, falling back to a global lookup only when the provider does not list the id. Unknown ids are passed through as bare model specs.
 
-When neither CLI flags nor settings name a model or provider, Ante auto-detects: it uses the first authenticated provider in catalog order (Antix comes first) and that provider's heaviest-weight model (see [Weight classes](#weight-classes)). If nothing is authenticated, it starts on Antix, ready to set up.
+When neither CLI flags nor settings name a model or provider, Ante auto-detects: it uses the first authenticated provider in catalog order (Antix comes first) and that provider's default model (see [Weight classes](#weight-classes)). If nothing is authenticated, it starts on Antix, ready to set up.
 
 ## Environment overrides
 

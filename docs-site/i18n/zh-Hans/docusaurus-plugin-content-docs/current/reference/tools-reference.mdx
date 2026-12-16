@@ -32,13 +32,17 @@ PDF 在客户端本地完成页面渲染与内嵌文本提取，无需网络往�
 
 ### Glob {#glob}
 
+仅在排除 Bash 时默认启用，参见[默认工具集](#default-tool-set)。
+
 根据 Glob 通配符模式查找文件。结果按路径排序，默认每页返回 100 个文件。页面会在达到 `head_limit` 条目数或共享输出预算时结束（以先到者为准）；将页脚中的 `next_offset` 作为下一次调用的 `offset`，即可继续读取且不会跳过或重复文件。将 `head_limit` 设为 `0` 可取消条目数上限，但输出预算仍然生效。
 
 Glob 在搜索截止时间前已找到匹配项时，会返回带明确超时页脚的部分页面；若超时前一项也未找到，则报错并建议缩小路径或模式。Glob 和 Grep 的截止时间均为 20 秒。
 
 ### Grep {#grep}
 
-使用 ripgrep 正则表达式搜索文件内容。输出模式可以返回匹配文件路径（默认）、匹配计数或匹配内容行。结果按路径排序，默认每页 250 个条目；`head_limit`、`offset`、`next_offset` 与输出预算的行为和 Glob 相同。分页只会在完整条目之间截断，因此续页不会从路径、计数或内容行的中间开始。
+仅在排除 Bash 时默认启用，参见[默认工具集](#default-tool-set)。
+
+使用 Rust 正则表达式搜索文件内容，或用 `-F` 搜索字面文本。`path` 可以是一个或多个文件或目录。`include`、`exclude` 和 `exclude_dir` 均可接受一个或一组 Glob 模式，排除规则优先。输出模式可以返回带行号的匹配行（默认）、匹配文件路径或匹配计数。结果按路径排序，默认每页 100 个条目；`head_limit`、`offset`、`next_offset` 与输出预算的行为和 Glob 相同。分页只会在完整条目之间截断，因此续页不会从路径、计数或内容行的中间开始。
 
 Grep 会在页脚报告无法读取、解码、打开或过大的文件。与 Glob 一样，超时时会把已找到的匹配项作为明确标记的部分页面返回；只有没有任何匹配项可返回时才报错。
 
@@ -74,6 +78,18 @@ Bash 工具的等待时长决定了 Ante 何时返回后台任务句柄。等待
 
 针对交互式程序和持久 Shell，智能体通过内置的 `tmux` 技能在常规 Bash 调用中驱动命名 tmux 会话（`ante-*`）—— 发送的每个击键均经过正常的 Bash 权限检查。可通过 [`/term <name>`](/usage/tui#terminal-sessions) 随时查看或在会话中键入内容。
 
+#### 内置的 find 与 grep {#find-and-grep}
+
+智能体在 Bash 中使用 `find` 和 `grep` 搜索。在默认 Shell 中，这两个命令运行的是 Ante 内置版本，因此系统未安装它们时也能使用，并可照常与管道和其他命令组合。
+
+它们与系统自带的程序有几点不同：
+
+- **跳过被忽略的文件。** 搜索包含隐藏文件，但会跳过版本控制目录以及项目忽略规则排除的内容。直接指定被忽略的路径即可搜索它。
+- **只支持部分选项。** 使用不支持的选项会报错并给出提示。`find` 不支持 `-exec` 和 `-delete`。
+- **`grep -E` 使用 Rust 正则表达式。** 搜索字面文本请使用 `grep -F`。
+
+使用 `command find` 或 `command grep` 可运行系统自带的版本。设置 [`ANTE_BASH`](#ante-bash) 后，这两个命令由所选 Shell 自行查找。要在会话之外使用内置版本，请运行 [`ante tools`](/reference/cli-reference#ante-tools)。
+
 #### 选择 Shell {#ante-bash}
 
 Bash 工具默认使用 `PATH` 上的 `bash` 执行 `bash -lc <command>`。要改用其他程序，请在启动 Ante 前设置 `ANTE_BASH`。Ante 按 Shell 引号规则拆分该值，再将待执行的命令作为最后一个参数追加。
@@ -92,7 +108,7 @@ ANTE_BASH='nix develop -c bash -lc' ante
 
 ### AskUser {#askuser}
 
-在轮次进行中向用户提出 1 到 4 个结构化的多选题，以澄清意图或确认决策。TUI 会在输入框区域以交互组件形式渲染问题，支持选项预览、自由文本补充说明和多选；按 Enter 确认推荐选项，按 Esc 跳过以交由模型自行判断，点击“继续讨论”可返回正常对话。在 Slack / Discord 等网关中，问题会渲染为编号选项。子智能体不配备 `AskUser`，且无人值守会话不会因提问而挂起暂停。
+在轮次进行中向用户提出 1 到 4 个结构化的多选题，以澄清意图或确认决策。TUI 会在输入框区域以交互组件形式渲染问题，支持选项预览、自由文本补充说明和多选；按 Enter 确认推荐选项，按 Esc 跳过以交由模型自行判断，点击“继续讨论”可返回正常对话。在 Slack / Discord 等网关中，问题会渲染为编号选项。子智能体不配备 `AskUser`。无头运行和其他以无人值守方式启动的会话也不配备，因为无人可以回答。
 
 每个问题接受 1 到 4 个选项。单选项问题也有效，但没有实质选择时通常用普通对话更清楚。无效的 AskUser 调用会在聊天中显示错误。
 
@@ -128,9 +144,11 @@ ANTE_BASH='nix develop -c bash -lc' ante
 
 ## 默认工具集 {#default-tool-set}
 
-Ante 默认启用 `Read`、`Bash`、`Grep`、`Glob`、`AskUser`、`WebFetch`、`Edit`、`Write` 和 `Agent`。当会话的提供商支持原生网络搜索时，会自动追加 `WebSearch`。
+Ante 默认启用 `Read`、`Bash`、`AskUser`、`WebFetch`、`Edit`、`Write` 和 `Agent`。无头运行不包含 `AskUser`。当会话的提供商支持原生网络搜索时，会自动追加 `WebSearch`。
 
 `TodoWrite` 与 `ViewImage` 为可选启用工具。
+
+`Glob` 和 `Grep` 仅在排除 Bash 时加入默认工具集，因为其他情况下智能体会[在 Bash 中使用 `find` 和 `grep`](#find-and-grep) 搜索。如需与 Bash 同时使用，请传入 `--include-tools Glob,Grep`。在 `tools` 中列出它们的智能体不受影响。
 
 ## 工具过滤控制 {#tool-filtering}
 

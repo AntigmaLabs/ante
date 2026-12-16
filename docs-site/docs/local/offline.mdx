@@ -15,7 +15,7 @@ While a model reads a long prompt, the TUI shows **Reading prompt** progress bef
 
 ## How it works
 
-- **Engine.** Ante installs a checksum-verified llama.cpp build matched to your hardware and pins it to `b13004`. macOS uses Metal. On Linux, Ante checks for a CUDA build that matches your NVIDIA GPU and can see the device. It can fall back to Vulkan, including on `sm_86` GPUs, or to a CPU build when there is no usable GPU. See [Custom Engines](/local/custom-engines) to run your own build.
+- **Engine.** Ante installs a checksum-verified llama.cpp build matched to your hardware and pins it to `b13219`. On Apple silicon, it installs the Metal build for your chip. There is no build for Intel Macs; use a hosted provider or your own engine there. On Linux, Ante checks for a CUDA build that matches your NVIDIA GPU and can see the device. It can fall back to Vulkan, including on `sm_86` GPUs, or to a CPU build when there is no usable GPU. See [Custom Engines](/local/custom-engines) to run your own build.
 - **Router.** One llama.cpp router (`llama serve`) runs per Ante home, shared by every Ante on it and holding one model at a time: the last load wins. It keeps running after Ante exits, and a model idle for 30 minutes frees its memory and wakes on the next request. Only `ante offline stop`, or `Ctrl+S` in `/offline-mode`, ends it.
 - **Downloads.** Models download into the Hugging Face cache (`~/.cache/huggingface/hub`), shared with other tools.
 - **Provider.** While a model is ready, the catalog has an `offline` provider, shown as llama.cpp. Its context, vision support, tool support and effort levels come from the engine.

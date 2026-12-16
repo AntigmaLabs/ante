@@ -88,9 +88,9 @@ ante --permission-mode auto "update docs and run tests"
 | `ViewImage` | Allow |
 | MCP 工具 | Allow |
 
-`TodoWrite` 和 `ViewImage` 默认关闭；可通过 `--include-tools` 添加。除非有规则另行规定，MCP 工具无需确认即可运行；如需管控某个 MCP 工具，请添加指明该工具的 `ask` 或 `deny` 规则。
+`TodoWrite` 和 `ViewImage` 默认关闭；可通过 `--include-tools` 添加。`Glob` 和 `Grep` [仅在排除 Bash 时](/reference/tools-reference#default-tool-set)默认启用。除非有规则另行规定，MCP 工具无需确认即可运行；如需管控某个 MCP 工具，请添加指明该工具的 `ask` 或 `deny` 规则。
 
-在 `strict` 模式下，对于未配置规则的 Shell 命令，若属于经过安全审计的纯只读程序（包括仅由它们构建的管道或 `&&` / `||` / `;` 序列），Ante 会在最终回退阶段自动放行；任何包含重定向、命令替换或未知命令的调用仍会弹出提示。
+在 `strict` 模式下，对于未配置规则的 Shell 命令，若属于经过安全审计的纯只读程序（包括仅由它们构建的管道或 `&&` / `||` / `;` 序列），Ante 会在最终回退阶段自动放行；用 `2>/dev/null` 丢弃或用 `2>&1` 合并错误输出也不影响放行。任何包含其他重定向、命令替换或未知命令的调用仍会弹出提示。
 
 在 `auto` 模式下，对于未命中规则的调用实行反向举证：非 Bash 工具直接执行，Bash 命令只要未被危险分类器标记即可直接执行。
 

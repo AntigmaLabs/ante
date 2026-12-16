@@ -22,6 +22,7 @@ ante [OPTIONS] [COMMAND]
 | `ante gateway` | 运行接入 Slack / Discord 的消息网关。 |
 | `ante update` | 检查最新版本的 Ante 并自动安装。 |
 | `ante offline` | 管理离线模式使用的本地推理引擎。 |
+| `ante tools` | 直接运行 Ante 内置的 `find` 或 `grep`，无需启动会话。 |
 | `ante rage` | 收集脱敏后的排错诊断归档包（日志 + 环境信息），便于提交 Issue。 |
 | `ante catalog` | 以 JSON 格式打印当前生效的提供商与模型目录。 |
 | `ante doctor` | 执行启动自检并输出各启动阶段的耗时与健康报告。 |
@@ -268,7 +269,7 @@ ante update [OPTIONS] [CHANNEL]
 | 参数标识 | 说明 |
 |---|---|
 | `--channel <CHANNEL>` | 更新追踪的发布通道。等同于位置参数形式。 |
-| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.4.8` 或 `0.4.8`）。与通道参数互斥。 |
+| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.4.9` 或 `0.4.9`）。与通道参数互斥。 |
 | `-h`, `--help` | 打印帮助信息。 |
 
 ### 使用示例 {#ante-update-examples}
@@ -277,7 +278,7 @@ ante update [OPTIONS] [CHANNEL]
 ante update
 ante update nightly
 ante update --channel stable
-ante update --version v0.4.8
+ante update --version v0.4.9
 ```
 
 通过 Homebrew 安装（`brew install antigmalabs/tap/ante`）时，更新通过 `brew upgrade antigmalabs/tap/ante` 完成，仅跟踪 `stable`，并拒绝 `--version` 及其他通道。
@@ -323,6 +324,22 @@ ante --offline-model
 ante --offline-model -p "Explain this code"
 ante serve --sock --offline-model
 ```
+
+## `ante tools` 内置搜索 {#ante-tools}
+
+直接运行[智能体使用的 `find` 和 `grep`](/reference/tools-reference#find-and-grep)，沿用当前目录与管道。设置和 Profile 不生效。
+
+| 命令 | 说明 |
+|---|---|
+| `ante tools find [PATH...] [EXPRESSION]` | 列出文件和目录。支持 `-name`、`-iname`、`-path`、`-ipath`、`-type f\|d\|l`、`-mindepth`、`-maxdepth`、`!`、`-a`、`-o`、`\( \)`、`-prune`、`-print` 和 `-print0`。 |
+| `ante tools grep [OPTIONS] PATTERN [PATH...]` | 搜索标准输入、文件，或通过 `-r` 搜索目录。有匹配时退出码为 `0`，无匹配为 `1`，出错为 `2`。 |
+
+```bash
+ante tools find src -name '*.rs'
+ante tools grep -rn 'TODO' src
+```
+
+使用 `--help` 查看各命令的完整选项。
 
 ## `ante rage` {#ante-rage}
 
