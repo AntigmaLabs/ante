@@ -61,6 +61,7 @@ _PROCESS_SUPERVISOR = Path(__file__).with_name("ante_process.py")
 _CLEANUP_TIMEOUT_SEC = 15
 
 ENABLE_ATIF_ENV = "ANTE_ENABLE_ATIF"
+DEFAULT_ENABLE_ATIF = True
 
 # Extra Ante behavior flags used when the caller passes none. Model/provider are
 # structured inputs owned by the adapter, never part of this string. run.py
@@ -335,7 +336,7 @@ async def upload_instruction(environment: BaseEnvironment, instruction: str) -> 
 class AnteOptions(InstalledAgentOptions):
     provider: Annotated[str | None, Cli("--provider")] = None
     reasoning_effort: Annotated[str | None, Cli("--effort")] = None
-    enable_atif: Annotated[bool | None, Env(ENABLE_ATIF_ENV, fallback=ENABLE_ATIF_ENV)] = False
+    enable_atif: Annotated[bool | None, Env(ENABLE_ATIF_ENV, fallback=ENABLE_ATIF_ENV)] = DEFAULT_ENABLE_ATIF
     ante_args: str | None = Field(
         None, description=f"Extra Ante flags, default {DEFAULT_ANTE_ARGS!r}."
     )
@@ -448,7 +449,8 @@ class AnteAgent(BaseInstalledAgent):
     def get_version_command(self) -> str:
         return self._INSTALL_VERSION_COMMAND
 
-    def parse_version(self, stdout: str) -> str:
+    @staticmethod
+    def parse_version(stdout: str) -> str:
         parts = stdout.split()
         if len(parts) > 1 and parts[0] == "ante":
             return parts[1]
@@ -598,9 +600,8 @@ class AnteAgent(BaseInstalledAgent):
                 "for the already-failed trial"
             )
         # Successful stdout may be more complete than a partially written log.
-        output = self._event_output or read_event_log_text(Path(self.logs_dir)) or ""
+        events = events_from_text(self._event_output or read_event_log_text(Path(self.logs_dir)) or "")
         self._event_output = None
-        events = events_from_text(output)
         _populate_context_from_events(context, events, self.options.pricing)
         if not self.options.enable_atif or not events:
             return
@@ -674,9 +675,8 @@ class AnteAgent(BaseInstalledAgent):
         model_name = self.model_name or os.environ.get("MODEL_NAME")
         if not model_name:
             raise RuntimeError("model must be set (pass `-m <name>` or set MODEL_NAME)")
-        # ante reads API keys / MODEL_* from the container env that Harbor
-        # populates from --ae/--agent-env. The instruction is uploaded as a
-        # file so the command only needs shell escaping for flags and paths.
+        # Harbor supplies API keys and MODEL_* through the agent environment.
+        # Upload the instruction so only flags and paths need shell escaping.
         await upload_instruction(environment, instruction)
         await self._apply_catalog_overlay(environment)
         hidden_skills = await self._register_task_extensions(environment)

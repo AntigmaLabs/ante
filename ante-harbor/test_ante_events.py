@@ -173,10 +173,17 @@ class TrajectoryTests(unittest.TestCase):
         data = trajectory(iter(stream)).to_json_dict()
         self.assertEqual(data["schema_version"], "ATIF-v1.7")
         self.assertEqual(data["session_id"], "ses_01KVZXFSW6VPAHNFX50NFN07Q6")
+        self.assertEqual(data["agent"]["name"], "ante")
+        self.assertEqual(data["agent"]["version"], "1.2.3")
         self.assertEqual(data["agent"]["model_name"], "gpt-5-mini")
         self.assertEqual(
             data["agent"]["extra"],
             {
+                "display_name": "Ante",
+                "developer": "Antigma Labs",
+                "homepage": "https://ante.run",
+                "repository": "https://github.com/AntigmaLabs/ante",
+                "documentation": "https://docs.antigma.ai/llms.txt",
                 "provider_name": "openai",
                 "cwd": "/app",
                 "permission_mode": "yolo",
@@ -229,6 +236,8 @@ class TrajectoryTests(unittest.TestCase):
         self.assertEqual(record.final_metrics.extra, {"total_cache_creation_tokens": 5})
         self.assertEqual((final.message, info.extra), ("Done.", {"ante_event": "Info"}))
         self.assertEqual(record.agent.model_name, "fallback")
+        self.assertEqual(record.agent.extra["developer"], "Antigma Labs")
+        self.assertNotIn("provider_name", record.agent.extra)
         self.assertIsNone(events.resolved_model_effort_from_events(stream))
         self.assertIsNone(events.total_steps_from_events(stream))
         self.assertIsNone(trajectory([event("SessionStart", {"session_id": "empty"})]))

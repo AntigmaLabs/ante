@@ -539,7 +539,13 @@ def trajectory_from_events(
     steps: list[Step] = []
     current = previous = None
     session_id = None
-    extra = {}
+    extra = {
+        "display_name": "Ante",
+        "developer": "Antigma Labs",
+        "homepage": "https://ante.run",
+        "repository": "https://github.com/AntigmaLabs/ante",
+        "documentation": "https://docs.antigma.ai/llms.txt",
+    }
     owner: dict[str, int] = {}
     updates = {}
     results = {}
@@ -642,7 +648,7 @@ def trajectory_from_events(
         schema_version="ATIF-v1.7",
         session_id=session_id,
         agent=Agent(
-            name=agent_name, version=agent_version, model_name=model_name, extra=extra or None
+            name=agent_name, version=agent_version, model_name=model_name, extra=extra
         ),
         steps=steps,
         final_metrics=metrics,

@@ -196,6 +196,8 @@ exit "$CURL_EXIT"
                 AnteAgent.preflight(options)
 
     def test_atif_precedence(self):
+        with mock.patch.dict(os.environ, clear=True):
+            self.assertTrue(self.agent().options.enable_atif)
         with mock.patch.dict(os.environ, {"ANTE_ENABLE_ATIF": "true"}):
             off = {"ANTE_ENABLE_ATIF": "false"}
             self.assertTrue(self.agent().options.enable_atif)
@@ -426,4 +428,7 @@ exit "$CURL_EXIT"
             )
             self.assertAlmostEqual(context.cost_usd, 661.25 / 1_000_000)
             self.assertEqual(trajectory.exists(), atif)
-        self.assertEqual(json.loads(trajectory.read_text())["schema_version"], "ATIF-v1.7")
+        data = json.loads(trajectory.read_text())
+        self.assertEqual(data["schema_version"], "ATIF-v1.7")
+        self.assertEqual(data["agent"]["extra"]["developer"], "Antigma Labs")
+        self.assertEqual([step["message"] for step in data["steps"]], ["done"])
