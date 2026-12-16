@@ -67,12 +67,14 @@ pub enum Op {
     /// Continue a saved conversation from its persisted snapshot, system
     /// instructions included. Everything the snapshot does not pin resolves
     /// from the host's current defaults, as for a fresh session.
-    /// `unattended` has the meaning of `SessionRequest::unattended`; absent
-    /// means false.
+    /// `unattended` and `terminal` have the meaning they have on
+    /// `SessionRequest`; absent means false.
     ResumeSession {
         session_id: Id,
         #[serde(default)]
         unattended: bool,
+        #[serde(default)]
+        terminal: bool,
         /// Tool selection for this resume, with the same precedence as
         /// `SessionRequest::tools`; absent uses current settings.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -650,8 +652,8 @@ pub struct McpToolParam {
 #[serde(rename_all = "lowercase")]
 pub enum PromptLevel {
     Full,
+    #[serde(alias = "min")]
     Short,
-    Min,
 }
 
 /// The requested session configuration — the payload of [`Op::StartSession`].
@@ -715,6 +717,11 @@ pub struct SessionRequest {
     /// instead of pausing. Absent means false.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unattended: Option<bool>,
+    /// Whether the client shows replies as Markdown in a terminal. The model
+    /// is told so. Not saved: a resume says it again. Absent means false, and
+    /// the model is told nothing about the display.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal: Option<bool>,
     /// The most steps one turn may take, as [`Evt::TurnEnd`] counts them. A
     /// turn that needs more ends with [`TurnEndStatus::Error`]. Absent means
     /// the built-in cap.
@@ -769,6 +776,7 @@ impl SessionRequest {
             exclude_skills,
             save_session,
             unattended,
+            terminal,
             max_steps_per_turn,
             title,
             rollover,
@@ -792,6 +800,7 @@ impl SessionRequest {
             exclude_skills: exclude_skills.or(self.exclude_skills),
             save_session: save_session.or(self.save_session),
             unattended: unattended.or(self.unattended),
+            terminal: terminal.or(self.terminal),
             max_steps_per_turn: max_steps_per_turn.or(self.max_steps_per_turn),
             title: title.or(self.title),
             rollover,
@@ -1058,10 +1067,10 @@ impl std::ops::AddAssign<Usage> for Usage {
 #[serde(rename_all = "snake_case")]
 pub enum PermissionMode {
     /// Honor user rules; an unmatched call asks unless it is provably safe.
-    #[default]
     Strict,
     /// Honor user rules; an unmatched call runs unless it is provably
     /// dangerous (a deliberately narrow classification).
+    #[default]
     Auto,
     /// Bypass all permission checks, including user deny rules.
     Yolo,
@@ -1228,6 +1237,7 @@ mod tests {
             exclude_skills: Some(vec!["noisy".to_string()]),
             save_session: Some(true),
             unattended: Some(true),
+            terminal: Some(true),
             max_steps_per_turn: Some(50),
             title: Some("pinned title".to_string()),
             ..Default::default()
@@ -1257,6 +1267,7 @@ mod tests {
         assert_eq!(patched.effort, Some(Effort::Medium));
         assert_eq!(patched.save_session, Some(true));
         assert_eq!(patched.unattended, Some(true));
+        assert_eq!(patched.terminal, Some(true));
         assert_eq!(patched.max_steps_per_turn, Some(50));
         assert_eq!(patched.title.as_deref(), Some("pinned title"));
         assert_eq!(patched.exclude_skills, Some(vec!["noisy".to_string()]));
@@ -1351,15 +1362,16 @@ mod tests {
     }
 
     #[test]
-    fn unattended_is_optional_on_the_wire() {
-        // A request without the field, and a resume op written before the
-        // field existed, both read as attended.
+    fn unattended_and_terminal_are_optional_on_the_wire() {
+        // A request without the fields, and a resume op written before they
+        // existed, both read as attended and not in a terminal.
         let request: SessionRequest = serde_json::from_value(serde_json::json!({})).unwrap();
-        assert_eq!(request.unattended, None);
+        assert_eq!((request.unattended, request.terminal), (None, None));
 
         let op = Op::ResumeSession {
             session_id: Id::new("ses"),
             unattended: true,
+            terminal: true,
             tools: None,
             include_tools: None,
             exclude_tools: None,
@@ -1368,12 +1380,15 @@ mod tests {
             max_steps_per_turn: None,
         };
         let mut json = serde_json::to_value(&op).unwrap();
-        json["ResumeSession"].as_object_mut().unwrap().remove("unattended");
+        let fields = json["ResumeSession"].as_object_mut().unwrap();
+        fields.remove("unattended");
+        fields.remove("terminal");
         let decoded: Op = serde_json::from_value(json).unwrap();
         assert!(matches!(
             decoded,
             Op::ResumeSession {
                 unattended: false,
+                terminal: false,
                 tools: None,
                 include_tools: None,
                 exclude_tools: None,
@@ -1390,6 +1405,7 @@ mod tests {
             let op = Op::ResumeSession {
                 session_id: Id::ses(),
                 unattended: true,
+                terminal: false,
                 tools: tools.clone(),
                 include_tools: Some(vec!["Bash".to_string()]),
                 exclude_tools: Some(vec!["Agent".to_string()]),

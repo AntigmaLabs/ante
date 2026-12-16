@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.4.10 - 2026-12-16
+
+Auto is now the default permission mode, and permission rules are checked against each command in a Bash script.
+
+### Added
+- The built-in `grep` supports `-L`, and the built-in `find` supports `-printf` with the most used fields
+
+### Changed
+- **Sessions start in Auto** when no permission mode is set: only a forced `rm`, a forced `git push` or your own rules ask first. File edits and other commands run without asking. To go back, set `"permission_mode": "strict"` in `~/.ante/settings.json`. Headless runs still default to Yolo
+- **Permission rules apply to each command in a Bash script**, and the strictest decision wins. Denying `Bash(cat *)` now stops `pwd; cat x`
+- Prompt levels are now `full` and a smaller `short`. `--min-prompt` and `--prompt-level min` are removed: use `--short-prompt`. A saved `min` is read as `short`
+- Shorter system prompt for skills, and clearer guidance on background notifications and cleared tool results
+
+### Fixed
+- Auto catches every spelling of a forced `rm`, such as `rm -fr` and `rm --force`
+- Approving a command that contains quotes or a backslash covers running it again
+- A headless session resumed in the TUI is no longer told that no one can answer
+- A settings problem is shown once when the TUI starts
+
+### Wire
+- `SessionRequest` and `ResumeSession` accept `terminal`, for clients that show replies in a terminal
+- `permission_mode` defaults to `auto`. `PromptLevel` is `full` or `short`; `min` is read as `short`
+
+### Crates
+- Public crates published as 0.4.10: ante-protocol-shape, ante-llm, ante-sdk
+
 ## v0.4.9 - 2026-12-15
 
 The model now searches with `find` and `grep` in Bash, and both are built into Ante. New sessions start on each provider's everyday model instead of its flagship, and most read-only searches in Strict mode no longer ask for approval.
