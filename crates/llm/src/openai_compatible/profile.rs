@@ -465,94 +465,42 @@ mod tests {
     }
 
     #[test]
-    fn explicit_family_profiles_drive_wire_policy() {
-        let deepseek = profile("openrouter", "deepseek/deepseek-v4-pro");
-        assert_eq!(
-            deepseek.thinking_dialect,
-            ThinkingDialect::DeepSeek { max_reasoning_effort: ReasoningEffort::XHigh }
-        );
-        assert_eq!(deepseek.system_role, SystemRolePolicy::Separate);
-        assert!(deepseek.requires_assistant_reasoning);
+    fn search_uses_only_the_controls_for_the_selected_route() {
+        for id in ["qwen3.7-max", "Qwen3.8-27B-MLX"] {
+            let direct = profile("openai-compatible", id).search_params();
+            assert_eq!(direct.enable_search, Some(true), "{id}");
+            assert!(direct.search_options.unwrap().forced_search, "{id}");
+            assert_eq!(direct.enable_thinking, Some(false), "{id}");
+            assert!(direct.extra_body.is_empty(), "{id}");
+        }
 
-        let deepseek_ga = profile("openrouter", "deepseek/deepseek-v4-pro-0813");
-        assert_eq!(
-            deepseek_ga.thinking_dialect,
-            ThinkingDialect::DeepSeek { max_reasoning_effort: ReasoningEffort::Max }
-        );
-
-        let qwen = profile("openai-compatible", "qwen3.7-max");
-        assert_eq!(qwen.thinking_dialect, ThinkingDialect::QwenEnableThinking);
-        assert_eq!(qwen.system_role, SystemRolePolicy::Merged);
-        assert_eq!(qwen.search, SearchPolicy::QwenEnableSearch);
-
-        let qwen38 = profile("openai-compatible", "Qwen3.8-27B-MLX");
-        assert_eq!(qwen38.thinking_dialect, ThinkingDialect::Qwen38);
-        assert_eq!(qwen38.system_role, SystemRolePolicy::Merged);
-        assert_eq!(qwen38.search, SearchPolicy::QwenEnableSearch);
-
-        let minimax = profile("openrouter", "minimax/minimax-m3");
-        assert!(minimax.default_levels.is_empty());
-        assert_eq!(minimax.system_role, SystemRolePolicy::Merged);
-
-        let openrouter_glm = profile("openrouter", "z-ai/glm-5.2");
-        assert_eq!(openrouter_glm.thinking_dialect, BY_NAME_WITH_OFF);
-
-        let direct_glm_53 = profile("zai", "glm-5.3");
-        assert_eq!(
-            direct_glm_53.thinking_dialect,
-            ThinkingDialect::Glm53 { native_thinking: true }
-        );
-
-        let openrouter_glm_53 = profile("openrouter", "z-ai/glm-5.3");
-        assert_eq!(
-            openrouter_glm_53.thinking_dialect,
-            ThinkingDialect::Glm53 { native_thinking: false }
-        );
-
-        let kimi = profile("openai-compatible", "moonshotai/kimi-k2.6");
-        assert_eq!(kimi.thinking_dialect, ThinkingDialect::KimiThinkingObject);
-
-        let kimi_k3 = profile("openrouter", "moonshotai/kimi-k3");
-        assert_eq!(kimi_k3.thinking_dialect, BY_NAME);
-
-        let muse_spark = profile("openrouter", "meta/muse-spark-1.3");
-        assert_eq!(muse_spark.thinking_dialect, BY_NAME);
-
-        let mistral = profile("openrouter", "mistralai/devstral-small");
-        assert_eq!(mistral.system_role, SystemRolePolicy::PrependToFirstUser);
-        assert_eq!(mistral.search, SearchPolicy::OpenRouterWebSearchTool);
-
-        let generic =
-            profile("openai-compatible", "gbuzhf/KAT-Coder-V2.5-Dev-APEX-MTP-GGUF:I-Mini");
-        assert_eq!(generic.system_role, SystemRolePolicy::Merged);
-    }
-
-    #[test]
-    fn openrouter_search_params_use_server_tool_extra_body() {
-        let search = profile("openrouter", "deepseek/deepseek-v4-pro").search_params();
-
-        assert!(search.enable_search.is_none());
-        assert!(search.search_options.is_none());
-        assert_eq!(
-            search.extra_body.get("tools"),
-            Some(&serde_json::json!([{ "type": "openrouter:web_search" }]))
-        );
+        for id in ["qwen/qwen3.7-max", "deepseek/deepseek-v4-pro", "mistralai/devstral-small"] {
+            let routed = profile("openrouter", id).search_params();
+            assert!(routed.enable_search.is_none(), "{id}");
+            assert!(routed.search_options.is_none(), "{id}");
+            assert!(routed.enable_thinking.is_none(), "{id}");
+            assert_eq!(
+                routed.extra_body.get("tools"),
+                Some(&serde_json::json!([{ "type": "openrouter:web_search" }])),
+                "{id}"
+            );
+        }
     }
 
     #[test]
     fn profile_detection_does_not_match_arbitrary_substrings() {
-        assert_eq!(
-            OpenAiCompatFamily::from_provider_model("openai-compatible", "notqwen-model"),
-            OpenAiCompatFamily::Generic
-        );
-        assert_eq!(
-            OpenAiCompatFamily::from_provider_model("openai-compatible", "made-by-deepseek-ish"),
-            OpenAiCompatFamily::Generic
-        );
-        assert_eq!(
-            profile("openai-compatible", "qwen3.80-max").thinking_dialect,
-            ThinkingDialect::QwenEnableThinking
-        );
+        for id in ["notqwen-model", "made-by-deepseek-ish"] {
+            let generic = profile("openai-compatible", id);
+            assert!(!generic.supports_search(), "{id}");
+            assert!(!generic.requires_assistant_reasoning(), "{id}");
+            let params = generic.thinking_params(None, Some(Effort::Max));
+            assert_eq!(params.reasoning_effort, Some(ReasoningEffort::High), "{id}");
+        }
+        // 3.80 must not be treated as 3.8, which sends a named effort.
+        let params =
+            profile("openai-compatible", "qwen3.80-max").thinking_params(None, Some(Effort::High));
+        assert_eq!(params.enable_thinking, Some(true));
+        assert!(params.reasoning_effort.is_none());
     }
 
     #[test]
@@ -741,49 +689,36 @@ mod tests {
     }
 
     #[test]
-    fn effort_levels_match_each_dialect() {
-        assert_eq!(
-            effort_levels("openai-compatible", "qwen3.7-max", None),
-            vec![Effort::Min, Effort::Low],
-        );
-        assert_eq!(
-            effort_levels("openai-compatible", "Qwen3.8-27B-MLX", None),
-            vec![Effort::Min, Effort::Low, Effort::Medium, Effort::XHigh],
-        );
-        assert_eq!(
-            effort_levels("qwen", "qwen4-max", None),
-            [Effort::Min, Effort::Low, Effort::High, Effort::XHigh],
-        );
-        assert_eq!(
-            effort_levels("deepseek", "deepseek-v4-pro", None),
-            vec![Effort::Min, Effort::Medium, Effort::Max],
-        );
-        assert_eq!(
-            effort_levels("openrouter", "z-ai/glm-5.2", None),
-            vec![Effort::Min, Effort::Low, Effort::Medium, Effort::High, Effort::XHigh],
-        );
-        assert_eq!(
-            effort_levels("zai", "glm-5.3", None),
-            vec![Effort::Low, Effort::High, Effort::Max],
-        );
-        assert_eq!(
-            effort_levels("openrouter", "z-ai/glm-5.3", None),
-            vec![Effort::Low, Effort::High, Effort::Max],
-        );
-        assert_eq!(
-            effort_levels("openrouter", "meta/muse-spark-1.3", None),
-            vec![Effort::Min, Effort::Low, Effort::Medium, Effort::High, Effort::XHigh],
-        );
-        assert_eq!(
-            effort_levels("openai-compatible", "gpt-oss", None),
-            vec![Effort::Low, Effort::Medium, Effort::High],
-        );
-        assert_eq!(
-            effort_levels("openrouter", "thinkingmachines/inkling-2-mini", None),
-            [Effort::Min, Effort::Low, Effort::Medium, Effort::High, Effort::Max],
-        );
-        // MiniMax takes no level unless the model declares them.
-        assert!(effort_levels("openrouter", "minimax/minimax-m3", None).is_empty());
+    fn selectable_efforts_cover_each_distinct_wire_setting_once() {
+        for (provider, id) in [
+            ("openai-compatible", "qwen3.7-max"),
+            ("openai-compatible", "Qwen3.8-27B-MLX"),
+            ("qwen", "qwen4-max"),
+            ("deepseek", "deepseek-v4-pro"),
+            ("openrouter", "z-ai/glm-5.2"),
+            ("zai", "glm-5.3"),
+            ("openrouter", "z-ai/glm-5.3"),
+            ("openrouter", "meta/muse-spark-1.3"),
+            ("openai-compatible", "gpt-oss"),
+            ("openrouter", "thinkingmachines/inkling-2-mini"),
+        ] {
+            let profile = profile(provider, id);
+            let setting = |effort| {
+                let params = profile.thinking_params(None, Some(effort));
+                (
+                    params.reasoning_effort,
+                    params.thinking.map(|t| t.thinking_type),
+                    params.enable_thinking,
+                )
+            };
+            // Requests between supported levels can round to the same setting.
+            // The picker should present it once and never hide a reachable setting.
+            let mut reachable: Vec<_> = Effort::ALL.into_iter().map(setting).collect();
+            reachable.dedup();
+            let selectable: Vec<_> =
+                effort_levels(provider, id, None).into_iter().map(setting).collect();
+            assert_eq!(selectable, reachable, "{provider}/{id}");
+        }
     }
 
     #[test]
@@ -827,10 +762,9 @@ mod tests {
     fn offline_is_llama_cpp_whatever_the_model_is_called() {
         for model in ["Qwen3.8-27B-Q4_K_M", "deepseek-r1-distill", "devstral"] {
             let offline = profile("offline", model);
-            assert!(offline.llama_cpp);
-            assert_eq!(offline.system_role, SystemRolePolicy::Merged);
-            assert_eq!(offline.search, SearchPolicy::Unsupported);
-            assert!(!offline.requires_assistant_reasoning);
+            assert!(offline.merges_system_messages());
+            assert!(!offline.supports_search());
+            assert!(!offline.requires_assistant_reasoning());
             assert!(effort_levels("offline", model, None).is_empty());
             assert!(effort_levels("offline", model, Some(&[])).is_empty());
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.4.11 - 2026-12-17
+
+Bash honors a `timeout` argument, the built-in `grep` and `find` accept a few more common options, and models with a 1M-token context compact earlier.
+
+### Added
+- The built-in `grep` supports `-m` / `--max-count`, and the built-in `find` supports `-newer` and `-newermt`
+- OpenRouter offers Muse Ember 1.1, replacing Muse Ember
+
+### Changed
+- Bash reads `timeout` as `max_wait_ms`, so a model that passes `timeout` waits that long before the command moves to the background. The default wait stays 60 seconds
+- Built-in models with a 1M-token context compact at 600K tokens instead of 90% of the window. Gemini 4 models keep 500K
+
+### Fixed
+- Reading a missing file in a large directory no longer scans every file name before suggesting a near match
+
+### Other
+- Dependency updates
+
+### Crates
+- Public crates published as 0.4.11: ante-protocol-shape, ante-llm, ante-sdk
+
 ## v0.4.10 - 2026-12-16
 
 Auto is now the default permission mode, and permission rules are checked against each command in a Bash script.

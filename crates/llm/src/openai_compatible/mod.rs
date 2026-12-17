@@ -505,6 +505,7 @@ mod tests {
     use crate::types::{
         Content, ContentPart, ImageDimensions, Message, ModelSpec, ToolChoice, ToolResult, ToolUse,
     };
+    use serde_json::json;
 
     const TEST_PROVIDER: &str = "openai-compatible";
 
@@ -565,12 +566,22 @@ mod tests {
         OpenAiCompatProfile::from_model(TEST_PROVIDER, id)
     }
 
-    fn client_response(status: u16, body: impl Into<String>) -> ClientResponse {
-        ClientResponse {
+    fn http_error(status: u16, body: &Value) -> LlmError {
+        classify_http_response(ClientResponse {
             status: StatusCode::from_u16(status).unwrap(),
-            headers: reqwest::header::HeaderMap::new(),
-            body: body.into(),
-        }
+            headers: Default::default(),
+            body: body.to_string(),
+        })
+    }
+
+    // Run the same payload through both entry points. Only the HTTP path
+    // gets the response status separately from the payload.
+    fn http_and_stream_errors(status: u16, error: Value) -> [(&'static str, LlmError); 2] {
+        let body = json!({ "error": error });
+        let http = http_error(status, &body);
+        let chunk = serde_json::from_value(body).unwrap();
+        let stream = OpenAiCompatMapper::default().map(chunk).unwrap_err();
+        [("HTTP", http), ("stream", stream)]
     }
 
     fn compat_client(models: &[ModelSpec]) -> OpenAiCompatible {
@@ -581,7 +592,7 @@ mod tests {
     #[test]
     fn test_openai_compatible_error_uses_openrouter_raw_detail() {
         let raw = r#"{"error":{"message":"This model's maximum context length is 131072 tokens. However, you requested 132096 tokens.","type":"invalid_request_error","code":"context_length_exceeded"}}"#;
-        let body = serde_json::json!({
+        let body = json!({
             "error": {
                 "message": "Provider returned error",
                 "code": 400,
@@ -590,10 +601,9 @@ mod tests {
                     "provider_name": "Moonshot AI"
                 }
             }
-        })
-        .to_string();
+        });
 
-        let err = classify_http_response(client_response(400, body));
+        let err = http_error(400, &body);
 
         assert_eq!(err.kind, LlmErrorKind::ContextOverflow);
         assert_eq!(err.detail.provider_code, None);
@@ -605,7 +615,7 @@ mod tests {
     #[test]
     fn test_openai_compatible_error_keeps_specific_top_level_message() {
         let raw = r#"{"error":{"message":"This nested error should not replace a specific top-level message","code":"context_length_exceeded"}}"#;
-        let body = serde_json::json!({
+        let body = json!({
             "error": {
                 "message": "Unknown parameter: reasoning_effort",
                 "type": "invalid_request_error",
@@ -613,10 +623,9 @@ mod tests {
                     "raw": raw
                 }
             }
-        })
-        .to_string();
+        });
 
-        let err = classify_http_response(client_response(400, body));
+        let err = http_error(400, &body);
 
         assert_eq!(err.kind, LlmErrorKind::InvalidRequest);
         assert_eq!(err.detail.provider_code.as_deref(), Some("invalid_request_error"));
@@ -624,21 +633,19 @@ mod tests {
     }
 
     #[test]
-    fn test_openrouter_untyped_forbidden_preserves_provider_message() {
-        let message = "Request blocked: PII detected (invalid_json_after_redaction)";
-        let body = serde_json::json!({
-            "error": {
-                "message": message,
-                "code": 403
-            }
-        })
-        .to_string();
+    fn permission_denied_overrides_the_forbidden_status() {
+        let blocked = "Request blocked: PII detected (invalid_json_after_redaction)";
+        let denied = "API key lacks access to this model";
+        let untyped = http_error(403, &json!({"error": {"message": blocked, "code": 403}}));
+        assert_eq!(untyped.kind, LlmErrorKind::Forbidden);
+        assert_eq!(untyped.detail.provider_code, None);
+        assert_eq!(untyped.detail.message, blocked);
 
-        let err = classify_http_response(client_response(403, body));
-
-        assert_eq!(err.kind, LlmErrorKind::Forbidden);
-        assert_eq!(err.detail.provider_code, None);
-        assert_eq!(err.detail.message, message);
+        let typed =
+            http_error(403, &json!({"error": {"message": denied, "type": "permission_denied"}}));
+        assert_eq!(typed.kind, LlmErrorKind::Auth);
+        assert_eq!(typed.detail.provider_code.as_deref(), Some("permission_denied"));
+        assert_eq!(typed.detail.message, denied);
     }
 
     #[test]
@@ -649,19 +656,21 @@ mod tests {
                 "You have no credits remaining. Add credits to continue using the API.",
             ),
             ("usage_limit_reached", "The usage limit has been reached."),
+            // Z.ai returns 1113 for balance exhaustion and 1308 for its rolling usage window.
+            ("1113", "Insufficient balance or no resource package. Please recharge."),
+            ("1113", "余额不足或无可用资源包,请充值。"),
+            (
+                "1308",
+                "Usage limit reached for 5 hour. Your limit will reset at 2026-08-02 02:27:09",
+            ),
         ] {
-            let payload = serde_json::json!({
-                "error": { "code": code, "message": message }
-            });
-            let http_error = classify_http_response(client_response(429, payload.to_string()));
-            let chunk: ChatCompletionChunk = serde_json::from_value(payload).unwrap();
-            let stream_error = OpenAiCompatMapper::default().map(chunk).unwrap_err();
-
-            for err in [http_error, stream_error] {
-                assert_eq!(err.kind, LlmErrorKind::Quota);
-                assert_eq!(err.detail.provider_code.as_deref(), Some(code));
-                assert_eq!(err.detail.message, message);
-                assert_eq!(err.retry_delay(1), None, "{code} must not be retried");
+            let error = json!({ "code": code, "message": message });
+            for (path, err) in http_and_stream_errors(429, error) {
+                let case = format!("{path} {code}: {message}");
+                assert_eq!(err.kind, LlmErrorKind::Quota, "{case}");
+                assert_eq!(err.detail.provider_code.as_deref(), Some(code), "{case}");
+                assert_eq!(err.detail.message, message, "{case}");
+                assert_eq!(err.retry_delay(1), None, "{case} must not be retried");
             }
         }
     }
@@ -673,22 +682,14 @@ mod tests {
             "7-day credit limit exceeded",
             "Monthly CREDIT LIMIT EXCEEDED. Please top up your account.",
         ] {
-            for code in [
-                serde_json::json!(429),
-                serde_json::json!("429"),
-                serde_json::json!("rate_limit_exceeded"),
-            ] {
-                let payload = serde_json::json!({
-                    "error": { "code": code, "status": 429, "message": message }
-                });
-                let http_error = classify_http_response(client_response(429, payload.to_string()));
-                let chunk: ChatCompletionChunk = serde_json::from_value(payload).unwrap();
-                let stream_error = OpenAiCompatMapper::default().map(chunk).unwrap_err();
-                for err in [http_error, stream_error] {
-                    assert_eq!(err.kind, LlmErrorKind::Quota);
-                    assert_eq!(err.status().map(|status| status.as_u16()), Some(429));
-                    assert_eq!(err.detail.message, message);
-                    assert_eq!(err.retry_delay(1), None, "credit exhaustion must not be retried");
+            for code in [json!(429), json!("429"), json!("rate_limit_exceeded")] {
+                let error = json!({ "code": code, "status": 429, "message": message });
+                for (path, err) in http_and_stream_errors(429, error) {
+                    let case = format!("{path} {code}: {message}");
+                    assert_eq!(err.kind, LlmErrorKind::Quota, "{case}");
+                    assert_eq!(err.status(), Some(StatusCode::TOO_MANY_REQUESTS), "{case}");
+                    assert_eq!(err.detail.message, message, "{case}");
+                    assert_eq!(err.retry_delay(1), None, "{case} must not be retried");
                 }
             }
         }
@@ -700,170 +701,73 @@ mod tests {
             (429, "Rate limit exceeded. Please try again later.", LlmErrorKind::RateLimited),
             (500, "credit limit exceeded", LlmErrorKind::ServerError),
         ] {
-            let payload = serde_json::json!({
-                "error": { "code": status, "message": message }
-            });
-            let http_error = classify_http_response(client_response(status, payload.to_string()));
-            let chunk: ChatCompletionChunk = serde_json::from_value(payload).unwrap();
-            let stream_error = OpenAiCompatMapper::default().map(chunk).unwrap_err();
-            for err in [http_error, stream_error] {
-                assert_eq!(err.kind, expected);
-                assert!(err.retry_delay(1).is_some(), "transient errors must stay retryable");
+            let error = json!({ "code": status, "message": message });
+            for (path, err) in http_and_stream_errors(status, error) {
+                assert_eq!(err.kind, expected, "{path} {status}: {message}");
+                assert!(err.retry_delay(1).is_some(), "{path} {status} must stay retryable");
             }
         }
     }
 
     #[test]
-    fn test_zai_insufficient_balance_is_terminal_quota() {
-        for message in [
-            "Insufficient balance or no resource package. Please recharge.",
-            "余额不足或无可用资源包,请充值。",
+    fn opencode_error_type_distinguishes_quota_from_transient_throttling() {
+        // The daily cap and the transient throttle have identical messages.
+        let throttle = "Rate limit exceeded. Please try again later.";
+        for (code, message, metadata, expected) in [
+            ("FreeUsageLimitError", throttle, json!({}), LlmErrorKind::Quota),
+            (
+                "GoUsageLimitError",
+                "Weekly usage limit reached. Resets in 1 day.",
+                json!({ "workspace": "wrk_x", "limitName": "weekly" }),
+                LlmErrorKind::Quota,
+            ),
+            ("RateLimitError", throttle, json!({}), LlmErrorKind::RateLimited),
         ] {
-            let payload = serde_json::json!({
-                "error": { "code": "1113", "message": message }
+            let body = json!({
+                "type": "error",
+                "error": { "type": code, "message": message },
+                "metadata": metadata,
             });
-            let http_error = classify_http_response(client_response(429, payload.to_string()));
-            let chunk: ChatCompletionChunk = serde_json::from_value(payload).unwrap();
-            let stream_error = OpenAiCompatMapper::default().map(chunk).unwrap_err();
-            for err in [http_error, stream_error] {
-                assert_eq!(err.kind, LlmErrorKind::Quota);
-                assert_eq!(err.detail.provider_code.as_deref(), Some("1113"));
-                assert_eq!(err.detail.message, message);
-                assert_eq!(
-                    err.retry_delay(1),
-                    None,
-                    "exhausted balance cannot recover by retrying"
-                );
-            }
+            let err = http_error(429, &body);
+            assert_eq!(err.kind, expected, "{code}");
+            assert_eq!(err.detail.provider_code.as_deref(), Some(code), "{code}");
+            assert_eq!(
+                err.retry_delay(1).is_some(),
+                expected == LlmErrorKind::RateLimited,
+                "{code}"
+            );
         }
-    }
-
-    #[test]
-    fn test_zai_five_hour_usage_limit_is_terminal_quota() {
-        let body = serde_json::json!({
-            "error": {
-                "code": "1308",
-                "message": "Usage limit reached for 5 hour. Your limit will reset at 2026-08-02 02:27:09"
-            }
-        })
-        .to_string();
-
-        let err = classify_http_response(client_response(429, body));
-
-        assert_eq!(err.kind, LlmErrorKind::Quota);
-        assert_eq!(err.detail.provider_code.as_deref(), Some("1308"));
-        assert_eq!(err.retry_delay(1), None, "multi-hour limits must not be retried");
-    }
-
-    #[test]
-    fn test_opencode_usage_limit_errors_are_terminal_quota() {
-        // Exact zen wire shapes: the free tier's daily cap and a Go plan
-        // window, both 429 with the error class name in `error.type`.
-        let free = serde_json::json!({
-            "type": "error",
-            "error": {
-                "type": "FreeUsageLimitError",
-                "message": "Rate limit exceeded. Please try again later."
-            },
-            "metadata": {}
-        })
-        .to_string();
-        let go = serde_json::json!({
-            "type": "error",
-            "error": {
-                "type": "GoUsageLimitError",
-                "message": "Weekly usage limit reached. Resets in 1 day."
-            },
-            "metadata": { "workspace": "wrk_x", "limitName": "weekly" }
-        })
-        .to_string();
-
-        for (body, code) in [(free, "FreeUsageLimitError"), (go, "GoUsageLimitError")] {
-            let err = classify_http_response(client_response(429, body));
-            assert_eq!(err.kind, LlmErrorKind::Quota);
-            assert_eq!(err.detail.provider_code.as_deref(), Some(code));
-            assert_eq!(err.retry_delay(1), None, "{code} resets hours to days away");
-        }
-    }
-
-    #[test]
-    fn test_opencode_transient_rate_limit_stays_retryable() {
-        let body = serde_json::json!({
-            "type": "error",
-            "error": {
-                "type": "RateLimitError",
-                "message": "Rate limit exceeded. Please try again later."
-            },
-            "metadata": {}
-        })
-        .to_string();
-
-        let err = classify_http_response(client_response(429, body));
-
-        assert_eq!(err.kind, LlmErrorKind::RateLimited);
-        assert!(err.retry_delay(1).is_some(), "zen's TPS throttle is self-clearing");
-    }
-
-    #[test]
-    fn test_openai_compatible_structured_permission_denied_remains_auth() {
-        let body = serde_json::json!({
-            "error": {
-                "message": "API key lacks access to this model",
-                "type": "permission_denied"
-            }
-        })
-        .to_string();
-
-        let err = classify_http_response(client_response(403, body));
-
-        assert_eq!(err.kind, LlmErrorKind::Auth);
-        assert_eq!(err.detail.provider_code.as_deref(), Some("permission_denied"));
     }
 
     #[test]
     fn test_proxy_auth_unavailable_503_is_terminal_auth() {
         let message = "auth_unavailable: no auth available (providers=xai, model=xai/grok-4.5)";
-        let body = serde_json::json!({
-            "error": {
-                "message": message
-            }
-        })
-        .to_string();
-
-        let err = classify_http_response(client_response(503, body));
-
-        assert_eq!(err.kind, LlmErrorKind::Auth);
-        assert_eq!(err.detail.message, message);
-        assert_eq!(err.retry_delay(1), None, "missing proxy auth must not be retried");
-    }
-
-    #[test]
-    fn test_streamed_proxy_auth_unavailable_is_terminal_auth() {
-        let message = "auth_unavailable: no auth available (providers=xai, model=xai/grok-4.5)";
-
-        let err = stream_error(
+        let http = http_error(503, &json!({"error": {"message": message}}));
+        let stream = stream_error(
             None,
             Some(StatusCode::SERVICE_UNAVAILABLE),
             message.to_string(),
             LlmErrorKind::ServerError,
         );
 
-        assert_eq!(err.kind, LlmErrorKind::Auth);
-        assert_eq!(err.detail.message, message);
-        assert_eq!(err.retry_delay(1), None, "missing proxy auth must not be retried");
+        for (path, err) in [("HTTP", http), ("stream", stream)] {
+            assert_eq!(err.kind, LlmErrorKind::Auth, "{path}");
+            assert_eq!(err.detail.message, message, "{path}");
+            assert_eq!(err.retry_delay(1), None, "{path} missing proxy auth must not be retried");
+        }
     }
 
     #[test]
     fn test_openai_compatible_error_classifies_plain_nested_context_message() {
         for message in ["prompt is too long for this model", "request exceeds the context window"] {
-            let body = serde_json::json!({
+            let body = json!({
                 "error": {
                     "message": "Provider returned error",
                     "metadata": { "raw": message }
                 }
             });
 
-            let err = classify_http_response(client_response(400, body.to_string()));
+            let err = http_error(400, &body);
 
             assert_eq!(err.kind, LlmErrorKind::ContextOverflow, "{message}");
             assert_eq!(err.detail.provider_code, None);
@@ -875,10 +779,10 @@ mod tests {
     fn test_poolside_input_length_overflow_is_recognized_through_gateway_wrappers() {
         let message =
             "Input length 262637 exceeds the maximum allowed input length of 262112 tokens.";
-        let upstream = serde_json::json!({
+        let upstream = json!({
             "error": { "code": 400, "message": message, "type": "Bad Request" }
         });
-        let openrouter = serde_json::json!({
+        let openrouter = json!({
             "error": {
                 "message": "Provider returned error",
                 "code": 400,
@@ -888,10 +792,10 @@ mod tests {
         let proxy_message = format!("[400]: {openrouter}");
 
         for message in [proxy_message, message.to_string(), upstream.to_string()] {
-            let body = serde_json::json!({
+            let body = json!({
                 "error": { "code": "bad_request", "message": message }
             });
-            let err = classify_http_response(client_response(400, body.to_string()));
+            let err = http_error(400, &body);
 
             assert_eq!(err.kind, LlmErrorKind::ContextOverflow, "{message}");
             assert_eq!(err.status(), Some(StatusCode::BAD_REQUEST));
@@ -900,7 +804,7 @@ mod tests {
             assert_eq!(err.retry_delay(1), None, "overflow needs compaction, not a blind retry");
         }
 
-        let err = classify_http_response(client_response(400, openrouter.to_string()));
+        let err = http_error(400, &openrouter);
         assert_eq!(err.kind, LlmErrorKind::ContextOverflow);
         assert_eq!(err.detail.message, upstream.to_string());
     }
@@ -912,10 +816,10 @@ mod tests {
             "Output length 32768 exceeds the maximum allowed output length of 8192 tokens.",
             "Tool name exceeds the maximum allowed length of 64 characters.",
         ] {
-            let body = serde_json::json!({
+            let body = json!({
                 "error": { "code": "bad_request", "message": message }
             });
-            let err = classify_http_response(client_response(400, body.to_string()));
+            let err = http_error(400, &body);
 
             assert_eq!(err.kind, LlmErrorKind::InvalidRequest, "{message}");
         }
@@ -923,47 +827,27 @@ mod tests {
 
     #[test]
     fn test_llama_cpp_context_overflow_is_recognized_by_code_or_message() {
-        let body = serde_json::json!({
-            "error": {
-                "message": "request rejected",
-                "type": "exceed_context_size_error"
-            }
-        })
-        .to_string();
-
-        let err = classify_http_response(client_response(400, body));
-
-        assert_eq!(err.kind, LlmErrorKind::ContextOverflow);
-        assert_eq!(err.detail.provider_code.as_deref(), Some("exceed_context_size_error"));
-
-        let message = "request (57829 tokens) exceeds the available context size (32000 tokens), try increasing it";
-        let body = serde_json::json!({
-            "error": {
-                "message": message,
-                "type": "invalid_request_error"
-            }
-        })
-        .to_string();
-
-        let err = classify_http_response(client_response(400, body));
-
-        assert_eq!(err.kind, LlmErrorKind::ContextOverflow);
-        assert_eq!(err.detail.provider_code.as_deref(), Some("invalid_request_error"));
-        assert_eq!(err.detail.message, message);
+        for (code, message) in [
+            ("exceed_context_size_error", "request rejected"),
+            (
+                "invalid_request_error",
+                "request (57829 tokens) exceeds the available context size (32000 tokens), try increasing it",
+            ),
+        ] {
+            let err = http_error(400, &json!({"error": {"message": message, "type": code}}));
+            assert_eq!(err.kind, LlmErrorKind::ContextOverflow, "{code}");
+            assert_eq!(err.detail.provider_code.as_deref(), Some(code), "{code}");
+            assert_eq!(err.detail.message, message, "{code}");
+        }
     }
 
     #[test]
     fn test_openai_compatible_error_uses_fastapi_detail() {
-        let body = serde_json::json!({
-            "detail": "Model does not support the requested parameter"
-        })
-        .to_string();
-
-        let err = classify_http_response(client_response(400, body));
-
+        let message = "Model does not support the requested parameter";
+        let err = http_error(400, &json!({"detail": message}));
         assert_eq!(err.kind, LlmErrorKind::InvalidRequest);
         assert_eq!(err.detail.provider_code, None);
-        assert_eq!(err.detail.message, "Model does not support the requested parameter");
+        assert_eq!(err.detail.message, message);
     }
 
     #[test]
@@ -1332,219 +1216,82 @@ mod tests {
 
     #[test]
     fn test_supported_efforts_replace_the_family_ladder_on_the_wire() {
-        use crate::types::Effort;
+        let wire = |client: &OpenAiCompatible, effort| {
+            let spec = ModelSpec { id: "kimi-k3".into(), effort, ..Default::default() };
+            let request = client.to_message_request(&ChatRequest::for_model(&spec)).unwrap();
+            serde_json::to_value(request).unwrap()
+        };
 
-        // kimi-k3's family ladder is max-only; supported efforts send the
-        // same-named value for the selected level instead.
+        // The declaration replaces Kimi's max-only ladder. A per-call override
+        // below the normalized floor still sends the lowest supported level.
         let client = compat_client(&[ModelSpec {
             id: "kimi-k3".into(),
             supported_efforts: Some(vec![Effort::High, Effort::Low, Effort::High, Effort::Medium]),
             ..Default::default()
         }]);
-        let spec =
-            ModelSpec { id: "kimi-k3".into(), effort: Some(Effort::Low), ..Default::default() };
-        let body = serde_json::to_value(
-            client.to_message_request(&ChatRequest::for_model(&spec)).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(body["reasoning_effort"], "low");
+        assert_eq!(wire(&client, Some(Effort::Low))["reasoning_effort"], "low");
+        assert_eq!(wire(&client, Some(Effort::Min))["reasoning_effort"], "low");
+        assert_eq!(wire(&compat_client(&[]), Some(Effort::Low))["reasoning_effort"], "max");
 
-        // A per-call override below the custom floor (a quick side call uses `min`)
-        // still resolves against the normalized provider declaration instead
-        // of sending an unsupported value.
-        let spec = ModelSpec { effort: Some(Effort::Min), ..spec };
-        let body = serde_json::to_value(
-            client.to_message_request(&ChatRequest::for_model(&spec)).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(body["reasoning_effort"], "low");
-
-        // Undeclared, the family ladder still floors everything to "max".
-        let spec =
-            ModelSpec { id: "kimi-k3".into(), effort: Some(Effort::Low), ..Default::default() };
-        let client = compat_client(&[]);
-        let body = serde_json::to_value(
-            client.to_message_request(&ChatRequest::for_model(&spec)).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(body["reasoning_effort"], "max");
-
-        // An empty declaration turns the knob off entirely.
-        let spec = ModelSpec { id: "kimi-k3".into(), effort: None, ..Default::default() };
-        let client = compat_client(&[ModelSpec {
+        let empty = compat_client(&[ModelSpec {
             id: "kimi-k3".into(),
             supported_efforts: Some(Vec::new()),
             ..Default::default()
         }]);
-        let body = serde_json::to_value(
-            client.to_message_request(&ChatRequest::for_model(&spec)).unwrap(),
-        )
-        .unwrap();
-        assert!(body.get("reasoning_effort").is_none());
+        assert!(wire(&empty, None).get("reasoning_effort").is_none());
     }
 
     #[test]
     fn test_deepseek_sends_thinking_toggle_and_reasoning_effort() {
-        use crate::types::Effort;
-
-        // Enabled → thinking:{type:"enabled"} + reasoning_effort:"high"
-        let spec = ModelSpec {
-            id: "deepseek-v4-pro".into(),
-            effort: Some(Effort::Medium),
-            ..Default::default()
-        };
-        let body = serde_json::to_value(
-            to_message_request(&ChatRequest::for_model(&spec), TEST_PROVIDER).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(body["thinking"]["type"], "enabled");
-        assert_eq!(body["reasoning_effort"], "high");
-
-        // Max on generic/direct-compatible DeepSeek keeps the direct API spelling.
-        let spec = ModelSpec {
-            effort: Some(Effort::Max),
-            ..ModelSpec { id: "deepseek-v4-pro".into(), ..Default::default() }
-        };
-        let body = serde_json::to_value(
-            to_message_request(&ChatRequest::for_model(&spec), TEST_PROVIDER).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(body["thinking"]["type"], "enabled");
-        assert_eq!(body["reasoning_effort"], "max");
-
-        // The OpenRouter preview rejects "max" and expects its highest effort spelling.
-        let spec = ModelSpec {
-            id: "deepseek/deepseek-v4-pro".into(),
-            effort: Some(Effort::Max),
-            ..Default::default()
-        };
-        let body = serde_json::to_value(
-            to_message_request(&ChatRequest::for_model(&spec), "openrouter").unwrap(),
-        )
-        .unwrap();
-        assert_eq!(body["thinking"]["type"], "enabled");
-        assert_eq!(body["reasoning_effort"], "xhigh");
-
-        // The 0813 GA release advertises "max" directly.
-        let spec = ModelSpec {
-            id: "deepseek/deepseek-v4-pro-0813".into(),
-            effort: Some(Effort::Max),
-            ..Default::default()
-        };
-        let body = serde_json::to_value(
-            to_message_request(&ChatRequest::for_model(&spec), "openrouter").unwrap(),
-        )
-        .unwrap();
-        assert_eq!(body["thinking"]["type"], "enabled");
-        assert_eq!(body["reasoning_effort"], "max");
-
-        // Disabled → thinking:{type:"disabled"} + no reasoning_effort. `low`
-        // is not a DeepSeek level, so it rounds down to disabled as well.
-        for effort in [Effort::Min, Effort::Low] {
-            let spec = ModelSpec {
-                id: "deepseek-v4-pro".into(),
-                effort: Some(effort),
-                ..Default::default()
-            };
-            let body = serde_json::to_value(
-                to_message_request(&ChatRequest::for_model(&spec), TEST_PROVIDER).unwrap(),
-            )
-            .unwrap();
-            assert_eq!(body["thinking"]["type"], "disabled", "{effort}");
-            assert!(body.get("reasoning_effort").is_none(), "{effort}");
+        let direct = "deepseek-v4-pro";
+        for (provider, id, effort, toggle, expected) in [
+            (TEST_PROVIDER, direct, Effort::Min, "disabled", None),
+            (TEST_PROVIDER, direct, Effort::Low, "disabled", None),
+            (TEST_PROVIDER, direct, Effort::Medium, "enabled", Some("high")),
+            (TEST_PROVIDER, direct, Effort::Max, "enabled", Some("max")),
+            // The OpenRouter preview rejects max, but the 0813 release accepts it.
+            ("openrouter", "deepseek/deepseek-v4-pro", Effort::Max, "enabled", Some("xhigh")),
+            ("openrouter", "deepseek/deepseek-v4-pro-0813", Effort::Max, "enabled", Some("max")),
+        ] {
+            let spec = ModelSpec { id: id.into(), effort: Some(effort), ..Default::default() };
+            let request = to_message_request(&ChatRequest::for_model(&spec), provider).unwrap();
+            let body = serde_json::to_value(request).unwrap();
+            let case = format!("{provider} {id} {effort}");
+            assert_eq!(body["thinking"]["type"], toggle, "{case}");
+            assert_eq!(body.get("reasoning_effort"), expected.map(Value::from).as_ref(), "{case}");
         }
     }
 
     #[test]
-    fn test_openrouter_glm_uses_reasoning_effort_not_native_thinking() {
-        use crate::types::Effort;
+    fn reasoning_effort_on_the_wire_without_a_native_thinking_toggle() {
+        use Effort::{Low, Max, Medium, Min, XHigh};
 
-        let spec = ModelSpec {
-            id: "z-ai/glm-5.2".into(),
-            effort: Some(Effort::Medium),
-            ..Default::default()
-        };
-        let body = serde_json::to_value(
-            to_message_request(&ChatRequest::for_model(&spec), "openrouter").unwrap(),
-        )
-        .unwrap();
-
-        assert!(body.get("thinking").is_none());
-        // medium maps to its same-named wire value (previously collapsed into high).
-        assert_eq!(body["reasoning_effort"], "medium");
-
-        let spec = ModelSpec {
-            id: "z-ai/glm-5.2".into(),
-            effort: Some(Effort::Max),
-            ..Default::default()
-        };
-        let body = serde_json::to_value(
-            to_message_request(&ChatRequest::for_model(&spec), "openrouter").unwrap(),
-        )
-        .unwrap();
-
-        assert!(body.get("thinking").is_none());
-        assert_eq!(body["reasoning_effort"], "xhigh");
-
-        let spec = ModelSpec {
-            id: "z-ai/glm-5.2".into(),
-            effort: Some(Effort::Min),
-            ..Default::default()
-        };
-        let body = serde_json::to_value(
-            to_message_request(&ChatRequest::for_model(&spec), "openrouter").unwrap(),
-        )
-        .unwrap();
-
-        assert!(body.get("thinking").is_none());
-        assert_eq!(body["reasoning_effort"], "none");
-    }
-
-    #[test]
-    fn openrouter_inkling_reasoning_effort_on_the_wire() {
-        use crate::types::Effort;
-
+        let glm = "z-ai/glm-5.2";
+        let muse = "meta/muse-spark-1.3";
         let inkling = "thinkingmachines/inkling-2-mini";
         for (provider, model, requested, declared, expected) in [
-            ("openrouter", inkling, Some(Effort::Min), None, Some("none")),
-            ("openrouter", inkling, Some(Effort::XHigh), None, Some("high")),
-            ("openrouter", inkling, Some(Effort::Max), None, Some("max")),
+            ("openrouter", glm, Some(Min), None, Some("none")),
+            ("openrouter", glm, Some(Medium), None, Some("medium")),
+            ("openrouter", glm, Some(Max), None, Some("xhigh")),
+            ("openrouter", muse, Some(Min), None, Some("minimal")),
+            ("openrouter", muse, Some(Max), None, Some("xhigh")),
+            ("openrouter", inkling, Some(Min), None, Some("none")),
+            ("openrouter", inkling, Some(XHigh), None, Some("high")),
+            ("openrouter", inkling, Some(Max), None, Some("max")),
             ("openrouter", inkling, None, None, None),
-            ("openrouter", inkling, Some(Effort::Min), Some(&[Effort::Low][..]), Some("low")),
-            ("openrouter", inkling, Some(Effort::Min), Some(&[Effort::Min][..]), Some("minimal")),
-            ("openrouter", "other/model", Some(Effort::Min), None, Some("low")),
-            (TEST_PROVIDER, inkling, Some(Effort::Min), None, Some("low")),
+            ("openrouter", inkling, Some(Min), Some(&[Low][..]), Some("low")),
+            ("openrouter", inkling, Some(Min), Some(&[Min][..]), Some("minimal")),
+            ("openrouter", "other/model", Some(Min), None, Some("low")),
+            (TEST_PROVIDER, inkling, Some(Min), None, Some("low")),
         ] {
             let spec = ModelSpec { id: model.into(), effort: requested, ..Default::default() };
             let request =
                 convert_message_request(&ChatRequest::for_model(&spec), provider, declared)
                     .unwrap();
             let body = serde_json::to_value(request).unwrap();
-            assert_eq!(
-                body.get("reasoning_effort"),
-                expected.map(Value::from).as_ref(),
-                "{provider} {model} {requested:?} {declared:?}",
-            );
-        }
-    }
-
-    #[test]
-    fn test_muse_spark_uses_mandatory_reasoning_effort() {
-        use crate::types::Effort;
-
-        for (effort, expected) in [(Effort::Min, "minimal"), (Effort::Max, "xhigh")] {
-            let spec = ModelSpec {
-                id: "meta/muse-spark-1.3".into(),
-                effort: Some(effort),
-                ..Default::default()
-            };
-            let body = serde_json::to_value(
-                to_message_request(&ChatRequest::for_model(&spec), "openrouter").unwrap(),
-            )
-            .unwrap();
-
-            assert!(body.get("thinking").is_none());
-            assert_eq!(body["reasoning_effort"], expected);
+            let case = format!("{provider} {model} {requested:?} {declared:?}");
+            assert!(body.get("thinking").is_none(), "{case}: unexpected thinking toggle");
+            assert_eq!(body.get("reasoning_effort"), expected.map(Value::from).as_ref(), "{case}");
         }
     }
 

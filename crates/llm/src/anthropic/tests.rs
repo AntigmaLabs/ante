@@ -1,9 +1,7 @@
 // Copyright 2026 Antigma Labs, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-use super::types::{
-    AnthropicMessageDelta, AnthropicStreamMessage, OutputEffort, ThinkingConfig, WebSearchContent,
-};
+use super::types::{AnthropicMessageDelta, AnthropicStreamMessage, WebSearchContent};
 use super::*;
 use crate::test_support::{image_request, prompted, tool_request, unauthenticated};
 use crate::types::{
@@ -303,180 +301,47 @@ fn test_list_models_response_conversion() {
 
 #[test]
 fn test_thinking_request_shape() {
-    struct Case {
-        name: &'static str,
-        model_id: &'static str,
-        requested: Option<Effort>,
-        max_tokens: u32,
-        expect_adaptive: bool,
-        expect_disabled: bool,
-        effort: Option<OutputEffort>,
-    }
+    use Effort::{High, Low, Medium, Min, XHigh};
+    use serde_json::json;
 
-    for case in [
-        Case {
-            name: "Sonnet 4.6 enabled thinking",
-            model_id: "claude-sonnet-4-6",
-            requested: Some(Effort::Medium),
-            max_tokens: 16_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::Medium),
-        },
-        Case {
-            name: "Sonnet 5 deep thinking",
-            model_id: "claude-sonnet-5",
-            requested: Some(Effort::High),
-            max_tokens: 128_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::High),
-        },
-        Case {
-            name: "Opus 5 adaptive thinking",
-            model_id: "claude-opus-5",
-            requested: Some(Effort::Medium),
-            max_tokens: 128_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::Medium),
-        },
-        Case {
-            name: "Haiku 5.5 adaptive thinking",
-            model_id: "claude-haiku-5-5",
-            requested: Some(Effort::Medium),
-            max_tokens: 128_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::Medium),
-        },
-        Case {
-            name: "Haiku 5.5 disabled thinking",
-            model_id: "claude-haiku-5-5",
-            requested: Some(Effort::Min),
-            max_tokens: 128_000,
-            expect_adaptive: false,
-            expect_disabled: true,
-            effort: None,
-        },
-        Case {
-            name: "claude-opus-5-5 min effort keeps thinking enabled",
-            model_id: "claude-opus-5-5",
-            requested: Some(Effort::Min),
-            max_tokens: 128_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::Low),
-        },
-        Case {
-            name: "anthropic/claude-opus-5.5 min effort keeps thinking enabled",
-            model_id: "anthropic/claude-opus-5.5",
-            requested: Some(Effort::Min),
-            max_tokens: 128_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::Low),
-        },
-        Case {
-            name: "Fable 5.1 deep thinking",
-            model_id: "claude-fable-5-1",
-            requested: Some(Effort::High),
-            max_tokens: 128_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::High),
-        },
-        Case {
-            name: "OpenRouter Sonnet 4.6 dotted slug",
-            model_id: "anthropic/claude-sonnet-4.6",
-            requested: Some(Effort::Medium),
-            max_tokens: 16_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::Medium),
-        },
-        Case {
-            name: "Sonnet 4.6 no thinking",
-            model_id: "claude-sonnet-4-6",
-            requested: None,
-            max_tokens: 16_000,
-            expect_adaptive: false,
-            expect_disabled: false,
-            effort: None,
-        },
-        Case {
-            name: "Sonnet 4.6 disabled thinking",
-            model_id: "claude-sonnet-4-6",
-            requested: Some(Effort::Min),
-            max_tokens: 16_000,
-            expect_adaptive: false,
-            expect_disabled: true,
-            effort: None,
-        },
-        Case {
-            // Fable/Mythos thinking is always on: `min` floors to the lowest
-            // effort instead of disabling.
-            name: "Fable 5.1 min effort floors to low",
-            model_id: "claude-fable-5-1",
-            requested: Some(Effort::Min),
-            max_tokens: 128_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::Low),
-        },
-        Case {
-            // New low level maps to the API's low effort on adaptive models.
-            name: "Sonnet 5 low effort",
-            model_id: "claude-sonnet-5",
-            requested: Some(Effort::Low),
-            max_tokens: 128_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::Low),
-        },
-        Case {
-            name: "Sonnet 5 xhigh effort",
-            model_id: "claude-sonnet-5",
-            requested: Some(Effort::XHigh),
-            max_tokens: 128_000,
-            expect_adaptive: true,
-            expect_disabled: false,
-            effort: Some(OutputEffort::XHigh),
-        },
+    let adaptive = Some("adaptive");
+    let disabled = Some("disabled");
+    for (id, max_tokens, requested, thinking, effort) in [
+        ("claude-sonnet-4-6", 16_000, None, None, None),
+        ("claude-sonnet-4-6", 16_000, Some(Min), disabled, None),
+        ("claude-sonnet-4-6", 16_000, Some(Medium), adaptive, Some("medium")),
+        ("anthropic/claude-sonnet-4.6", 16_000, Some(Medium), adaptive, Some("medium")),
+        ("claude-sonnet-5", 128_000, Some(Low), adaptive, Some("low")),
+        ("claude-sonnet-5", 128_000, Some(High), adaptive, Some("high")),
+        ("claude-sonnet-5", 128_000, Some(XHigh), adaptive, Some("xhigh")),
+        ("claude-haiku-5-5", 128_000, Some(Min), disabled, None),
+        ("claude-haiku-5-5", 128_000, Some(Medium), adaptive, Some("medium")),
+        ("claude-opus-5", 128_000, Some(Medium), adaptive, Some("medium")),
+        // Models with mandatory thinking use low for a request at min.
+        ("claude-opus-5-5", 128_000, Some(Min), adaptive, Some("low")),
+        ("anthropic/claude-opus-5.5", 128_000, Some(Min), adaptive, Some("low")),
+        ("claude-fable-5-1", 128_000, Some(Min), adaptive, Some("low")),
+        ("claude-fable-5-1", 128_000, Some(High), adaptive, Some("high")),
+        // An unlisted model behind a gateway takes an effort level.
+        ("gemini-4-neon", 32_768, Some(Low), adaptive, Some("low")),
+        ("gemini-4-neon", 32_768, Some(XHigh), adaptive, Some("xhigh")),
+        ("gemini-4-neon", 32_768, Some(Min), disabled, None),
     ] {
-        let request = message_request(case.model_id, case.requested, case.max_tokens);
-
-        if case.expect_adaptive {
-            assert!(
-                matches!(request.thinking, Some(ThinkingConfig::Adaptive { display: None })),
-                "{} should use adaptive thinking without a display parameter, got {:?}",
-                case.name,
-                request.thinking
-            );
-        } else if case.expect_disabled {
-            assert!(
-                matches!(request.thinking, Some(ThinkingConfig::Disabled)),
-                "{} should use disabled thinking, got {:?}",
-                case.name,
-                request.thinking
-            );
-        } else {
-            assert!(request.thinking.is_none(), "{} should omit thinking", case.name);
-        }
-
-        assert_eq!(
-            request.output_config.as_ref().map(|config| config.effort),
-            case.effort,
-            "{} output effort mismatch",
-            case.name
-        );
-
-        let json = serde_json::to_value(&request).expect("request should serialize");
-        assert!(
-            json.get("context_management").is_none(),
-            "{} should omit context_management",
-            case.name
-        );
+        let model = ModelSpec {
+            id: id.into(),
+            effort: requested,
+            max_tokens: Some(max_tokens),
+            ..Default::default()
+        };
+        let case = format!("{id} {requested:?} max_tokens={max_tokens}");
+        let request = to_message_request(&ChatRequest::for_model(&model), None, None)
+            .unwrap_or_else(|err| panic!("{case}: {err}"));
+        let wire = serde_json::to_value(request).unwrap();
+        let expected_thinking = thinking.map(|kind| json!({"type": kind}));
+        let expected_output = effort.map(|level| json!({"effort": level}));
+        assert_eq!(wire.get("thinking"), expected_thinking.as_ref(), "{case}");
+        assert_eq!(wire.get("output_config"), expected_output.as_ref(), "{case}");
+        assert!(wire.get("context_management").is_none(), "{case}: unexpected context_management");
     }
 }
 
@@ -486,35 +351,6 @@ fn a_temperature_never_reaches_the_wire() {
     let request = ChatRequest { temperature: Some(1.0), ..ChatRequest::new("claude-haiku-5-5") };
     let wire = serde_json::to_value(to_message_request(&request, None, None).unwrap()).unwrap();
     assert!(wire.get("temperature").is_none());
-}
-
-/// A model the class table does not list, such as Gemini behind a gateway, takes
-/// adaptive thinking with an effort level, never a token budget.
-#[test]
-fn unlisted_models_send_an_effort_level() {
-    for (requested, expected) in [
-        (Effort::Low, Some(OutputEffort::Low)),
-        (Effort::XHigh, Some(OutputEffort::XHigh)),
-        (Effort::Min, None),
-    ] {
-        let request = message_request("gemini-4-neon", Some(requested), 32_768);
-        assert_eq!(request.output_config.map(|config| config.effort), expected, "{requested}");
-        if expected.is_some() {
-            assert!(matches!(request.thinking, Some(ThinkingConfig::Adaptive { .. })));
-        } else {
-            assert!(matches!(request.thinking, Some(ThinkingConfig::Disabled)));
-        }
-    }
-}
-
-fn message_request(model_id: &str, requested: Option<Effort>, max_tokens: u32) -> MessageRequest {
-    let model = ModelSpec {
-        id: model_id.to_string(),
-        effort: requested,
-        max_tokens: Some(max_tokens),
-        ..Default::default()
-    };
-    to_message_request(&ChatRequest::for_model(&model), None, None).unwrap()
 }
 
 #[test]
