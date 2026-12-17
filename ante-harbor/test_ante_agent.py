@@ -392,6 +392,8 @@ exit "$CURL_EXIT"
         usage = dict(input_tokens=100, cache_read_tokens=10, cache_write_tokens=5, output_tokens=20)
         events = [
             {"SessionStart": {"model": {"id": "deepseek/test", "effort": "xhigh"}}},
+            {"CompactEnd": {"summary": "folded"}},
+            {"UsageUpdate": {"usage": {"input_tokens": 10, "output_tokens": 2}}},
             {"AgentMessage": "done"},
             {"UsageUpdate": {"usage": usage}},
             {"TurnEnd": {"steps": 1}},
@@ -424,9 +426,10 @@ exit "$CURL_EXIT"
             )
             self.assertEqual(
                 (context.n_input_tokens, context.n_output_tokens, context.n_cache_tokens),
-                (100, 20, 10),
+                (110, 22, 10),
             )
-            self.assertAlmostEqual(context.cost_usd, 661.25 / 1_000_000)
+            # Compaction is priced separately at the lower prompt tier.
+            self.assertAlmostEqual(context.cost_usd, (14 + 661.25) / 1_000_000)
             self.assertEqual(trajectory.exists(), atif)
         data = json.loads(trajectory.read_text())
         self.assertEqual(data["schema_version"], "ATIF-v1.7")

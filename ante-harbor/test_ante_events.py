@@ -139,16 +139,67 @@ class EventStreamTests(unittest.TestCase):
             event("TurnEnd", {"steps": 2}),
             event("TurnStart", {}),
             usage(input_tokens=10),
-            event("CompactEnd", {}),
+            event("CompactEnd", {"summary": "folded"}),
             usage(input_tokens=3),
             usage(input_tokens=6),
         ]
         self.assertEqual(events.total_steps_from_events(stream), 2)
-        self.assertEqual(events.incomplete_steps_lower_bound_from_events(stream), 5)
+        self.assertEqual(events.incomplete_steps_lower_bound_from_events(stream), 4)
         self.assertIsNone(events.incomplete_steps_lower_bound_from_events(stream[:1]))
+
+    def test_unfinished_agent_does_not_hide_next_turn_without_context(self):
+        stream = [
+            event("TurnStart", {}),
+            usage(input_tokens=10),
+            event("ToolStart", {"id": "a", "name": "Agent"}),
+            usage(input_tokens=20),
+            event("TurnStart", {}),
+            usage(input_tokens=30),
+        ]
+        self.assertEqual(events.incomplete_steps_lower_bound_from_events(stream), 2)
+        self.assertEqual([s.metrics.prompt_tokens for s in trajectory(stream).steps], [10, 30])
 
 
 class TrajectoryTests(unittest.TestCase):
+    def test_parallel_agent_usage_counts_toward_totals_only(self):
+        stream = [
+            event("TurnStart", {}),
+            usage(input_tokens=10),
+            event("ToolStart", {"id": "a", "name": "Agent"}),
+            event("ToolStart", {"id": "b", "name": "Agent"}),
+            usage(input_tokens=20),
+            event("ToolEnd", {"tool_use_id": "b", "result_json": "second"}),
+            usage(input_tokens=30),
+            event("ToolEnd", {"tool_use_id": "a", "result_json": "first"}),
+            event("AgentMessage", "Done."),
+            usage(input_tokens=40),
+        ]
+        record = trajectory(stream)
+        first, last = record.steps
+        self.assertEqual([s.metrics.prompt_tokens for s in record.steps], [10, 40])
+        self.assertEqual([r.source_call_id for r in first.observation.results], ["a", "b"])
+        self.assertEqual(last.message, "Done.")
+        self.assertEqual(record.final_metrics.total_prompt_tokens, 100)
+        self.assertEqual(record.final_metrics.total_steps, 2)
+        self.assertEqual(events.incomplete_steps_lower_bound_from_events(stream[:7]), 1)
+        self.assertEqual(events.incomplete_steps_lower_bound_from_events(stream), 2)
+
+    def test_only_successful_compaction_has_its_own_usage(self):
+        stream = [
+            event("TurnStart", {}),
+            event("CompactEnd", {"summary": "folded"}),
+            usage(input_tokens=12),
+            event("CompactEnd", {"summary": None}),
+            usage(input_tokens=7),
+            event("ToolStart", {"id": "shell", "name": "Bash"}),
+        ]
+        record = trajectory(stream)
+        (step,) = record.steps
+        self.assertEqual(step.metrics.prompt_tokens, 7)
+        self.assertEqual(step.tool_calls[0].function_name, "Bash")
+        self.assertEqual(record.final_metrics.total_prompt_tokens, 19)
+        self.assertEqual(events.incomplete_steps_lower_bound_from_events(stream), 1)
+
     def test_parallel_tools_follow_invocation_order_and_keep_individual_status(self):
         stream = fixture("ante-parallel-tools.jsonl")
         stream[-1]["event"]["ToolEnd"]["status"] = "Failed"

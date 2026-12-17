@@ -5,7 +5,7 @@ import binascii
 import hashlib
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -90,28 +90,56 @@ def total_steps_from_events(events: Iterable[dict[str, Any]]) -> int | None:
     return sum(counts) if counts else None
 
 
+def _parent_step_events(
+    events: Iterable[dict[str, Any]],
+) -> Iterator[tuple[str | None, Any, dict[str, Any]]]:
+    """Exclude auxiliary usage from parent steps. Accounting uses the original stream."""
+    active_agents: set[str] = set()
+    after_compaction = False
+    for event in events:
+        name, data = _event_name_data(event)
+        if name in ("TurnStart", "TurnEnd"):
+            active_agents.clear()
+        elif name == "ToolStart" and isinstance(data, dict) and data.get("name") == "Agent":
+            if call_id := _id_text(data.get("id")):
+                active_agents.add(call_id)
+        elif name == "ToolEnd" and isinstance(data, dict):
+            if call_id := _id_text(data.get("tool_use_id")):
+                active_agents.discard(call_id)
+
+        # Agent relays omit context, but so can root calls with an unknown window.
+        if name == "UsageUpdate" and isinstance(data, dict) and (
+            after_compaction or (active_agents and data.get("context") is None)
+        ):
+            after_compaction = False
+            continue
+        # Only a successful fold emits its own usage immediately after CompactEnd.
+        after_compaction = (
+            name == "CompactEnd" and isinstance(data, dict) and data.get("summary") is not None
+        )
+        yield name, data, event
+
+
 def incomplete_steps_lower_bound_from_events(events: Iterable[dict[str, Any]]) -> int | None:
-    """An unfinished turn attempted at least one step plus its completed model calls."""
-    total = pending = 0
-    incomplete = compacting = False
-    for name, data in map(_event_name_data, events):
+    """Count observed parent responses. Their tools run within the same step."""
+    total = 0
+    pending = None
+    incomplete = False
+    for name, data, _ in _parent_step_events(events):
         if name == "TurnStart":
-            if pending:
+            if pending is not None:
                 total += pending
                 incomplete = True
-            pending = 1
-            compacting = False
+            pending = 0
         elif name == "TurnEnd":
             count = _turn_steps(data)
-            total += pending if count is None else count
-            pending = 0
-        elif pending and name == "CompactEnd":
-            compacting = True
-        elif pending and name == "UsageUpdate":
-            if not compacting:
-                pending += 1
-            compacting = False
-    return total + pending if incomplete or pending else None
+            total += (pending or 0) if count is None else count
+            pending = None
+        elif pending is not None and name == "UsageUpdate":
+            pending += 1
+    if pending is not None:
+        return total + pending
+    return total if incomplete else None
 
 
 def event_from_line(line: str) -> dict[str, Any] | None:
@@ -557,8 +585,7 @@ def trajectory_from_events(
         steps.append(step)
         return step
 
-    for event in events:
-        name, data = _event_name_data(event)
+    for name, data, event in _parent_step_events(events):
         timestamp = event.get("timestamp")
         if name in ("SessionStart", "SessionUpdated") and isinstance(data, dict):
             model_name = _spec_label(data.get("model")) or model_name
