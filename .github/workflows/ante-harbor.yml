@@ -10,7 +10,7 @@ on:
       harbor_args:
         description: 'Arguments to pass to harbor'
         required: true
-        default: '--dataset terminal-bench@2.0 --n-attempts 5'
+        default: '--dataset terminal-bench@2.0 --n-samples 5'
       model_name:
         description: 'Model name to use'
         required: false
@@ -108,34 +108,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Install uv
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
-
-      - name: Clean up previous harbor (self-hosted only)
-        run: |
-          rm -rf $HOME/harbor || true
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: '3.12'
+          enable-cache: false
 
       - name: Install Docker if not present
         run: |
           if ! command -v docker &> /dev/null; then
             echo "Docker not found, installing..."
             curl -fsSL https://get.docker.com | sudo sh
-            sudo usermod -aG docker $USER
             echo "Docker installed successfully"
           else
             echo "Docker already installed"
           fi
           # Ensure current user is in docker group
           if ! groups | grep -q '\bdocker\b'; then
-            sudo usermod -aG docker $USER
+            sudo usermod -aG docker "$USER"
           fi
-
-      - name: Clone Harbor
-        run: |
-          cd $HOME
-          git clone --depth 1 https://github.com/laude-institute/harbor.git
 
       - name: Run Harbor tests
         id: run-tests
@@ -155,7 +145,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTE_ENV: github_action
         run: |
-          cd $HOME/harbor
+          mkdir -p "$RUNNER_TEMP/harbor"
+          cd "$RUNNER_TEMP/harbor"
 
           echo "=== Run $RUN_INDEX of $RUN_COUNT ==="
           echo "Running harbor with args: $HARBOR_ARGS and model: $MODEL_NAME"
@@ -172,7 +163,8 @@ jobs:
             exit 1
           fi
 
-          CMD=(uv run harbor run
+          CMD=(uv run --no-project --python 3.12 --with "harbor==0.30.0" harbor run
+            --atif-version 1 --atif-version 2 --atif-allow-major-conversion
             --agent ante_agent:AnteAgent
             --model "$MODEL_NAME"
             --ak "provider=$PROVIDER"
@@ -196,19 +188,13 @@ jobs:
           # Use sg to run with docker group permissions (avoids needing to log out/in)
           sg docker -c "$(printf '%q ' "${CMD[@]}")"
 
-      - name: Collect results
-        if: always()
-        run: |
-          cd $HOME/harbor
-          mkdir -p ${{ github.workspace }}/test-results
-          cp -r jobs/* ${{ github.workspace }}/test-results/ || true
-          cp -r trials/* ${{ github.workspace }}/test-results/ || true
-
       - name: Upload test results as artifact
         uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ante-harbor-results-${{ github.run_id }}-run-${{ matrix.run_index }}
-          path: test-results/
+          path: |
+            ${{ runner.temp }}/harbor/jobs/
+            ${{ runner.temp }}/harbor/trials/
           retention-days: 30
           if-no-files-found: warn
