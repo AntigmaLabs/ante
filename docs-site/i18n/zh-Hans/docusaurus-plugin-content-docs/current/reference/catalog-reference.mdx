@@ -529,7 +529,7 @@ OAuth Profile 是一次登录的配置方案。内置的有 `anthropic`、`opena
 | `max_tokens` | 单轮最大输出 Token 数。`AnthropicMessage` 协议中的 `glm-` 模型在启用思考时使用 Token 预算，要求 `max_tokens` 大于 1024。其他模型采用自适应思考，不设置显式预算（Sonnet 5.5 的最低档使用 between-tools 思考） |
 | `stop_sequences` | 停止生成的标记字符串列表 |
 | `context_limit` | 上下文窗口上限（Token 数） |
-| `compact_at` | 开始自动压缩时的上下文占用量（Token 数）。默认值和上限均为 `context_limit` 的 90%；压缩目标随之按比例缩小。内置 Gemini 4 模型设为 `500000`。该值不做校验：设得过低会导致每一步都进行压缩。 |
+| `compact_at` | 开始自动压缩时的上下文占用量（Token 数）。未设置时默认采用 `context_limit` 的 90%，上限也为该比例，压缩目标随之按比例缩小。自 v0.4.11 起，约 100 万 Token 上下文的内置模型预设采用 `600000`（已有阈值的预设除外，Gemini 4 保留 `500000`）。自定义目录中显式设置的数值可覆盖预设阈值。设得过低可能导致每一步都进行压缩。 |
 | `effort` | 默认[思考深度等级](/usage/models-and-thinking#effort) —— `min`、`low`、`medium`、`high`、`xhigh` 或 `max`。不支持推理调节的模型请省略（Ante 不会发送 effort 参数并隐藏滑块） |
 | `supported_efforts` | 模型接受的思考档位（取值同 `effort`）。所有协议都按声明且可表达的档位取值。空列表关闭思考档位参数，省略字段则使用内置档位。 |
 | `weight_class` | 规模/成本等级 —— `feather`、`light`、`cruiser` 或 `heavy`。驱动默认模型与辅助模型选取（参见[权重等级](#weight-classes)） |

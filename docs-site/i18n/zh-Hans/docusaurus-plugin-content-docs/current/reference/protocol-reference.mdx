@@ -106,6 +106,7 @@ Project (项目)
       "exclude_skills": null,
       "save_session": null,
       "unattended": null,
+      "terminal": null,
       "max_steps_per_turn": null,
       "title": null,
       "rollover": null
@@ -122,7 +123,7 @@ Project (项目)
 | `model` | `string?` | 模型名称（如 `"claude-sonnet-5-5"`）；`null` 使用主机默认值 |
 | `provider` | `string?` | 提供商名称（如 `"anthropic"`、`"openai"`、`"gemini"`、`"xai"`、`"openrouter"`、`"offline"`）；`null` 使用主机默认值 |
 | `credential` | `string?` | 从首次请求起固定一个[凭据引用](/reference/catalog-reference#credentials)。显式引用无效、不可用或不被接受时拒绝启动。省略或为 `null` 时使用可用的 `providers.<id>.credential`，否则按配置优先级选择。`"auto"` 跳过已保存的选择，使用配置优先级 |
-| `permission_mode` | `PermissionMode?` | 工具审批模式：`"strict"`、`"auto"` 或 `"yolo"`；`null` 使用主机默认值 |
+| `permission_mode` | `PermissionMode?` | 工具审批模式（`"strict"`、`"auto"` 或 `"yolo"`）。`null` 使用主机设置，自 v0.4.10 起内置默认值为 `"auto"` |
 | `system_prompt` | `string?` | 完全覆盖默认系统提示词 |
 | `append_system_prompt` | `string?` | 向默认系统提示词末尾追加内容 |
 | `tools` | `string[]?` | 精确指定的基础工具集，替换默认工具集。同时约束动态注册的（MCP）工具 |
@@ -131,13 +132,14 @@ Project (项目)
 | `cwd` | `string?` | 工作目录。默认采用守护进程所在的进程目录 |
 | `effort` | `Effort?` | [思考深度（Effort）](/usage/models-and-thinking#effort)覆盖值：`"min"`、`"low"`、`"medium"`、`"high"`、`"xhigh"` 或 `"max"`。`null` 时从目录中解析 |
 | `enable_auto_memory` | `bool?` | 智能体是否记录并唤起[自动记忆（auto-memory）](/extend/memory)。`null` 时采用守护进程默认值（交互式会话开启） |
-| `prompt_level` | `PromptLevel?` | 内置工具描述的级别，可选 `"full"`、`"short"` 或 `"min"`。省略或设为 `null` 时使用主机默认值。自 v0.4.7 起替换 `short_prompt` |
+| `prompt_level` | `PromptLevel?` | 内置工具描述的级别，可选 `"full"` 或 `"short"`。省略或设为 `null` 时使用主机默认值。自 v0.4.10 起，旧值 `"min"` 会按 `"short"` 读取 |
 | `no_skills` | `bool?` | 为 `true` 时跳过所有技能发现，不声明或调用任何技能。`null` 时采用会话默认值 |
 | `include_skills` | `string[]?` | 添加到会话基础集的精确技能名称。提供列表时替换主机的 `include_skills` 设置；`no_skills` 为 `true` 时不会重新启用技能发现 |
 | `exclude_skills` | `string[]?` | 从会话移除的精确技能名称。提供列表时替换主机的 `exclude_skills` 设置，且优先级高于 `include_skills` |
 | `save_session` | `bool?` | 是否写入对话记录与可恢复快照。`null` 保留主机的会话保存默认值 |
-| `max_steps_per_turn` | `number?` | 每轮允许的模型调用次数上限，为非负整数。达到上限后若还需再次调用，该轮次以 `Error` 结束。省略或为 `null` 时使用 1,000。子智能体取父会话上限与 500 中的较小值。自 v0.4.4 起可用 |
 | `unattended` | `bool?` | 声明没有客户端可以回答审批提示。为 `true` 时，需要审批的调用会被拒绝而不是暂停；省略或设为 `null` 表示 `false` |
+| `terminal` | `bool?` | 客户端在终端中呈现 Markdown 回复时设为 `true`。Ante 会在环境上下文中告知模型这一显示方式。省略或设为 `null` 时为 `false`。自 v0.4.10 起可用 |
+| `max_steps_per_turn` | `number?` | 每轮允许的模型调用次数上限，为非负整数。达到上限后若还需再次调用，该轮次以 `Error` 结束。省略或为 `null` 时使用 1,000。子智能体取父会话上限与 500 中的较小值。自 v0.4.4 起可用 |
 | `title` | `string?` | 会话的展示名称，在恢复选择器中替代首条消息显示。文本两端会被裁剪，裁剪后为空即视为无标题。`null` 表示会话以无标题启动 |
 | `rollover` | `Rollover?` | 从当前会话生成交接摘要并开启新会话。对象可包含 `instructions: string`；省略或为 `null` 表示普通启动。参见[会话交接](#rollover) |
 
@@ -196,18 +198,19 @@ Project (项目)
 
 根据会话 ID 恢复此前持久化保存的会话。守护进程会还原已保存的对话以及固定的模型、提供商与思考深度；快照未固定的配置从主机当前默认值解析。随后重新发现扩展项并回放经过回退后保留的对话，以便客户端重建视图。
 
-已保存的系统提示词及提示词级别按原样恢复，包括替换内容、追加指令和 `prompt_level`。当前启动的提示词参数仅作用于全新会话。环境信息放在对话之前的上下文中，并在每轮开始时刷新。若当前已启用自动记忆，且保存的提示词包含 Ante 的记忆使用说明，恢复时还会将项目当前的 `MEMORY.md` 索引重新载入该上下文。
+已保存的系统提示词及提示词级别按原样恢复，包括替换内容、追加指令和 `prompt_level`。当前启动的提示词参数仅作用于全新会话。环境信息放在对话之前的上下文中，并在每轮开始时刷新。自 v0.4.10 起，`terminal` 和 `unattended` 提示属于这个环境，恢复会话时需要重新传入。此前版本保存的会话可能仍在系统提示词中保留旧提示。若当前已启用自动记忆，且保存的提示词包含 Ante 的记忆使用说明，恢复时还会将项目当前的 `MEMORY.md` 索引重新载入该上下文。
 
 可选的 `permission_mode` 为本次恢复覆盖主机当前设置。省略或为 `null` 时使用当前设置。TUI 在切换或回退会话时会发送当前模式。旧版快照仍可加载，但其中保存的权限模式会被忽略，且下次保存时不再写入。
 
 ```json
-{ "op": { "ResumeSession": { "session_id": "ses_01ARZ...", "unattended": false } }, "id": "op_..." }
+{ "op": { "ResumeSession": { "session_id": "ses_01ARZ...", "unattended": false, "terminal": true } }, "id": "op_..." }
 ```
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `session_id` | `Id` | 要恢复的会话标识符 |
 | `unattended` | `bool` | 恢复后的当前会话是否无人可回答审批提示。省略时默认为 `false`；为 `true` 时，原本需要提示的调用会在准入阶段被拒绝 |
+| `terminal` | `bool` | 本次恢复的会话是否在终端中呈现 Markdown 回复。省略时默认为 `false`。自 v0.4.10 起可用 |
 | `permission_mode` | `PermissionMode?` | 本次恢复使用的模式：`"strict"`、`"auto"` 或 `"yolo"`。省略或为 `null` 时使用当前设置。自 v0.3.5 起可用 |
 | `tools` | `string[]?` | 本次恢复的基础工具集，替换默认集合，同时限制 MCP 工具。省略或为 `null` 时使用当前设置。自 v0.3.1 起可用 |
 | `include_tools` | `string[]?` | 本次恢复时添加到基础集合的工具。省略或为 `null` 时使用主机当前的 `include_tools` 设置。自 v0.3.1 起可用 |

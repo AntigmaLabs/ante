@@ -35,7 +35,7 @@ Markdown 渲染原生支持 LaTeX 数学公式：`$...$`、`$$...$$`、`\(...\)`
 
 ### 工具审批 {#tool-approval}
 
-当智能体尝试调用需要授权的工具（如 `Bash` 或 `Write`）时，界面会弹出交互式审批提示。使用数字键或方向键 + Enter 进行确认：
+当前[权限模式与规则](/configuration/permission)要求审批工具调用时，Ante 会显示审批提示。使用数字键或方向键 + Enter 进行确认：
 
 - **Yes** — 仅允许本次单次调用
 - **Yes, allow … for this session** — 在当前会话生命周期内保持允许（[作用域泛化](/configuration/permission#session-grants)而非无边界放行）

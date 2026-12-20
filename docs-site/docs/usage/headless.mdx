@@ -58,7 +58,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `--system-prompt <PROMPT>` | Replace the default system prompt entirely. Conflicts with `--system-prompt-file` |
 | `--system-prompt-file <PATH>` | Read the replacement system prompt from a UTF-8 file. Conflicts with `--system-prompt` |
 | `--append-system-prompt <TEXT>` | Append text to the system prompt |
-| `--prompt-level <LEVEL>` | Choose `full`, `short`, or `min` built-in tool descriptions for fresh sessions. `--short-prompt` and `--min-prompt` are shorthands |
+| `--prompt-level <LEVEL>` | Choose `full` or `short` built-in tool descriptions for fresh sessions. `--short-prompt` is shorthand for `--prompt-level short` |
 | `--skills` / `--no-skills` | Load or skip skill discovery, overriding the `skills` setting. With `--no-skills`, no skills are advertised or invocable |
 | `--include-skills <SKILLS>` | Add exact skill names for this run, replacing the `include_skills` setting. Use a comma-separated value or repeat the flag |
 | `--exclude-skills <SKILLS>` | Remove exact skill names for this run, replacing the `exclude_skills` setting. Use a comma-separated value or repeat the flag; exclusions win |

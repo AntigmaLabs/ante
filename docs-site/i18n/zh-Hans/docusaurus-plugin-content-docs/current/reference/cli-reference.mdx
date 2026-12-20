@@ -46,12 +46,12 @@ TUI 要求 stdout 连接到系统终端。若重定向或通过管道输出（�
 | `--effort <LEVEL>` | 覆盖本次运行模型的[思考深度等级](/usage/models-and-thinking#effort)：`min`、`low`、`medium`、`high`、`xhigh` 或 `max`。 |
 | `--yolo` | 跳过本次会话的所有工具审批确认提示。 |
 | `--fullscreen` | 仅在本次运行中使用全屏 TUI 聊天：进入备用屏幕并由 Ante 管理滚动历史。不会持久化 `render_mode` 设置，在无头模式中忽略。 |
-| `--permission-mode <MODE>` | 覆盖本次运行的权限模式：`strict`、`auto` 或 `yolo`。与 `--yolo` 互斥。无头运行会遵循该覆盖，并立即拒绝需要交互审批的调用。 |
+| `--permission-mode <MODE>` | 覆盖本次运行的权限模式：`strict`、`auto` 或 `yolo`。与 `--yolo` 互斥。交互式运行未配置时默认使用 `auto`，无头运行默认使用 `yolo`。无头运行会遵循该覆盖，并立即拒绝需要交互审批的调用。 |
 | `--system-prompt <PROMPT>` | 完全替换默认的系统提示词。与 `--system-prompt-file` 互斥。持久化默认值请配置 `system_prompt` [设置](/configuration/preference)。 |
 | `--system-prompt-file <PATH>` | 从 UTF-8 文件中读取替换的系统提示词。与 `--system-prompt` 互斥。 |
 | `--append-system-prompt <TEXT>` | 向默认系统提示词末尾追加内容。持久化默认值请配置 `append_system_prompt` [设置](/configuration/preference)。 |
-| `--prompt-level <LEVEL>` | 为全新会话设置内置工具描述的级别，可选 `full`、`short` 或 `min`。系统指令保持不变。用 [`prompt_level` 设置](/configuration/preference#settings-file) 保存默认值。 |
-| `--short-prompt` / `--min-prompt` | 分别是 `--prompt-level short` 和 `--prompt-level min` 的简写。请只使用一个级别参数。 |
+| `--prompt-level <LEVEL>` | 为全新会话设置内置工具描述的级别，可选 `full` 或 `short`。系统指令保持不变。用 [`prompt_level` 设置](/configuration/preference#settings-file) 保存默认值。 |
+| `--short-prompt` | `--prompt-level short` 的简写。请只使用一个级别参数。 |
 | `--skills` | 强制加载技能系统，覆盖配置项。与 `--no-skills` 互斥。 |
 | `--no-skills` | 跳过技能发现，覆盖配置项。不会向模型声明技能，也不提供斜杠命令。 |
 | `--include-skills <SKILLS>` | 为本次会话添加精确匹配的技能名称，并替换 `include_skills` 设置。可传入逗号分隔值或重复使用参数；`--no-skills` 或 `"skills": false` 生效时不会重新启用技能。 |
@@ -269,7 +269,7 @@ ante update [OPTIONS] [CHANNEL]
 | 参数标识 | 说明 |
 |---|---|
 | `--channel <CHANNEL>` | 更新追踪的发布通道。等同于位置参数形式。 |
-| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.4.9` 或 `0.4.9`）。与通道参数互斥。 |
+| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.4.11` 或 `0.4.11`）。与通道参数互斥。 |
 | `-h`, `--help` | 打印帮助信息。 |
 
 ### 使用示例 {#ante-update-examples}
@@ -278,7 +278,7 @@ ante update [OPTIONS] [CHANNEL]
 ante update
 ante update nightly
 ante update --channel stable
-ante update --version v0.4.9
+ante update --version v0.4.11
 ```
 
 通过 Homebrew 安装（`brew install antigmalabs/tap/ante`）时，更新通过 `brew upgrade antigmalabs/tap/ante` 完成，仅跟踪 `stable`，并拒绝 `--version` 及其他通道。
@@ -331,12 +331,14 @@ ante serve --sock --offline-model
 
 | 命令 | 说明 |
 |---|---|
-| `ante tools find [PATH...] [EXPRESSION]` | 列出文件和目录。支持 `-name`、`-iname`、`-path`、`-ipath`、`-type f\|d\|l`、`-mindepth`、`-maxdepth`、`!`、`-a`、`-o`、`\( \)`、`-prune`、`-print` 和 `-print0`。 |
-| `ante tools grep [OPTIONS] PATTERN [PATH...]` | 搜索标准输入、文件，或通过 `-r` 搜索目录。有匹配时退出码为 `0`，无匹配为 `1`，出错为 `2`。 |
+| `ante tools find [PATH...] [EXPRESSION]` | 列出文件和目录。支持 `-name`、`-iname`、`-path`、`-ipath`、`-type f\|d\|l`、`-mindepth`、`-maxdepth`、`-newer FILE`、`-newermt TIME`、`!`、`-a`、`-o`、`\( \)`、`-prune`、`-print`、`-print0` 和 `-printf FORMAT`。 |
+| `ante tools grep [OPTIONS] PATTERN [PATH...]` | 搜索标准输入、文件，或通过 `-r` 搜索目录。用 `-m N` 限制每个输入的匹配行数，或用 `-L` 列出无选中行的文件。有匹配行时退出码为 `0`，无匹配行为 `1`（即使 `-L` 输出了文件名），出错为 `2`。 |
 
 ```bash
 ante tools find src -name '*.rs'
-ante tools grep -rn 'TODO' src
+ante tools find src -type f -newermt '-1 day' -printf '%TY-%Tm-%Td %p\n'
+ante tools grep -rn -m 3 'TODO' src
+ante tools grep -rL 'Copyright' src
 ```
 
 使用 `--help` 查看各命令的完整选项。

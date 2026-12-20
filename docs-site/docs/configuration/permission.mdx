@@ -9,17 +9,17 @@ Ante has a permission system that controls whether tool calls are auto-approved,
 
 | Mode | Behavior |
 |---|---|
-| `strict` | Rules are honored first. If no rule matches, known-safe read-only Bash commands are allowed and everything else asks. This is the default. |
-| `auto` | Rules are honored first. If no rule matches, tool calls are allowed unless Bash detects a dangerous command, which asks. |
+| `strict` | Rules are honored first. With no matching rule, tools that declare no approval requirement and known-safe read-only Bash commands run automatically. Other calls ask. |
+| `auto` (default since v0.4.10) | Rules are honored first. Unmatched calls run automatically unless Bash detects a forced removal or forced Git push, which asks. |
 | `yolo` | All tool calls are auto-approved — no prompts, no rules evaluation, including `deny` rules. |
 
-When no rule matches, Auto asks for approval before Bash runs `rm` with an explicit force flag, as in `rm -f` or `rm -rf`. This also applies under `sudo` and when the target comes from a shell variable.
+Auto’s built-in classifier is narrow. When no rule matches, it asks before a forced `rm` (`rm -f`, `rm -fr`, `rm --force`) or forced `git push` (`--force`, `--force-with-lease`, `-f`, or a `+` refspec), including commands behind `sudo`. Edits, plain `rm`, and ordinary Git pushes can run without prompting. Use Strict or explicit `ask` and `deny` rules when you need more approval checks.
 
 Set the mode in `~/.ante/settings.json`:
 
 ```json title="~/.ante/settings.json"
 {
-  "permission_mode": "auto",
+  "permission_mode": "strict",
   "permissions": {
     "allow": ["Bash(npm run *)"],
     "ask": ["Write"],
@@ -32,7 +32,7 @@ Or override per-session:
 
 ```bash
 ante --yolo "run cargo clippy and fix all warnings"
-ante --permission-mode auto "update docs and run tests"
+ante --permission-mode strict "update docs and run tests"
 ```
 
 In the TUI, press **Shift+Tab** to cycle the mode live: `strict` → `auto` → `yolo` → `strict`. The change applies immediately, including to later tool calls in a turn that is already running. Cycling to `strict` or `auto` also saves that mode as the default in `~/.ante/settings.json`; cycling to `yolo` is session-only, so future sessions do not silently start with permission checks off. To make `yolo` the default on purpose, set it in `/config` or in `settings.json`.
@@ -67,9 +67,17 @@ Match: Ask(Bash)
 Result: Ask (prompt user)
 ```
 
-If no rule matches, the mode decides the fallback: `strict` asks except for known-safe read-only Bash commands; `auto` allows except for dangerous Bash commands; `yolo` allows immediately.
+If no rule matches, tools without an approval requirement run automatically. For tools that require approval, `strict` asks except for known-safe read-only Bash commands, and `auto` allows except for commands flagged by its classifier. `yolo` bypasses the entire rule evaluation.
+
+### Bash scripts
+
+Ante evaluates each command in a script, including pipelines, `&&`, `||`, `;`, and newline-separated commands. Ordinarily the strictest decision wins for the entire call. One denied command blocks it, and one command requiring approval prompts for the script. Text inside quotes and heredoc bodies does not split into separate commands.
+
+For example, with `"deny": ["Bash(cat *)"]`, `pwd; cat secret.txt` is denied even in Auto. In Strict, `"allow": ["Bash(cargo test *)"]` also permits `cargo test foo 2>&1 | tail -5` because the test command is allowed and `tail` is a known-safe read-only command. A rule matching the entire script can decide it directly, including an exact session grant, but a deny on any individual command still wins.
 
 ### Default rules
+
+These are the tool defaults before mode-specific fallback and user rules are applied. The Ask entries require approval in Strict, subject to its read-only Bash exception. In Auto they run unless a rule or the Bash classifier asks.
 
 | Tool | Default decision |
 |---|---|
@@ -101,7 +109,7 @@ At an approval prompt you can approve a call in three ways:
 - **Yes, allow … for this session** — add a temporary grant for the rest of the run. It overrides `ask`/`allow` rules and tool defaults but never a `deny`, and disappears when the session ends.
 - **Yes, always allow … (save to settings)** — also append the matcher to `permissions.allow` in `~/.ante/settings.json` so it applies in future sessions.
 
-The grant is scoped, not blanket. A single approved Bash command generalizes to a **two-token prefix** so the next sibling call doesn't re-prompt — approving `cargo test -p foo` grants `Bash(cargo test *)`. Commands the dangerous classifier flags (e.g. `rm -rf build`), commands whose second token is a flag (`ls -la`), and multi-stage sequences (`git add -A && git commit -m wip`) stay scoped to the **exact command** instead of widening. `Agent`, `Read`, `Edit`, and `Write` scope to their primary argument (sub-agent type or file path), and `Grep` and `Glob` scope to the search pattern; tools without a known primary argument grant by name.
+The grant is scoped, not blanket. A single approved Bash command generalizes to a **two-token prefix** so the next sibling call doesn't re-prompt — approving `cargo test -p foo` grants `Bash(cargo test *)`. Commands using `rm` or `git push`, commands whose second token is a flag (`ls -la`), and multi-stage sequences (`git add -A && git commit -m wip`) stay scoped to the **exact command** instead of widening. `Agent`, `Read`, `Edit`, and `Write` scope to their primary argument (sub-agent type or file path), and `Grep` and `Glob` scope to the search pattern; tools without a known primary argument grant by name.
 
 Grants are subsumption-aware: a narrower grant already covered by a broader one is dropped, and approving a broader grant absorbs the redundant narrower ones — so repeatedly approving `cargo test …` calls collapses to a single `Bash(cargo test *)` rule rather than piling up.
 
@@ -161,7 +169,7 @@ The glob `safe-cmd:*` does **not** match `safe-cmd --flag`. Use `safe-cmd *` (wi
 :::
 
 :::warning
-A single-command wildcard does **not** vouch for a multi-stage command. `Bash(npm run *)` matches `npm run build`, but **not** `npm run build && rm -rf /` or `npm run build | sh` — every stage of a `&&` / `||` / `;` / pipe sequence must match the rule on its own, so an allowed prefix can't smuggle an unapproved stage past it.
+An allow wildcard such as `Bash(npm run *)` grants the `npm run build` stage of `npm run build | sh`. The `sh` stage gets its own decision from rules and the current mode. With Strict it requires approval. With Auto it may run automatically. Use an explicit deny on a command you want blocked even when another stage is allowed.
 :::
 
 Ante skips malformed permission rules and reports each with `Skipping invalid permission rule ...`. Other rules and settings still load. Fix the reported rule in your user `settings.json` before saving changes such as a model selection, persistent approval, or `ante mcp add`. Invalid rules in project settings still produce a notice, and user settings remain writable.

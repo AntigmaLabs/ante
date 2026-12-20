@@ -44,7 +44,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`unattended: true` 会拒绝需要审批的调用，适合没有界面的程序。交互式客户端则应以 `ApprovalResponse` 或 `QuestionResponse` 响应 `TurnPause` 事件。
+`unattended: true` 会拒绝需要审批的调用，适合没有界面的程序。交互式客户端应以 `ApprovalResponse` 或 `QuestionResponse` 响应 `TurnPause` 事件。宿主内置的默认权限模式为 Auto。如果客户端在终端中呈现 Markdown 回复，请在 `SessionRequest` 中设置 `terminal: Some(true)`，恢复时在 `Op::ResumeSession` 中设置 `terminal: true`（自 v0.4.10 起可用）。
 
 `Client::send` 返回该 op 被标记的 `Id`，所有响应该 op 的事件都以它作为 `parent`。`client.close()` 会发送 `Shutdown` 并等待宿主道别。
 

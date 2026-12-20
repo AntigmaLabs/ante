@@ -47,7 +47,7 @@ Keep the existing CLI behavior, and run the relevant tests.
 3. **Inspect the result.** After the turn, run `/diff` to review the working-tree changes, including untracked files. Ask Ante to adjust anything that needs another pass.
 4. **Check the outcome.** Ask it to run the relevant checks and explain any failures before you wrap up.
 
-The [Approvals guide](/usage/approvals) walks through permission choices and session grants.
+Auto is the default permission mode, so many edits and commands run without a prompt. For more review before execution, switch to Strict with `Shift+Tab` or start with `ante --permission-mode strict`. The [Approvals guide](/usage/approvals) walks through permission choices and session grants.
 
 ### Answer a clarifying question
 
@@ -216,7 +216,7 @@ For a task with a clear finish line, set a goal:
 
 Ante continues checking progress against that condition. Use `/goal` to inspect it and `/goal clear` to end the loop. See [Goal Sessions](/usage/goal-sessions) for how completion and interruptions work.
 
-Run `/context` to check how much of the context window is in use. To summarize older work before the window fills, try `/compact focus on the remaining test failures`.
+Run `/context` to check how much of the context window is in use and how much room is reserved for automatic compaction. In v0.4.11, most built-in models with roughly 1M tokens of context begin compaction at 600K tokens (Gemini 4 keeps 500K). See [`compact_at`](/reference/catalog-reference#model-fields) for the catalog override. To summarize older work before the window fills, try `/compact focus on the remaining test failures`.
 
 If automatic compaction reports that it couldn’t write a summary, Ante has already removed older messages from the model’s context. Open the [transcript](#transcript-view) and restate any decisions or constraints the model still needs.
 

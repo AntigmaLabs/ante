@@ -3,13 +3,13 @@ title: "Tool Reference"
 description: "Reference for the tools available during an Ante session"
 ---
 
-Tools are the capabilities available to the agent during a session. Some tools run silently; others require your approval before they execute, unless a permission rule says otherwise.
+Tools are the capabilities available to the agent during a session. Whether a tool requires approval depends on your [permission mode and rules](/configuration/permission). In the default Auto mode, most calls run automatically. In Strict, tools marked as requiring approval in this reference ask before executing unless a permission rule allows them.
 
 ## File I/O
 
 ### Read
 
-Read text files, images, and PDFs. Long lines are returned in full rather than clipped. Image detection also checks file contents, so a PNG saved without an extension or with a `.bin` suffix is still read as an image. For text files, `limit: 0` uses the same range as omitting `limit`.
+Read text files, images, and PDFs. Long lines are returned in full rather than clipped. Image detection also checks file contents, so a PNG saved without an extension or with a `.bin` suffix is still read as an image. For text files, `limit: 0` uses the same range as omitting `limit`. A missing filename may include a nearby filename suggestion when Ante can find one without scanning a large directory.
 
 PDFs are processed client-side — pages are rendered locally and their embedded text extracted, with no network round-trip — and reads are bounded to a page range so large documents can be read in chunks.
 
@@ -17,11 +17,11 @@ When the active model has no vision support, reading an image returns its metada
 
 ### Write
 
-Create or overwrite a file. Requires approval.
+Create or overwrite a file. Requires approval in Strict.
 
 ### Edit
 
-Make exact string replacements in a file. Requires approval. Untouched lines keep their original line endings in files that mix LF and CRLF.
+Make exact string replacements in a file. Requires approval in Strict. Untouched lines keep their original line endings in files that mix LF and CRLF.
 
 Completed edit results use a 32-row inline budget that preserves complete diff hunks in file order, with remaining changes summarized and accessible in full via Ctrl+O.
 
@@ -56,8 +56,10 @@ The Bash tool’s wait time controls when Ante returns a background handle. The 
 | Bash call | How long Ante waits |
 | --- | --- |
 | `cargo test` | Up to 60 seconds (`60000` ms) by default |
-| `cargo test &` | Returns a background handle immediately |
-| Either command with `max_wait_ms` set | Uses the supplied wait even with a trailing `&`. Ante clamps the value to `250`–`3600000` ms (up to one hour). |
+| `cargo test &` | Waits up to 250 ms for a background handle |
+| Either command with `max_wait_ms` (or `timeout`) set | Uses the supplied wait even with a trailing `&`. Ante clamps the value to `250`–`3600000` ms (up to one hour). |
+
+As of v0.4.11, Bash also accepts `timeout` as an alias for `max_wait_ms` in tool arguments. Both use milliseconds and control the wait before returning a handle. The command can keep running in the background.
 
 For a command still running at the end of the wait, the handle includes the PID, partial output, and paths to `status.json`, `stdout.txt`, and `stderr.txt` under `~/.ante/run/jobs/<proc-id>/`.
 
@@ -65,7 +67,7 @@ If the command finishes inside the window, Ante returns its output inline. A str
 
 Once Ante returns a handle, the job survives restarts. When the job exits, Ante reports the exit code, duration, output tails, and file paths at the next model step or turn. You can also [check the job in the TUI](/usage/tui#background-jobs). Ante keeps live jobs and removes a finished job’s directory on a later startup once it has been unchanged for 24 hours.
 
-Interrupting a Bash call before it returns a handle terminates the whole process group, including child and grandchild processes. To stop an already-backgrounded job, send a signal to its process group with `kill -- -<pid>`. Requires approval.
+Interrupting a Bash call before it returns a handle terminates the whole process group, including child and grandchild processes. To stop an already-backgrounded job, send a signal to its process group with `kill -- -<pid>`. This command requires approval in Strict.
 
 `status.json` records `state`, `pid`, `started_at_ms`, `exit_code`, and the originating session ID in `session` when available. `state` changes from `running` to `exited`; `exit_code` is `null` while running.
 
@@ -83,7 +85,9 @@ They differ from the system programs in a few ways:
 
 - **Ignored files are skipped.** Searches include hidden files but skip version control directories and whatever the project's ignore rules exclude. Name an ignored path to search it.
 - **They support a subset of options.** An unsupported option fails with an error and a hint. `find` has no `-exec` or `-delete`.
-- **`grep -E` uses Rust regular expressions.** Use `grep -F` for literal text.
+- **`grep -E` uses Rust regular expressions.** Use `grep -F` for literal text. `-m N` / `--max-count N` stops after N matching lines per file or stdin, including the final match’s requested context. `-L` lists files with no selected lines.
+- **Find supports modification times.** `-newer FILE` selects paths modified after a reference file. `-newermt TIME` accepts a local date or time, Unix seconds prefixed with `@`, or a relative time such as `-6 hours`.
+- **Find supports formatted output.** `-printf` includes `%p` (path), `%P` (path relative to the search root), `%f` (basename), `%s` (bytes), `%y` (file type), `%m` (octal permissions on Unix), and modification times such as `%T@` (Unix seconds) and `%TY-%Tm-%Td` (local date). Include `\n` for a newline.
 
 Use `command find` or `command grep` to run your system's own. With [`ANTE_BASH`](#ante-bash) set, the names run whatever that shell finds. To use the built-in versions outside a session, run [`ante tools`](/reference/cli-reference#ante-tools).
 
@@ -124,15 +128,15 @@ Each question accepts one to four options. A single-option question is valid, th
 
 ### WebFetch
 
-Fetch a URL and return its contents directly for the active model to analyze, converting HTML to markdown. The input is URL-only; WebFetch does not run a second extraction model. Oversized responses spill to a temporary cache file in the OS cache directory that the agent can read in slices instead of being truncated. Requests identify themselves as `ante/<version>`, and an unsuccessful HTTP response includes up to 2 KB of textual response-body detail when available. Requires approval.
+Fetch a URL and return its contents directly for the active model to analyze, converting HTML to markdown. The input is URL-only; WebFetch does not run a second extraction model. Oversized responses spill to a temporary cache file in the OS cache directory that the agent can read in slices instead of being truncated. Requests identify themselves as `ante/<version>`, and an unsuccessful HTTP response includes up to 2 KB of textual response-body detail when available. Requires approval in Strict.
 
 Prefer URLs supplied by the user or discovered in files, tool output, or search results. If the URL is uncertain, search for it before fetching.
 
 ### WebSearch
 
-On `openai`, `openai-subscription`, and xAI, search runs through the visible `WebSearch` tool, with normal approval, recorded results, and citations. It is no longer hidden inside the model's hosted search.
+On `openai`, `openai-subscription`, and xAI, search runs through the visible `WebSearch` tool, with the normal permission checks, recorded results, and citations. It is no longer hidden inside the model's hosted search.
 
-Search the web and return results with source links. The tool requires approval. Sessions offer it by default when the provider enables `supports_web_search`. The built-in `deepseek` provider calls the DeepSeek Search API with the session credential. For a chat-only gateway, disable search in the [DeepSeek catalog settings](/reference/catalog-reference#deepseek). A search times out after 90 seconds. Retry with a narrower query if it times out.
+Search the web and return results with source links. The tool requires approval in Strict. Sessions offer it by default when the provider enables `supports_web_search`. The built-in `deepseek` provider calls the DeepSeek Search API with the session credential. For a chat-only gateway, disable search in the [DeepSeek catalog settings](/reference/catalog-reference#deepseek). A search times out after 90 seconds. Retry with a narrower query if it times out.
 
 Transient search failures are retried up to three times under one retry budget, honoring `Retry-After` when the wait fits within the same 90-second budget. If throttling cannot recover in time, the error advises continuing with known information or fetching a known URL instead of immediately searching again.
 

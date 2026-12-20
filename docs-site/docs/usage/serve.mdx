@@ -70,7 +70,7 @@ Styling is enabled only on a terminal and disabled by any nonempty `NO_COLOR`. T
 2. Send a `StartSession` operation to initialize a session with your chosen model and provider
 3. Send `UserInput` operations to submit prompts
 4. Receive streaming events — thinking deltas, message deltas, tool calls, approvals — on the same connection
-5. Answer `TurnPause` with `ApprovalResponse` for an `Approval` reason or `QuestionResponse` for a `Question` reason. Clients without an interactive UI should start sessions with `unattended: true`
+5. Answer `TurnPause` with `ApprovalResponse` for an `Approval` reason or `QuestionResponse` for a `Question` reason. Clients without an interactive UI should start sessions with `unattended: true`. Clients that render Markdown replies in a terminal can set `terminal: true` on `StartSession` and `ResumeSession`
 6. Send `Shutdown` (or disconnect) to close the connection gracefully. On stdio that also ends the one-connection process; socket and WebSocket hosts continue serving other clients until signalled
 
 See the [Protocol Reference](/reference/protocol-reference) for the complete message catalog and wire format.
@@ -140,7 +140,7 @@ The [`ante-sdk`](/usage/sdk) crate connects to a host over any of these transpor
 | **Output** | Formatted text (minimal/human/json) | Raw protocol events (JSONL) |
 | **Transport** | N/A | Stdio (default), Unix socket (`--sock`), or WebSocket (`--ws`) |
 | **Sessions** | Implicit — one per invocation | Explicit — client sends `StartSession` |
-| **Tool approval** | Defaults to yolo; explicit strict/auto denies calls that would prompt | Client must respond to `TurnPause` events, or declare the session `unattended` to deny them |
+| **Tool approval** | Defaults to yolo; explicit strict/auto denies calls that would prompt | Defaults to auto unless configured otherwise. Client must respond to approval `TurnPause` events, or declare the session `unattended` to deny calls that would prompt |
 
 ## CLI reference
 

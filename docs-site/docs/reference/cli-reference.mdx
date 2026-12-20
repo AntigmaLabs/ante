@@ -54,12 +54,12 @@ The TUI needs stdout attached to a terminal. Redirecting or piping it (`ante > l
 | `--effort <LEVEL>` | Override the model's [effort level](/usage/models-and-thinking#effort) for this run: `min`, `low`, `medium`, `high`, `xhigh`, or `max`. |
 | `--yolo` | Skip tool approval prompts for the session. |
 | `--fullscreen` | Start the TUI chat on the alternate screen with Ante-managed scrollback for this run. Does not persist the `render_mode` setting and is ignored in headless mode. |
-| `--permission-mode <MODE>` | Override the permission mode for this run: `strict`, `auto`, or `yolo`. Conflicts with `--yolo`. Headless runs honor the override and deny calls that would require an interactive approval. |
+| `--permission-mode <MODE>` | Override the permission mode for this run: `strict`, `auto`, or `yolo`. Conflicts with `--yolo`. Interactive runs default to `auto` unless configured otherwise, and headless runs default to `yolo`. Headless runs honor the override and deny calls that would require an interactive approval. |
 | `--system-prompt <PROMPT>` | Replace the default system prompt entirely. Conflicts with `--system-prompt-file`. Persist a default with the `system_prompt` [setting](/configuration/preference). |
 | `--system-prompt-file <PATH>` | Read the replacement system prompt from a UTF-8 file. Conflicts with `--system-prompt`. |
 | `--append-system-prompt <TEXT>` | Append content to the default system prompt. Persist a default with the `append_system_prompt` [setting](/configuration/preference). |
-| `--prompt-level <LEVEL>` | Set built-in tool description detail to `full`, `short`, or `min` for fresh sessions. System instructions stay the same. Use the [`prompt_level` setting](/configuration/preference#settings-file) to persist a default. |
-| `--short-prompt` / `--min-prompt` | Shorthand for `--prompt-level short` or `--prompt-level min`. Choose one prompt-level flag. |
+| `--prompt-level <LEVEL>` | Set built-in tool description detail to `full` or `short` for fresh sessions. System instructions stay the same. Use the [`prompt_level` setting](/configuration/preference#settings-file) to persist a default. |
+| `--short-prompt` | Shorthand for `--prompt-level short`. Choose one prompt-level flag. |
 | `--skills` | Load skills for this run, overriding the `skills` setting. Conflicts with `--no-skills`. |
 | `--no-skills` | Skip skill discovery for this run, overriding the `skills` setting. No skills are advertised to the model or available as slash commands. |
 | `--include-skills <SKILLS>` | Add exact skill names to this session, replacing the `include_skills` setting. Pass a comma-separated value or repeat the flag. Does not re-enable skills when `--no-skills` or `"skills": false` is active. |
@@ -281,7 +281,7 @@ The update command checks for a newer Ante release and installs it when one is a
 | Flag | Description |
 |---|---|
 | `--channel <CHANNEL>` | Release channel to update from. Equivalent to the positional form. |
-| `--version <VERSION>` | Install an exact release instead of the channel's newest release. Accepts values with or without a leading `v`, such as `v0.4.9` or `0.4.9`. Conflicts with channel arguments. |
+| `--version <VERSION>` | Install an exact release instead of the channel's newest release. Accepts values with or without a leading `v`, such as `v0.4.11` or `0.4.11`. Conflicts with channel arguments. |
 | `-h`, `--help` | Print command help. |
 
 ### Examples
@@ -290,7 +290,7 @@ The update command checks for a newer Ante release and installs it when one is a
 ante update
 ante update nightly
 ante update --channel stable
-ante update --version v0.4.9
+ante update --version v0.4.11
 ante --profile work update
 ```
 
@@ -344,12 +344,14 @@ Run the [`find` and `grep` the agent uses](/reference/tools-reference#find-and-g
 
 | Command | Description |
 |---|---|
-| `ante tools find [PATH...] [EXPRESSION]` | List files and directories. Supports `-name`, `-iname`, `-path`, `-ipath`, `-type f\|d\|l`, `-mindepth`, `-maxdepth`, `!`, `-a`, `-o`, `\( \)`, `-prune`, `-print`, and `-print0`. |
-| `ante tools grep [OPTIONS] PATTERN [PATH...]` | Search stdin, files, or, with `-r`, directories. Exits `0` for a match, `1` for none, and `2` for an error. |
+| `ante tools find [PATH...] [EXPRESSION]` | List files and directories. Supports `-name`, `-iname`, `-path`, `-ipath`, `-type f\|d\|l`, `-mindepth`, `-maxdepth`, `-newer FILE`, `-newermt TIME`, `!`, `-a`, `-o`, `\( \)`, `-prune`, `-print`, `-print0`, and `-printf FORMAT`. |
+| `ante tools grep [OPTIONS] PATTERN [PATH...]` | Search stdin, files, or, with `-r`, directories. Use `-m N` to limit matching lines per input or `-L` to list files with no selected lines. Exits `0` if a line matches, `1` if none match (even when `-L` prints filenames), and `2` for an error. |
 
 ```bash
 ante tools find src -name '*.rs'
-ante tools grep -rn 'TODO' src
+ante tools find src -type f -newermt '-1 day' -printf '%TY-%Tm-%Td %p\n'
+ante tools grep -rn -m 3 'TODO' src
+ante tools grep -rL 'Copyright' src
 ```
 
 Run either command with `--help` for its full option list.

@@ -178,12 +178,14 @@ git diff | ante -p "review this for security issues"
 # Update, switch channels, or pin a release
 ante update
 ante update --channel nightly
-ante update --version v0.4.9
+ante update --version v0.4.11
 ```
 
 ## One binary, many agents
 
 Ante's behavior lives in a settings file, and `--profile <name>` swaps that file per run: system prompt, tool set, skills, memory, permissions. The same binary can be a full assistant in one terminal and a minimal specialist in the next.
+
+Interactive sessions default to Auto mode, which allows edits and most shell commands. Ante asks for forced removals and forced Git pushes unless your permission rules decide otherwise. Start with `ante --permission-mode strict` to review changes before they run, or configure [permission rules](https://docs.antigma.ai/configuration/permission) for specific tools.
 
 For project-specific workflows, Ante loads `.ante/settings.json` from the nearest ancestor directory, layering tool/skill filters, reasoning effort, and session settings over user defaults. Projects can also define MCP servers in `.mcp.json`, set permission rules and the permission mode, and replace the system prompt. Running Ante in a folder trusts these files; provider, model, and credential choices remain per user.
 

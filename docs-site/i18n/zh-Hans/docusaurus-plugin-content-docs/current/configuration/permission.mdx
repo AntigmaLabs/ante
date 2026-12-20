@@ -10,17 +10,17 @@ Ante 拥有完善的权限系统，用于控制工具调用是自动批准、需
 
 | 模式 | 行为特征 |
 |---|---|
-| `strict` | 优先遵循显式规则。若无规则命中，已知安全的只读 Bash 命令自动放行，其余工具均弹出确认询问。此为默认模式。 |
-| `auto` | 优先遵循显式规则。若无规则命中，常规工具自动放行，除非 Bash 检测到危险命令（此时会弹窗询问）。 |
+| `strict` | 优先遵循显式规则。若无规则命中，无需审批的工具和已知安全的只读 Bash 命令自动放行，其余调用需要审批。 |
+| `auto`（自 v0.4.10 起默认） | 优先遵循显式规则。未命中规则的调用自动放行，Bash 检测到强制删除或强制 Git 推送时则请求审批。 |
 | `yolo` | 所有工具调用均自动批准 —— 无弹窗询问，不计算规则（包括 `deny` 拒绝规则）。 |
 
-没有匹配的规则时，如果 Bash 命令含有 `rm -f` 或 `rm -rf` 等显式强制删除参数，Auto 会先请求批准。此检查也适用于 `sudo rm` 和由 Shell 变量指定目标的命令。
+Auto 的内置危险命令识别范围有限。没有匹配规则时，遇到强制 `rm`（`rm -f`、`rm -fr`、`rm --force`）或强制 `git push`（`--force`、`--force-with-lease`、`-f` 或以 `+` 开头的 refspec）会请求审批，包括经 `sudo` 执行的命令。文件修改、普通 `rm` 与常规 Git 推送可以直接执行。如果需要更多审批，请使用 Strict 或显式的 `ask`、`deny` 规则。
 
 在 `~/.ante/settings.json` 中配置默认模式：
 
 ```json title="~/.ante/settings.json"
 {
-  "permission_mode": "auto",
+  "permission_mode": "strict",
   "permissions": {
     "allow": ["Bash(npm run *)"],
     "ask": ["Write"],
@@ -33,7 +33,7 @@ Ante 拥有完善的权限系统，用于控制工具调用是自动批准、需
 
 ```bash
 ante --yolo "run cargo clippy and fix all warnings"
-ante --permission-mode auto "update docs and run tests"
+ante --permission-mode strict "update docs and run tests"
 ```
 
 在 TUI 中，按 **Shift+Tab** 可实时循环切换模式：`strict` → `auto` → `yolo` → `strict`。变动立即生效，适用于当前正在运行轮次中的后续工具调用。切换到 `strict` 或 `auto` 还会自动将其保存为 `~/.ante/settings.json` 的全局默认值；切换到 `yolo` 仅对当前会话生效，确保未来的新会话不会在无保护状态下静默启动。若确实想将 `yolo` 设为默认模式，请在 `/config` 或 `settings.json` 中设置。
@@ -68,9 +68,17 @@ ante --permission-mode auto "update docs and run tests"
 最终结果:  Ask (弹窗提示用户确认)
 ```
 
-若无规则命中，则由当前模式决定回退行为：`strict` 模式除了已知安全的只读 Bash 命令外均需询问；`auto` 模式除了危险 Bash 命令外均自动允许；`yolo` 模式一律立即放行。
+若无规则命中，无需审批的工具直接执行。对于声明需要审批的工具，`strict` 模式除已知安全的只读 Bash 命令外均需审批，`auto` 模式仅在危险命令识别器命中时请求审批。`yolo` 模式完全跳过规则检查。
+
+### Bash 脚本 {#bash-scripts}
+
+Ante 逐条判断脚本中的命令，包括管道、`&&`、`||`、`;` 和换行分隔的命令。通常，最严格的判定适用于整个调用，只要有一条命令被拒绝，整个调用就会被阻止；只要有一条需要审批，就会对整个脚本弹出审批提示。引号内的文本和 heredoc 正文不会被拆成独立命令。
+
+例如，设置 `"deny": ["Bash(cat *)"]` 后，即使使用 Auto，`pwd; cat secret.txt` 也会被拒绝。在 Strict 中，`"allow": ["Bash(cargo test *)"]` 也允许 `cargo test foo 2>&1 | tail -5`，因为测试命令被明确放行，而 `tail` 属于已知安全的只读命令。能匹配整个脚本的规则（包括精确的会话授权）可以直接决定整次调用，但任何单条命令命中 deny 规则时仍会被拒绝。
 
 ### 默认规则 {#default-rules}
+
+下表列出应用权限模式与用户规则前的工具默认判定。在 Strict 中，Ask 项需要审批（已知安全的只读 Bash 命令除外）。在 Auto 中，除非命中权限规则或 Bash 危险命令识别器，否则这些工具会直接执行。
 
 | 工具 | 默认判定 |
 |---|---|
@@ -102,7 +110,7 @@ ante --permission-mode auto "update docs and run tests"
 - **Yes, allow … for this session** — 为本次会话的后续调用添加临时授权。该授权高于 `ask`/`allow` 和工具默认值，但低于 `deny` 规则，且在会话结束时自动销毁。
 - **Yes, always allow … (save to settings)** — 将匹配器追加写入 `~/.ante/settings.json` 的 `permissions.allow` 中，以便应用于未来所有会话。
 
-授权具备智能作用域范围而非无边界放行。单个经批准的 Bash 命令会自动泛化为**双 Token 前缀**，以便同类调用不再重复提示 —— 例如批准 `cargo test -p foo` 会授予 `Bash(cargo test *)`。被风险分类器标记的命令（如 `rm -rf build`）、第二个 Token 为参数标识的命令（如 `ls -la`）以及多阶段复合命令（如 `git add -A && git commit -m wip`）会保持**精确命令**作用域而不做拓宽。`Agent`、`Read`、`Edit` 和 `Write` 以其首要参数（子智能体类型或文件路径）为作用域，`Grep` 和 `Glob` 以搜索模式为作用域；无已知首要参数的工具按工具名授权。
+授权具备智能作用域范围而非无边界放行。单个经批准的 Bash 命令会自动泛化为**双 Token 前缀**，以便同类调用不再重复提示 —— 例如批准 `cargo test -p foo` 会授予 `Bash(cargo test *)`。使用 `rm` 或 `git push` 的命令、第二个 Token 为参数标识的命令（如 `ls -la`）以及多阶段复合命令（如 `git add -A && git commit -m wip`）会保持**精确命令**作用域而不做拓宽。`Agent`、`Read`、`Edit` 和 `Write` 以其首要参数（子智能体类型或文件路径）为作用域，`Grep` 和 `Glob` 以搜索模式为作用域；无已知首要参数的工具按工具名授权。
 
 授权具备包含关系感知（subsumption-aware）：已被更宽泛授权覆盖的较窄授权会被自动丢弃，批准更宽泛授权会自动吸收冗余的较窄规则 —— 因此重复批准 `cargo test …` 会合并为单条 `Bash(cargo test *)` 规则，而不会累积冗余。
 
@@ -162,7 +170,7 @@ Glob 模式 `safe-cmd:*` **不会**匹配 `safe-cmd --flag`。请使用 `safe-cm
 :::
 
 :::warning
-单命令通配符**不能**直接为多阶段复合命令担保。`Bash(npm run *)` 可以匹配 `npm run build`，但**绝不能**匹配 `npm run build && rm -rf /` 或 `npm run build | sh` —— `&&` / `||` / `;` / 管道序列中的每一个阶段都必须独立满足规则，防止通过命令拼接将未经授权的阶段夹带执行。
+允许规则 `Bash(npm run *)` 会放行 `npm run build | sh` 中的 `npm run build` 阶段。`sh` 阶段则根据规则和当前权限模式单独判定。在 Strict 下需要审批，在 Auto 下可能直接执行。若希望某条命令即使与已放行命令组合也被阻止，请为其设置显式 deny 规则。
 :::
 
 Ante 会跳过格式错误的权限规则，并逐条提示 `Skipping invalid permission rule ...`。其他有效规则和设置会照常加载。若错误位于用户的 `settings.json`，请先修正规则，再保存模型选择、持久授权或 `ante mcp add` 等更改。项目设置中的无效规则也会触发提示，用户设置仍可保存。

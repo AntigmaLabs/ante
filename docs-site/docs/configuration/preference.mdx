@@ -85,7 +85,7 @@ An example `settings.json`:
 | `include_skills` | Skill names equipped on top of the session's base skill set — additive, like `--include-tools` for tools. Names match exactly; `--include-skills` replaces this list for one run |
 | `exclude_skills` | Skill names removed from every session's skill set. Wins over `include_skills`; names match exactly. `--exclude-skills` replaces this list for one run. See [Selecting individual skills](/extend/skills#selecting-individual-skills) |
 | `session_save` | Whether session transcripts and resumable snapshots are saved. On unless set to `false`; `--session-save` / `--no-session-save` override it for a run |
-| `permission_mode` | Default permission mode (`strict`, `auto`, or `yolo`). `strict` and `auto` are written automatically when you cycle modes with **Shift+Tab** in the TUI; `yolo` remains session-only. Unrecognized values are ignored rather than failing the whole file |
+| `permission_mode` | Default permission mode (`strict`, `auto`, or `yolo`). An omitted setting uses `auto` (since v0.4.10). `strict` and `auto` are saved when cycling modes with **Shift+Tab** in the TUI. Cycling to `yolo` is session-only. Unrecognized values fall back to `strict` without discarding the remaining settings |
 | `permissions` | Persistent tool permission rules, grouped by `allow`, `ask`, and `deny` matchers (see [Permissions](/configuration/permission)) |
 | `has_completed_onboarding` | Whether the onboarding flow has been completed |
 | `ambient_prompt_suggestion` | Whether the TUI shows a [next-prompt suggestion](/reference/tui-reference#next-prompt-suggestion) as ghost text after a turn. On unless set to `false` |
@@ -93,7 +93,7 @@ An example `settings.json`:
 | `tips` | Whether the TUI shows a [tip line](/reference/tui-reference#spinner-tips) under the spinner while the agent works. On unless set to `false` |
 | `group_tool_activity` | Collapse contiguous quiet tool calls into a single activity summary in the chat. On unless set to `false`; full per-call details remain in the **Ctrl+O** transcript. Changes apply to new tool activity only |
 | `expand_pasted_text` | Show large text pastes inline in the composer instead of collapsing them into placeholders. Off by default. Changes in `/config` apply immediately to new text pastes. Image pastes are unaffected. |
-| `prompt_level` | Detail in built-in tool descriptions for new sessions. Use `full` (default), `short`, or `min`. Set it in **Prompt level** in `/config` or override it for a launch with `--prompt-level`. If you used `"short_prompt": true`, replace it with `"prompt_level": "short"` |
+| `prompt_level` | Detail in built-in tool descriptions for new sessions. Use `full` (default) or `short`. Set it in **Prompt level** in `/config` or override it for a launch with `--prompt-level`. Since v0.4.10, saved `min` values are read as `short`. If you used `"short_prompt": true`, replace it with `"prompt_level": "short"` |
 | `max_concurrent_subagents` | Cap on how many subagents a session runs at once. When the model spawns more `Agent` calls than this in one message, the extra calls wait for a slot (the TUI shows `waiting for a subagent slot`) instead of starting immediately, and the `Agent` tool description tells the model about the cap. Unset, `null`, or `0` means no cap. Set it to `1` for a local model that serves one request at a time, so queued subagents don't sit in the server's queue until [`stream_idle_timeout_secs`](/reference/catalog-reference#provider-fields) fires. Settings-only, applied when starting or resuming a session; see [Concurrency limit](/extend/subagents#concurrency-limit) |
 | `auto_compact` | [Compact older context](/reference/protocol-reference#compaction-events) as the conversation nears the model’s context limit. On by default. Turning it off in `/config` takes effect immediately. Manual `/compact` and overflow recovery still work. |
 | `channel` | Release channel `ante update` and background updates track (`stable` or `nightly`). Defaults to `stable`; legacy `latest` values are treated as `stable`. See [Update & Channels](/start/update). |
@@ -211,7 +211,7 @@ The JSON input is a compatible subset of [Claude Code's statusline input](https:
 {
   "cwd": "/work/repo",
   "session_id": "ses_...",
-  "version": "0.4.9",
+  "version": "0.4.11",
   "model": { "id": "claude-sonnet-5-5", "display_name": "claude-sonnet-5-5" },
   "workspace": { "current_dir": "/work/repo", "project_dir": "/work/repo" },
   "thinking": { "enabled": true },

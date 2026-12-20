@@ -23,7 +23,7 @@ Linux RISC-V 构建（`linux-riscv64`）支持托管模型提供商。该二进�
 curl -fsSL https://ante.run/install.sh | bash
 ```
 
-默认情况下会安装至 `~/.ante/bin`，并配置 Shell 的 `PATH`。打开新终端后可运行 `ante`，或在当前终端中立即使用 `~/.ante/bin/ante`。运行 `ante --version` 可检查安装；本指南对应 **v0.4.9**。
+默认情况下会安装至 `~/.ante/bin`，并配置 Shell 的 `PATH`。打开新终端后可运行 `ante`，或在当前终端中立即使用 `~/.ante/bin/ante`。运行 `ante --version` 可检查安装；本指南对应 **v0.4.11**。
 
 安装脚本会显示发布版本、平台和下载大小，并确认 SHA256 校验结果。若想安装到其他目录，可传入 `--dir PATH` 或设置 `ANTE_INSTALL_DIR` 环境变量：
 
@@ -82,6 +82,8 @@ ante
 
 按 `Enter` 后，您可以看到 Ante 读取了哪些文件。然后在同一会话中追问：“怎样只运行这个测试？” 要指定文件，可输入 `@` 并从列表中选择。
 
+默认[权限模式](/configuration/permission)为 Auto。文件修改和大多数 Shell 命令无需审批即可执行。若想审批文件修改和只读默认规则之外的命令，请按 `Shift+Tab` 切换至 Strict。
+
 ## 下一步 {#whats-next}
 
 <CardGroup cols={2}>
@@ -92,7 +94,7 @@ ante
     熟练掌握交互式终端界面的全部操作。
   </Card>
   <Card title="授权与审批" icon="shield-halved" href="/usage/approvals">
-    审查工具调用，或用 YOLO 模式跳过确认。
+    选择何时审批命令与文件修改，并配置权限规则。
   </Card>
   <Card title="无头模式" icon="code" href="/usage/headless">
     用 `ante -p` 执行单次任务，支持管道输入。

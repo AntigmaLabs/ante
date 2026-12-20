@@ -71,7 +71,7 @@ NO_COLOR=1 ante serve --sock > serve-transcript.log
 2. 发送 `StartSession` 操作，使用所选模型和提供商初始化会话
 3. 发送 `UserInput` 操作提交提示词
 4. 在同一连接上接收流式事件 —— 思考增量、消息增量、工具调用、审批请求
-5. 对 `TurnPause` 中的 `Approval` 使用 `ApprovalResponse`，对 `Question` 使用 `QuestionResponse`；无法提供交互界面的客户端应在启动会话时设置 `unattended: true`
+5. 对 `TurnPause` 中的 `Approval` 使用 `ApprovalResponse`，对 `Question` 使用 `QuestionResponse`；无交互界面的客户端应以 `unattended: true` 启动会话。在终端中呈现 Markdown 回复的客户端可在 `StartSession` 和 `ResumeSession` 中设置 `terminal: true`
 6. 发送 `Shutdown`（或断开连接）以优雅关闭连接。stdio 模式下这也会结束单连接进程；Unix 套接字与 WebSocket 宿主则继续服务其他客户端，直到收到信号
 
 完整消息目录与报文格式请参阅[通信协议参考手册](/reference/protocol-reference)。
@@ -141,7 +141,7 @@ send({ StartSession: {
 | **输出形式** | 格式化文本（minimal/human/json） | 原始协议事件流（JSONL） |
 | **传输层** | 无 | Stdio（默认）、Unix 套接字 (`--sock`) 或 WebSocket (`--ws`) |
 | **会话管理** | 隐式创建 —— 单次调用对应单会话 | 显式声明 —— 客户端发送 `StartSession` |
-| **工具审批** | 默认为 yolo；显式 strict/auto 会拒绝原本需要提示的调用 | 客户端必须响应 `TurnPause`，或将会话声明为 `unattended` 以自动拒绝 |
+| **工具审批** | 默认为 yolo；显式 strict/auto 会拒绝原本需要提示的调用 | 未配置时默认使用 auto。客户端必须响应审批类 `TurnPause`，或将会话声明为 `unattended` 以拒绝需要审批的调用 |
 
 ## 命令行参数参考 {#cli-reference}
 

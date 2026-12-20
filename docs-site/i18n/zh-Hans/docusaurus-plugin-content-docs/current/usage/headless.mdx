@@ -59,7 +59,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `--system-prompt <PROMPT>` | 完全替换默认的系统提示词（与 `--system-prompt-file` 互斥） |
 | `--system-prompt-file <PATH>` | 从 UTF-8 文本文件中读取系统提示词替换内容（与 `--system-prompt` 互斥） |
 | `--append-system-prompt <TEXT>` | 向系统提示词末尾追加额外内容 |
-| `--prompt-level <LEVEL>` | 为全新会话选择内置工具描述级别 `full`、`short` 或 `min`。`--short-prompt` 和 `--min-prompt` 是简写 |
+| `--prompt-level <LEVEL>` | 为全新会话选择内置工具描述级别 `full` 或 `short`。`--short-prompt` 是 `--prompt-level short` 的简写 |
 | `--skills` / `--no-skills` | 加载或跳过技能发现（覆盖 `skills` 配置）；使用 `--no-skills` 时不会加载或声明任何技能 |
 | `--include-skills <SKILLS>` | 为本次运行添加精确匹配的技能名称，并替换 `include_skills` 设置。可传入逗号分隔值或重复使用参数 |
 | `--exclude-skills <SKILLS>` | 从本次运行移除精确匹配的技能名称，并替换 `exclude_skills` 设置。可传入逗号分隔值或重复使用参数；排除优先 |

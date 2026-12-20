@@ -105,6 +105,7 @@ Initialize a new session, replacing any session already running. A field supplie
       "exclude_skills": null,
       "save_session": null,
       "unattended": null,
+      "terminal": null,
       "max_steps_per_turn": null,
       "title": null,
       "rollover": null
@@ -121,7 +122,7 @@ Initialize a new session, replacing any session already running. A field supplie
 | `model` | `string?` | Model name (e.g. `"claude-sonnet-5-5"`); `null` uses the host default |
 | `provider` | `string?` | Provider name (e.g. `"anthropic"`, `"openai"`, `"gemini"`, `"xai"`, `"openrouter"`, `"offline"`); `null` uses the host default |
 | `credential` | `string?` | Pin a [credential reference](/reference/catalog-reference#credentials) from the first request. An invalid, unavailable, or disallowed explicit reference refuses the start. Omitted or `null` uses the usable saved `providers.<id>.credential`, else configured precedence. `"auto"` bypasses the saved choice and uses configured precedence |
-| `permission_mode` | `PermissionMode?` | Tool approval mode: `"strict"`, `"auto"`, or `"yolo"`; `null` uses the host default |
+| `permission_mode` | `PermissionMode?` | Tool approval mode (`"strict"`, `"auto"`, or `"yolo"`). `null` uses the host’s settings, with `"auto"` the built-in default since v0.4.10 |
 | `system_prompt` | `string?` | Override the default system prompt entirely |
 | `append_system_prompt` | `string?` | Append content to the default system prompt |
 | `tools` | `string[]?` | Exactly these tools, replacing the default tool set as the base. Also gates dynamically registered (MCP) tools |
@@ -130,12 +131,13 @@ Initialize a new session, replacing any session already running. A field supplie
 | `cwd` | `string?` | Working directory. Defaults to daemon's process directory |
 | `effort` | `Effort?` | [Effort](/usage/models-and-thinking#effort) override: `"min"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`, or `"max"`. `null` resolves from the catalog |
 | `enable_auto_memory` | `bool?` | Whether the agent records and recalls [auto-memory](/extend/memory). `null` leaves the daemon default (on for interactive sessions) |
-| `prompt_level` | `PromptLevel?` | Built-in tool descriptions use `"full"`, `"short"`, or `"min"`. Omitted or `null` uses the host default. Available since v0.4.7, replacing `short_prompt` |
+| `prompt_level` | `PromptLevel?` | Built-in tool descriptions use `"full"` or `"short"`. Omitted or `null` uses the host default. Since v0.4.10, legacy `"min"` is accepted as `"short"` |
 | `no_skills` | `bool?` | When `true`, skip all skill discovery so no skills are advertised or invocable. `null` leaves the session default |
 | `include_skills` | `string[]?` | Exact skill names added to the session's base set. A supplied list replaces the host's `include_skills` setting and does not enable discovery when `no_skills` is true |
 | `exclude_skills` | `string[]?` | Exact skill names removed from the session. A supplied list replaces the host's `exclude_skills` setting and wins over `include_skills` |
 | `save_session` | `bool?` | Whether to write a transcript and resumable snapshot. `null` leaves the host's session-saving default |
 | `unattended` | `bool?` | Declare that no client can answer approval prompts. When `true`, a call that would require approval is denied instead of pausing. Omitted or `null` means `false` |
+| `terminal` | `bool?` | Set `true` if the client renders Markdown replies in a terminal. Ante tells the model about that display in its environment context. Omitted or `null` means `false`. Available since v0.4.10 |
 | `max_steps_per_turn` | `number?` | Nonnegative integer cap on model calls per turn. A turn that needs another model call after reaching the cap ends with status `Error`. Omitted or `null` uses 1,000. A subagent uses the lower of its parent’s cap and 500. Available since v0.4.4 |
 | `title` | `string?` | A display name for the session, shown in place of the first message in resume pickers. Trimmed; empty after trimming means no title. `null` starts the session untitled |
 | `rollover` | `Rollover?` | Continue the current session in a new one from a handoff. The object accepts optional `instructions: string`; omitted or `null` means an ordinary start. See [Rollover](#rollover) |
@@ -195,18 +197,19 @@ A `provider` change continues the conversation on the named catalog provider, ke
 
 Resume a previously persisted session by its ID. The daemon restores the saved dialog and pinned model, provider, and effort, resolves anything the snapshot did not pin from the host's current defaults, re-discovers extensions, and replays the conversation remaining after any rewinds so the client can rebuild its view.
 
-Saved system prompts and prompt level are restored, including replacements, appended instructions, and `prompt_level`. Current launch prompt flags apply only to fresh sessions. The environment is supplied in context before the conversation, refreshed at each turn's start. When auto-memory is enabled and the saved prompts contain Ante's memory instructions, resume also reloads the project's current `MEMORY.md` index into that context.
+Saved system prompts and prompt level are restored, including replacements, appended instructions, and `prompt_level`. Current launch prompt flags apply only to fresh sessions. The environment is supplied before the conversation and refreshed at each turn’s start. Since v0.4.10, the `terminal` and `unattended` cues are part of this environment and must be supplied again on resume. Sessions saved before that release may retain the old cues in their system prompts. When auto-memory is enabled and the saved prompts contain Ante's memory instructions, resume also reloads the project's current `MEMORY.md` index into that context.
 
 The optional `permission_mode` overrides the host's current settings for this resume. Omitted or `null` uses current settings. The TUI sends its current mode when switching or rewinding a session. Older snapshots still load, but their saved permission mode is ignored and omitted on the next save.
 
 ```json
-{ "op": { "ResumeSession": { "session_id": "ses_01ARZ...", "unattended": false } }, "id": "op_..." }
+{ "op": { "ResumeSession": { "session_id": "ses_01ARZ...", "unattended": false, "terminal": true } }, "id": "op_..." }
 ```
 
 | Field | Type | Description |
 |---|---|---|
 | `session_id` | `Id` | The session identifier to resume |
 | `unattended` | `bool` | Whether no client can answer approval prompts for this resumed incarnation. Defaults to `false` when absent; when `true`, would-be prompts are denied at admission |
+| `terminal` | `bool` | Whether the resumed session displays Markdown replies in a terminal. Defaults to `false` when absent. Available since v0.4.10 |
 | `permission_mode` | `PermissionMode?` | Mode for this resume: `"strict"`, `"auto"`, or `"yolo"`. Omitted or `null` uses current settings. Available since v0.3.5 |
 | `tools` | `string[]?` | Base tool set for this resume, replacing the default set and also gating MCP tools. Omitted or `null` uses current settings. Available since v0.3.1 |
 | `include_tools` | `string[]?` | Tools added to the base set for this resume. Omitted or `null` uses the host’s current `include_tools` setting. Available since v0.3.1 |

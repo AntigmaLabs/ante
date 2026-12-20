@@ -6,11 +6,11 @@ description: "了解 Ante 的审批授权流程，掌握接受、拒绝、反馈
 
 # 命令审查与工具授权
 
-Ante 绝不会在未经您明确授权的情况下执行潜在危险的操作。当智能体尝试执行可能修改系统的工具（如运行 Shell 命令或写入文件）时，终端中会显示交互式审批提示。
+你可以通过 Ante 的权限模式和规则选择哪些操作需要审批。自 v0.4.10 起，交互式会话默认使用 Auto，文件修改和大多数 Shell 命令无需审批即可执行。若希望在执行前审批文件修改及非只读命令，请使用 `ante --permission-mode strict` 启动，或按 `Shift+Tab` 切换至 Strict。
 
 ## 审批流程 {#the-approval-flow}
 
-每次工具调用都会清晰展示智能体希望执行的操作。使用方向键选择响应并按 Enter 确认，或直接按下对应编号：
+工具调用需要审批时，Ante 会展示智能体希望执行的操作。使用方向键选择响应并按 Enter 确认，或直接按下对应编号：
 
 <img src="/assets/cookbook/approval.gif" alt="审查与批准工具调用" className="cookbook-demo" />
 
@@ -30,11 +30,12 @@ Ante 绝不会在未经您明确授权的情况下执行潜在危险的操作。
 
 按 `Tab` 键可展开 Diff 视图，逐行审查代码变动后再决定是否确认。
 
-## Auto 自动模式与 Yolo 极速模式 {#auto-and-yolo-modes}
+## 权限模式 {#auto-and-yolo-modes}
 
 在 TUI 界面中随时按 `Shift+Tab` 可循环切换权限模式：`strict`（严格） → `auto`（自动） → `yolo`（极速）。该修改即时生效，适用于当前正在运行的 Turn。
 
-- **Auto** 优先遵循配置的权限规则，未命中规则的工具调用会自动允许；但被 Ante 判定为危险的 Bash 命令依然会弹出人工审批。
+- **Strict** 遵循权限规则，并对文件编辑、写入和已知安全的只读范围之外的 Shell 命令请求审批。
+- **Auto** 遵循权限规则，未命中规则的调用自动放行，但 Bash 检测到强制 `rm` 或强制 `git push` 时会请求审批。
 - **Yolo** 完全跳过当前会话的所有审批提示与权限规则检查。也可以通过命令行 `ante --yolo` 直接以此模式启动。
 
 <img src="/assets/cookbook/automode.gif" alt="在 Ante 中切换权限模式并使用 Auto 模式" className="cookbook-demo" />

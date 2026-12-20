@@ -6,11 +6,11 @@ description: "Understand Ante's approval flow and how to accept, reject, or prev
 
 # Reviewing & Approving Commands
 
-Ante never runs destructive commands without your explicit approval. When the agent wants to execute a tool that could modify your system (like running a shell command or writing a file), you'll see an approval prompt.
+You choose which actions require approval through Ante’s permission mode and rules. Auto is the default for interactive sessions since v0.4.10, allowing file edits and most shell commands without a prompt. To review edits and non-read-only commands before execution, start with `ante --permission-mode strict` or cycle to Strict with `Shift+Tab`.
 
 ## The approval flow
 
-Each tool call shows what the agent wants to do. Use the arrow keys to pick your response and press Enter, or hit the matching number directly:
+When a tool call requires approval, Ante shows what the agent wants to do. Use the arrow keys to pick your response and press Enter, or hit the matching number directly:
 
 <img src="/assets/cookbook/approval.gif" alt="Reviewing and approving a tool call" className="cookbook-demo" />
 
@@ -28,13 +28,14 @@ Each tool call shows what the agent wants to do. Use the arrow keys to pick your
 - **No** — reject the tool call; the agent will adjust its approach
 - **No, and tell Ante what to do differently** — reject and send the agent a reason (see below)
 
-Press `Tab` to open a diff view and inspect exact line-by-line changes before committing.
+Press `Tab` to open a diff view and inspect exact line-by-line changes before approving the tool call.
 
-## Auto and Yolo modes
+## Permission modes {#auto-and-yolo-modes}
 
 Press `Shift+Tab` to cycle the permission mode at any time: `strict` → `auto` → `yolo`. The change takes effect immediately, including for a turn that is already running.
 
-- **Auto** honors your permission rules, then allows unmatched tool calls automatically. Bash commands that Ante classifies as dangerous still ask for approval.
+- **Strict** honors your rules and asks about edits, writes, and shell commands outside its known-safe read-only defaults.
+- **Auto** honors your rules, then allows unmatched calls automatically except when Bash detects a forced `rm` or forced `git push`.
 - **Yolo** skips approval prompts and permission rules for the current session. You can also start directly in this mode with `ante --yolo`.
 
 <img src="/assets/cookbook/automode.gif" alt="Switching Ante permission modes and running in Auto mode" className="cookbook-demo" />

@@ -43,7 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`unattended: true` denies calls that would need approval, which suits a program with no UI. An interactive client instead answers `TurnPause` events with `ApprovalResponse` or `QuestionResponse`.
+`unattended: true` denies calls that would need approval, which suits a program with no UI. An interactive client answers `TurnPause` events with `ApprovalResponse` or `QuestionResponse`. The host’s built-in permission mode is Auto. Set `terminal: Some(true)` in `SessionRequest` and `terminal: true` in `Op::ResumeSession` if your client presents Markdown replies in a terminal (available since v0.4.10).
 
 `Client::send` returns the `Id` stamped on the op. Every event that answers it carries that `Id` as its `parent`. `client.close()` sends `Shutdown` and waits for the host to say goodbye.
 

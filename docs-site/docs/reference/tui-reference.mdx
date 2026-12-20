@@ -37,7 +37,7 @@ The glyph pulses while reasoning is still arriving. Once the segment ends, the m
 
 ### Tool approval
 
-When the agent wants to execute a tool that requires approval (like `Bash` or `Write`), you'll see an approval prompt. Pick an option with the number keys or arrow keys + Enter:
+When the current [permission mode and rules](/configuration/permission) require approval for a tool call, Ante shows an approval prompt. Pick an option with the number keys or arrow keys + Enter:
 
 - **Yes** — allow this one call
 - **Yes, allow … for this session** — grant it for the rest of the run ([scoped](/configuration/permission#session-grants), not blanket)

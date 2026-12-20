@@ -45,7 +45,7 @@ ante
 3. **检查结果。** 当前轮次结束后，运行 `/diff` 查看工作区修改，包括未跟踪文件。需要调整时，继续告诉 Ante。
 4. **验证目标。** 请 Ante 运行相关检查，并在结束前解释失败原因。
 
-权限选项与会话授权请参阅[审批指南](/usage/approvals)。
+默认权限模式为 Auto，因此许多文件修改和命令无需审批。若希望在执行前进行更多审查，可按 `Shift+Tab` 切换至 Strict，或使用 `ante --permission-mode strict` 启动。权限选项与会话授权请参阅[审批指南](/usage/approvals)。
 
 ### 回答澄清问题 {#answer-a-clarifying-question}
 
@@ -214,7 +214,7 @@ codex fork --last
 
 Ante 会持续检查进展是否满足条件。使用 `/goal` 查看状态，使用 `/goal clear` 结束循环。完成与中断规则请参阅[目标会话](/usage/goal-sessions)。
 
-运行 `/context` 查看上下文占用情况。要在上下文窗口填满前总结较早的工作，可输入 `/compact 重点保留尚未解决的测试失败`。
+运行 `/context` 查看上下文占用情况以及自动压缩的预留空间。从 v0.4.11 起，大多数约 100 万 Token 上下文的内置模型会在 60 万 Token 时开始压缩（Gemini 4 仍为 50 万）。目录覆盖方式请参阅 [`compact_at`](/reference/catalog-reference#model-fields)。要在上下文窗口填满前总结较早的工作，可输入 `/compact 重点保留尚未解决的测试失败`。
 
 如果自动压缩时提示未能生成摘要，Ante 已经从模型的上下文中移除了较早的消息。打开[会话记录](#transcript-view)，把模型仍需遵守的决定或限制再告诉它。
 
