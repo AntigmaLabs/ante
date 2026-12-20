@@ -154,6 +154,18 @@ SEM_REPO="$(git rev-parse --show-toplevel)" ante --profile sem-code
 
 Run from the Git checkout you want to inspect (or set `env.SEM_REPO` in your local copy if your launcher doesn't inherit shell env). Keep the `enabled_tools` allowlist and use trusted checkouts — the full Sem server includes tools that can run commands, and `SEM_REPO` is not a sandbox. To keep your own settings, merge the `mcp_servers.sem` block into `~/.ante/settings.json`.
 
+### [health-vietnam](./health-vietnam/)
+
+Connects [Health Vietnam](https://github.com/healthvietnam/healthvietnam.com), a zero-auth, read-only Streamable HTTP MCP server (`https://healthvietnam.com/mcp`) exposing 12 medical reference and clinical calculator tools (covering 41 validated formulas including WHO Asia-Pacific BMI/TDEE, CKD-EPI 2021 eGFR, FIB-4, and ADAG HbA1c) across 8 active web languages (`vi`, `en`, `zh`, `lo`, `km`, `my`, `th`, `id`), with a short system prompt keeping outputs non-diagnostic and free of PHI/PII.
+
+```sh
+cp health-vietnam/health-vietnam.settings.json ~/.ante/
+npx skills add healthvietnam/healthvietnam.com   # optional 5 clinical/nutrition SKILL.md skills
+ante --profile health-vietnam
+```
+
+To keep your own model and settings instead of switching profiles, merge the `mcp_servers.health-vietnam` entry into `~/.ante/settings.json`.
+
 ## Skills
 
 [Agent Skills](https://agentskills.io) folders, each with a `SKILL.md`. Copy a folder into `~/.ante/skills/` for all projects, or `.ante/skills/` for one project. See the [skills docs](https://docs.antigma.ai/extend/skills).

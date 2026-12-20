@@ -1,0 +1,11 @@
+{
+  "mcp_servers": {
+    "health-vietnam": {
+      "url": "https://healthvietnam.com/mcp",
+      "headers": {
+        "User-Agent": "ante-health-vietnam-profile/1.0"
+      }
+    }
+  },
+  "append_system_prompt": "Health Vietnam reference mode: use the read-only Health Vietnam MCP tools for evidence-based medical guides across 8 languages, ICD-10/ATC hub lookups, and deterministic clinical/nutrition calculators (WHO Asia-Pacific BMI/TDEE, CKD-EPI 2021 eGFR, FIB-4, ADAG HbA1c, lipids, HOMA-IR). Cite canonical healthvietnam.com URLs returned by the tools, frame all responses as informational and non-diagnostic, and never send personally identifiable health information (PHI/PII) to the remote MCP endpoint."
+}
