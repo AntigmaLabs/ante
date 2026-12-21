@@ -7,7 +7,8 @@ This workflow runs Harbor tests against the Ante agent using configurable parame
 With default parameters, the workflow executes:
 
 ```bash
-uv run harbor run \
+PYTHONPATH="$PWD/ante-harbor" uv run --no-project --python 3.12 --with "harbor==0.30.0" harbor run \
+  --atif-version 1 --atif-version 2 --atif-allow-major-conversion \
   --agent ante_agent:AnteAgent \
   --model "gemini-3-pro-preview" \
   --ak provider=gemini \
@@ -16,13 +17,16 @@ uv run harbor run \
   --ae 'MODEL_BASE_URL=${MODEL_BASE_URL}' \
   --ae 'ANTE_ENV=${ANTE_ENV}' \
   --dataset terminal-bench@2.0 \
-  --n-attempts 5
+  --n-samples 5
 ```
 
 This directory contains the Ante agent adapter (`ante_agent.py` and
 `ante_events.py`), which the workflow puts on `PYTHONPATH` for the harbor
 run. Ante itself is installed inside each sandbox from the published
 install.sh (`https://download.ante.run/install.sh`) using `install_args`.
+
+Harbor converts each Ante trajectory to ATIF 2.0 in `agent/trajectory.atif.jsonl`.
+It keeps `agent/trajectory.json` for the Harbor viewer.
 
 ## Workflow Parameters
 
@@ -34,12 +38,12 @@ install.sh (`https://download.ante.run/install.sh`) using `install_args`.
 
 ### `harbor_args`
 - **Description**: Arguments to pass to harbor
-- **Default**: `--dataset terminal-bench@2.0 --n-attempts 5`
+- **Default**: `--dataset terminal-bench@2.0 --n-samples 5`
 - **Required**: Yes
 - **Usage**: Custom Harbor CLI arguments. Common options include:
   - `--dataset <dataset>`: Specify the test dataset (e.g., `terminal-bench@2.0`)
-  - `--n-attempts <number>`: Number of attempts per task
-  - `--max-concurrent <number>`: Maximum concurrent tasks
+  - `--n-samples <number>`: Number of samples per task
+  - `--n-concurrent <number>`: Maximum concurrent trials
 
 ### `model_name`
 - **Description**: Model name to use
@@ -107,13 +111,13 @@ install.sh (`https://download.ante.run/install.sh`) using `install_args`.
 ### Basic test with defaults
 ```
 install_args: stable
-harbor_args: --dataset terminal-bench@2.0 --n-attempts 5
+harbor_args: --dataset terminal-bench@2.0 --n-samples 5
 model_name: gemini-3-pro-preview
 ```
 
 ### Multiple runs for long tests
 ```
 run_count: 5
-harbor_args: --dataset terminal-bench@2.0 --n-attempts 5
+harbor_args: --dataset terminal-bench@2.0 --n-samples 5
 ```
 This creates 5 separate jobs, each configured with a 120-hour timeout. Note: On GitHub-hosted runners, each job is limited to 6 hours regardless of the configured timeout. Self-hosted runners can use the full 120-hour timeout. Jobs run sequentially.
