@@ -538,32 +538,15 @@ def _metrics_from_usage(usage: dict[str, Any] | None) -> Metrics | None:
     return Metrics(**metrics) if metrics else None
 
 
-def _usage_totals(events: Iterable[dict[str, Any]]) -> Any | None:
-    totals = accumulate_usage_from_events(events)
-    if totals is None:
-        return None
-
-    cache_creation = totals["n_cache_creation_tokens"]
-
-    return FinalMetrics(
-        total_prompt_tokens=totals["n_input_tokens"],
-        total_completion_tokens=totals["n_output_tokens"],
-        total_cached_tokens=totals["n_cache_tokens"],
-        extra={"total_cache_creation_tokens": cache_creation}
-        if cache_creation is not None
-        else None,
-    )
-
-
 def trajectory_from_events(
     events: Iterable[dict[str, Any]],
     *,
+    totals: dict[str, int | None],
     agent_name: str,
     agent_version: str,
     model_name: str | None,
 ) -> Trajectory | None:
     """One agent step per response; tools may arrive after the usage event."""
-    events = list(events)
     steps: list[Step] = []
     current = previous = None
     session_id = None
@@ -668,11 +651,17 @@ def trajectory_from_events(
         if ordered:
             step.observation = Observation(results=ordered)
 
-    metrics = _usage_totals(events)
-    if metrics:
-        metrics.total_steps = len(steps)
+    metrics = None
+    if totals:
+        writes = totals[CACHE_CREATION_METADATA_KEY]
+        metrics = FinalMetrics(
+            total_steps=len(steps),
+            total_prompt_tokens=totals["n_input_tokens"],
+            total_completion_tokens=totals["n_output_tokens"],
+            total_cached_tokens=totals["n_cache_tokens"],
+            extra={"total_cache_creation_tokens": writes} if writes is not None else None,
+        )
     return Trajectory(
-        schema_version="ATIF-v1.7",
         session_id=session_id,
         agent=Agent(
             name=agent_name, version=agent_version, model_name=model_name, extra=extra

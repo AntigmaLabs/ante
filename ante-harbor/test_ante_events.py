@@ -27,7 +27,8 @@ def fixture(name):
 
 def trajectory(stream):
     return events.trajectory_from_events(
-        stream,
+        iter(stream),
+        totals=events.accumulate_usage_from_events(stream) or {},
         agent_name="ante",
         agent_version="1.2.3",
         model_name="fallback",
@@ -221,8 +222,8 @@ class TrajectoryTests(unittest.TestCase):
 
     def test_real_transcript_preserves_session_tools_and_per_step_usage(self):
         stream = fixture("ante-real-run-slice.jsonl")
-        data = trajectory(iter(stream)).to_json_dict()
-        self.assertEqual(data["schema_version"], "ATIF-v1.7")
+        data = trajectory(stream).to_json_dict()
+        self.assertEqual(data["schema_version"], "ATIF-v1.8")
         self.assertEqual(data["session_id"], "ses_01KVZXFSW6VPAHNFX50NFN07Q6")
         self.assertEqual(data["agent"]["name"], "ante")
         self.assertEqual(data["agent"]["version"], "1.2.3")

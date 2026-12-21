@@ -127,23 +127,25 @@ class AgentCleanupError(RuntimeError):
 
 def _populate_context_from_events(
     context: AgentContext, events: list[dict], pricing: dict | None
-) -> None:
-    """Keep per-request pricing and adapter metadata in Harbor's trial record."""
+) -> dict[str, int | None]:
+    """Record trial usage and return the same totals for the trajectory."""
     usage = accumulate_usage_from_events(events) or {}
     failure = final_turn_failure(events)
     fields = {
         EFFORT_METADATA_KEY: resolved_model_effort_from_events(events),
-        CACHE_CREATION_METADATA_KEY: usage.pop("n_cache_creation_tokens", None),
+        CACHE_CREATION_METADATA_KEY: usage.get(CACHE_CREATION_METADATA_KEY),
         STEPS_METADATA_KEY: total_steps_from_events(events),
         FAILURE_CLASS_METADATA_KEY: failure.failure_class if failure else None,
     }
     for field, value in usage.items():
-        setattr(context, field, value)
+        if field != CACHE_CREATION_METADATA_KEY:
+            setattr(context, field, value)
     if pricing and (cost := cost_usd_from_events(events, pricing)) is not None:
         context.cost_usd = cost
     metadata = {key: value for key, value in fields.items() if value is not None}
     if metadata:
         context.metadata = {**(context.metadata or {}), **metadata}
+    return usage
 
 
 def setup_log_command(command: str, *, append: bool = True) -> str:
@@ -409,10 +411,8 @@ class AnteAgent(BaseInstalledAgent):
 
     async def install(self, environment: BaseEnvironment) -> None:
         await self.ensure_system_dependencies(environment, ("python3",))
-        if self._version is not None:
-            result = await environment.exec(command=self.get_version_command())
-            if result.return_code == 0 and self.parse_version(result.stdout or "") == self._version:
-                return
+        if self.version() is not None and await self.is_requested_version_installed(environment):
+            return
 
         install_command = self.options.install_command or None
         if install_command is None and self.options.install_args is not None:
@@ -602,17 +602,21 @@ class AnteAgent(BaseInstalledAgent):
         # Successful stdout may be more complete than a partially written log.
         events = events_from_text(self._event_output or read_event_log_text(Path(self.logs_dir)) or "")
         self._event_output = None
-        _populate_context_from_events(context, events, self.options.pricing)
+        usage = _populate_context_from_events(context, events, self.options.pricing)
         if not self.options.enable_atif or not events:
             return
         try:
             trajectory = trajectory_from_events(
                 events,
+                totals=usage,
                 agent_name=self.name(),
                 agent_version=self.version() or "unknown",
                 model_name=self.model_name,
             )
             if trajectory:
+                # ATIF 2 requires an ID even if the log starts after SessionStart.
+                if not trajectory.session_id:
+                    trajectory.trajectory_id = str(uuid.uuid4())
                 (Path(self.logs_dir) / "trajectory.json").write_text(
                     format_trajectory_json(trajectory.to_json_dict()), encoding="utf-8"
                 )
