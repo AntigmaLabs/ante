@@ -37,7 +37,7 @@ cargo fmt --manifest-path ante-acp/Cargo.toml --check
 Harbor adapter:
 
 ```sh
-uv run --no-project --python 3.12 --with "harbor==0.27.0" \
+uv run --no-project --python 3.12 --with-requirements ante-harbor/requirements.txt \
   python -m unittest discover -s ante-harbor -p "test_*.py" -v
 ```
 

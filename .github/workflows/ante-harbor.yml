@@ -163,7 +163,8 @@ jobs:
             exit 1
           fi
 
-          CMD=(uv run --no-project --python 3.12 --with "harbor==0.30.0" harbor run
+          CMD=(uv run --no-project --python 3.12
+            --with-requirements "$GITHUB_WORKSPACE/ante-harbor/requirements.txt" harbor run
             --atif-version 1 --atif-version 2 --atif-allow-major-conversion
             --agent ante_agent:AnteAgent
             --model "$MODEL_NAME"
