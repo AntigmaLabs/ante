@@ -4,10 +4,12 @@ This workflow runs Harbor tests against the Ante agent using configurable parame
 
 ## Default Command
 
-With default parameters, the workflow executes:
+Run from the repository root to use the same [Harbor version](requirements.txt)
+and defaults as the workflow.
 
 ```bash
-PYTHONPATH="$PWD/ante-harbor" uv run --no-project --python 3.12 --with "harbor==0.30.0" harbor run \
+PYTHONPATH="$PWD/ante-harbor" uv run --no-project --python 3.12 \
+  --with-requirements ante-harbor/requirements.txt harbor run \
   --atif-version 1 --atif-version 2 --atif-allow-major-conversion \
   --agent ante_agent:AnteAgent \
   --model "gemini-3-pro-preview" \
@@ -26,7 +28,7 @@ run. Ante itself is installed inside each sandbox from the published
 install.sh (`https://download.ante.run/install.sh`) using `install_args`.
 
 Harbor converts each Ante trajectory to ATIF 2.0 in `agent/trajectory.atif.jsonl`.
-It keeps `agent/trajectory.json` for the Harbor viewer.
+The viewer reads `agent/trajectory.json` first and falls back to the ATIF 2.0 file if it is missing.
 
 ## Workflow Parameters
 
