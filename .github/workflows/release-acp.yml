@@ -78,7 +78,7 @@ jobs:
             crates
             ante-acp
 
-      - uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
         with:
           toolchain: stable
           target: ${{ matrix.target }}
