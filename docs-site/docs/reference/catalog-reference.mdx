@@ -415,7 +415,7 @@ Values are passed through verbatim, so any JSON shape works. On a built-in provi
 | `OpenAiResponse` | `model`, `input`, `tools`, `tool_choice`, `parallel_tool_calls`, `max_output_tokens`, `temperature`, `reasoning`, `stream`, `include`, `store` |
 | `Gemini` | `contents`, `systemInstruction`, `generationConfig`, `tools`, `toolConfig` |
 
-For Claude Sonnet 5.5 on Anthropic Messages, `tool_choice` cannot require a tool call or force a specific tool. Ante reports that error before sending the request.
+For Claude Sonnet 5.5, Sonnet 5.6, and Opus 5.6 on Anthropic Messages, `tool_choice` cannot require a tool call or force a specific tool. Ante reports that error before sending the request.
 
 A reserved key is dropped at catalog load and named in the startup notice; the rest of the provider still loads. To change one of these, use the [model fields](#model-fields) or the [environment overrides](#environment-overrides) instead:
 

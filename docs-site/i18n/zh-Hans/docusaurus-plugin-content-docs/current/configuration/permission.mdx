@@ -89,6 +89,7 @@ Ante 逐条判断脚本中的命令，包括管道、`&&`、`||`、`;` 和换行
 | `Glob` | Allow |
 | `Grep` | Allow |
 | `Agent` | Allow |
+| `StopAgent` | Allow |
 | `AskUser` | Allow |
 | `TodoWrite` | Allow |
 | `WebFetch` | Ask |
@@ -173,7 +174,7 @@ Glob 模式 `safe-cmd:*` **不会**匹配 `safe-cmd --flag`。请使用 `safe-cm
 允许规则 `Bash(npm run *)` 会放行 `npm run build | sh` 中的 `npm run build` 阶段。`sh` 阶段则根据规则和当前权限模式单独判定。在 Strict 下需要审批，在 Auto 下可能直接执行。若希望某条命令即使与已放行命令组合也被阻止，请为其设置显式 deny 规则。
 :::
 
-Ante 会跳过格式错误的权限规则，并逐条提示 `Skipping invalid permission rule ...`。其他有效规则和设置会照常加载。若错误位于用户的 `settings.json`，请先修正规则，再保存模型选择、持久授权或 `ante mcp add` 等更改。项目设置中的无效规则也会触发提示，用户设置仍可保存。
+Ante 会跳过格式错误的权限规则，并逐条提示 `Skipping invalid permission rule ...`。其他有效规则和设置会照常加载；保存不相关的更改（如模型选择、持久授权或 `ante mcp add`）时，Ante 只写入发生变化的键并原样保留其余条目。但如果用户 `settings.json` 本身无法读取、不是合法 JSON 或包含类型错误的会话设置，Ante 会拒绝启动或恢复会话，而不会回退到默认权限；参见[配置文件](/configuration/preference#settings-file)。项目设置中的无效规则仍会触发提示。
 
 ## 工具过滤与权限的区别 {#tool-filtering}
 

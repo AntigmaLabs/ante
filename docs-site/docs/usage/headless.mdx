@@ -65,7 +65,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `--enable-auto-memory` / `--disable-auto-memory` | Turn [auto-memory](/extend/memory) on or off, overriding the `auto_memory` setting (headless default: off) |
 | `--tools <TOOLS>` | Replace the default tool set with exactly these tools. Use a comma-separated value or repeat the flag; the removed `--allowed-tools` name is rejected |
 | `--include-tools <TOOLS>` | Add tools on top of the default set, or on top of the `--tools` base set. Use a comma-separated value or repeat the flag. Replaces the matching setting for this run. |
-| `--exclude-tools <TOOLS>` | Remove tools after `--tools` and `--include-tools` are applied. Use a comma-separated value or repeat the flag; the deprecated `--disallowed-tools` alias remains accepted. Replaces the matching setting for this run. |
+| `--exclude-tools <TOOLS>` | Remove tools after `--tools` and `--include-tools` are applied. Use a comma-separated value or repeat the flag. Replaces the matching setting for this run. The old `--disallowed-tools` name has been removed. |
 | `-r`, `--resume <SESSION_ID>` | Resume a previously saved session by its ID |
 | `--session-save` / `--no-session-save` | Save or skip session persistence, overriding the `session_save` setting. With `--no-session-save`, no transcript or resumable snapshot is written; conflicts with `--resume` |
 | `--check` | Run a verification pass after the main task completes |
@@ -135,7 +135,7 @@ Pass `--resume <SESSION_ID>` to continue a previously saved session. Ante replay
 ante --resume ses_01ARZ3NDEKTSV4RRFFQ69G5FAV -p "now add tests"
 ```
 
-The saved model, provider, effort, and dialog are restored; settings the snapshot did not pin resolve from the host's current defaults. Headless resume does not need the current default provider to match the session's provider. Explicit `--provider` and `--model` flags override the saved selection before the new prompt runs, so you can continue on another connected provider.
+The saved model, provider, effort, and dialog are restored; settings the snapshot did not pin resolve from the host's current defaults. Headless resume does not require the current default provider to be connected or to match the session's provider. Explicit `--provider`, `--model`, and `--effort` flags override the saved selection before the new prompt runs (`--effort` works without passing `--model`), so you can adjust effort or continue on another connected provider.
 
 Since v0.3.1, tool filters also apply on resume. `--tools` replaces the base set, `--include-tools` adds to it, and `--exclude-tools` wins over both. Without `--tools`, the base set comes from the current `tools` setting or the default tool set:
 

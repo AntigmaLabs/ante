@@ -66,7 +66,7 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `--enable-auto-memory` / `--disable-auto-memory` | 启用或禁用[自动记忆](/extend/memory)（覆盖 `auto_memory` 设置，无头模式默认关闭） |
 | `--tools <TOOLS>` | 用这些工具精确替换默认工具集。传入逗号分隔的值或重复使用参数；空格分隔列表会报错。旧参数名 `--allowed-tools` 已移除 |
 | `--include-tools <TOOLS>` | 在默认工具集或 `--tools` 基础集之上添加工具。传入逗号分隔的值或重复使用参数。覆盖本次运行对应的设置列表。 |
-| `--exclude-tools <TOOLS>` | 在 `--tools` 与 `--include-tools` 处理后移除工具。传入逗号分隔的值或重复使用参数；已弃用的别名 `--disallowed-tools` 仍可使用。覆盖本次运行对应的设置列表。 |
+| `--exclude-tools <TOOLS>` | 在 `--tools` 与 `--include-tools` 处理后移除工具。传入逗号分隔的值或重复使用参数。覆盖本次运行对应的设置列表。旧参数名 `--disallowed-tools` 已移除。 |
 | `-r`, `--resume <SESSION_ID>` | 根据会话 ID 恢复之前保存的历史会话 |
 | `--session-save` / `--no-session-save` | 保存或跳过会话持久化（覆盖 `session_save` 设置）。使用 `--no-session-save` 时不写入记录快照；与 `--resume` 互斥 |
 | `--check` | 在主任务完成后自动执行一轮自我验证检查 |
@@ -136,7 +136,7 @@ ante --check -p "refactor the auth module to use async/await"
 ante --resume ses_01ARZ3NDEKTSV4RRFFQ69G5FAV -p "now add tests"
 ```
 
-已保存的模型、提供商、思考深度和对话会被恢复；快照未固定的配置则从主机当前默认值解析。无头恢复不要求当前默认提供商与已保存会话的提供商一致。显式传入的 `--provider` 和 `--model` 会在执行新提示词前覆盖已保存的选择，因此可以换用另一个已连接的提供商继续工作。
+已保存的模型、提供商、思考深度和对话会被恢复；快照未固定的配置则从主机当前默认值解析。无头恢复不要求当前默认提供商已连接或与已保存会话的提供商一致。显式传入的 `--provider`、`--model` 和 `--effort` 会在执行新提示词前覆盖已保存的选择（`--effort` 无需同时传入 `--model`），因此可以调整思考深度或换用另一个已连接的提供商继续工作。
 
 自 v0.3.1 起，工具筛选也会在恢复时生效。`--tools` 替换基础集合，`--include-tools` 向其添加工具，`--exclude-tools` 优先于前两者。省略 `--tools` 时，基础集合来自当前 `tools` 设置或默认工具集：
 

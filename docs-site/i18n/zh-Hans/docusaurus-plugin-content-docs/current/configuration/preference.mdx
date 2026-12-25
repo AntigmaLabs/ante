@@ -8,9 +8,9 @@ description: "配置文件、项目设置、环境变量与遥测机制详解"
 
 Ante 将用户偏好设置保存在 `~/.ante/settings.json` 中。仓库还可以在其之上叠加自己的 `.ante/settings.json`，对所有在其中工作的人生效 —— 参见[项目设置](#project-settings)。 `settings.json` 只写入显式设置的键，省略的键使用默认值。
 
-如果 Ante 无法读取或解析 `settings.json` 或 `offline.json`，它会报告文件及错误，使用该文件的默认设置，并保留磁盘上的原文件。会重写该文件的保存操作会暂停，直到您修正或移除该文件。空文件视为不存在。
+如果用户 `settings.json` 无法读取、不是合法 JSON 或某个会话设置类型错误，Ante 会拒绝启动或恢复会话并指出文件和错误 —— 而不是在失去权限模式和规则的情况下回退到默认设置。类型错误的界面显示设置会被单独跳过并提示，文件其余部分继续生效。空文件仍视为不存在。
 
-文件中若有无效的[权限规则](/configuration/permission#rules)或[离线模型条目](/local/offline#configuration-reference)，加载提示会指出具体条目以及保存前需要修正的内容。
+Ante 保存设置时只写入发生变化的部分，并原样保留无法读取的未修改条目（包括未知键、格式错误的[权限规则](/configuration/permission#rules)以及被跳过的[离线模型条目](/local/offline#configuration-reference)）。但为被跳过的离线模型保存加载选项会被拒绝，直到您手动修正该条目，以免丢失其余字段。若文件本身无法读取或无法解析为 JSON，则保存失败。
 
 在 TUI 中使用 `/config` 搜索和修改设置。Ante 会立即将偏好保存到当前使用的设置文件。**Render mode** 的更改即时生效。标有 **(next session)** 的设置（如 `resize_reflow`）在下次启动会话时生效。
 
@@ -163,7 +163,10 @@ Ante 还会独立向上查找最近的 `.mcp.json`（包含会话目录本身）
 | `pr-link` | 当前分支关联的 GitHub PR 链接（需要系统安装 `gh`） |
 | `context-used` | 上下文窗口使用情况，显示为窗口剩余百分比 `N% ctx`（未知时省略） |
 | `context-tokens` | 上下文窗口使用情况，以 token 数显示为 `76k/200k ctx`（已用/窗口上限，与 `/context` 显示的数字一致；未知时省略；默认关闭） |
-| `terminals` | 活跃的 `ante-*` tmux 会话名称（无运行中会话或 tmux 不可用时省略） |
+| `tokens-per-second` | 当前或上一已完成轮次的输出 token 吞吐速率，单位 `tok/s`（首次回复前省略；默认关闭） |
+| `session-tokens` | 会话累计 token 用量，显示为 `<in> in / <out> out`（为零时省略；默认关闭） |
+| `terminals` | 活跃的 `ante-*` tmux 会话名称，显示在活动行中（无运行中会话或 tmux 不可用时省略） |
+| `subagents` | 当前轮次中正在运行的子智能体数量，显示在活动行中，与后台任务和终端并列（无运行时省略；默认关闭） |
 
 同时开启 `model-name` 和 `effort` 时，模型名后的括号中会显示思考深度，包括 `min`。同时开启 `current-dir` 和 `git-branch` 时，分支名会显示在目录名旁边。以下是状态栏示例。
 
@@ -179,7 +182,7 @@ Ante 根据最近的上级 `.git` 查找分支，因此从子目录启动时也�
 gpt-6.2-sol(high) · openai · project ⊂ fix-login · 42% ctx
 ```
 
-默认值：按上述顺序展示除 `context-tokens` 外的全部条目。可通过 `~/.ante/settings.json` 或 TUI 中的 `/statusline` 命令配置。
+默认值：按上述顺序展示除 `context-tokens`、`tokens-per-second`、`session-tokens` 和 `subagents` 外的全部条目。可通过 `~/.ante/settings.json` 或 TUI 中的 `/statusline` 命令配置。
 
 ### 脚本自定义状态栏 {#command-based-status-line}
 
@@ -203,7 +206,7 @@ gpt-6.2-sol(high) · openai · project ⊂ fix-login · 42% ctx
 | `padding` | 额外的水平内边距列数（默认：`0`） |
 | `refresh_interval` | 每隔 N 秒重新运行一次（最小为 1）。适用于时钟或外部动态数据。省略时仅在会话事件触发时运行 |
 
-**工作原理：** Ante 将会话的上下文快照 JSON 传递给命令的 stdin，并将命令输出到 stdout 的内容展示在状态栏中。在每条助手消息生成后，以及模型、提供商、思考深度、PR、工作目录或终端窗口大小发生变化时，命令会自动重新执行（防抖时间 300ms）。执行上限为 5 秒，新发起的执行会自动取消正在运行的前序执行。
+**工作原理：** Ante 将会话的上下文快照 JSON 传递给命令的 stdin，并将命令输出到 stdout 的内容展示在状态栏中。在每条助手消息生成后，以及模型、提供商、思考深度、PR、工作目录、子智能体或后台任务状态、轮次数或终端窗口大小发生变化时，命令会自动重新执行（防抖时间 300ms）。执行上限为 5 秒，新发起的执行会自动取消正在运行的前序执行。
 
 JSON 输入是 [Claude Code statusline 输入](https://code.claude.com/docs/en/statusline)的兼容子集，因此现有的 Claude Code 状态栏脚本可直接复用：
 
@@ -211,22 +214,32 @@ JSON 输入是 [Claude Code statusline 输入](https://code.claude.com/docs/en/s
 {
   "cwd": "/work/repo",
   "session_id": "ses_...",
-  "version": "0.4.11",
-  "model": { "id": "claude-sonnet-5-5", "display_name": "claude-sonnet-5-5" },
+  "version": "0.5.0",
+  "model": { "id": "claude-sonnet-5-6", "display_name": "claude-sonnet-5-6" },
   "workspace": { "current_dir": "/work/repo", "project_dir": "/work/repo" },
   "thinking": { "enabled": true },
   "pr": { "number": 7, "url": "https://github.com/..." },
   "provider": "anthropic",
   "context_window": {
-    "context_window_size": 200000,
+    "context_window_size": 1000000,
     "total_input_tokens": 36000,
-    "used_percentage": 18,
-    "remaining_percentage": 82
-  }
+    "used_percentage": 4,
+    "remaining_percentage": 96
+  },
+  "subagents": { "running": 1, "total": 2 },
+  "tokens": {
+    "input_tokens": 12000,
+    "output_tokens": 3400,
+    "cache_read_tokens": 8000,
+    "total_tokens": 15400,
+    "output_tokens_per_second": 42.5
+  },
+  "background_jobs": 1,
+  "turns": 4
 }
 ```
 
-`pr` 仅在检测到当前分支关联的活跃 Pull Request 时存在；`context_window` 在首条回复后且已知模型上下文限制时存在，采用与 Claude Code 相同的字段名上报原始窗口大小及已用/剩余百分比。`provider` 为 Ante 扩展字段。即使 Ante 的控制维度是 [effort 思考深度](/usage/models-and-thinking#effort)，`thinking` 字段依然保持 Claude Code 的 Schema：只要会话思考深度高于 `min`，`enabled` 即为 `true`。命令的环境变量中还会注入 `COLUMNS` 和 `LINES`（当前终端尺寸）以及 `ANTE_PROJECT_DIR`（最近的包含 `.git` 的祖先目录）。
+`pr` 仅在检测到当前分支关联的活跃 Pull Request 时存在；`context_window` 在首条回复后且已知模型上下文限制时存在，采用与 Claude Code 相同的字段名上报原始窗口大小及已用/剩余百分比。`provider`、`subagents`、`tokens`、`background_jobs` 和 `turns` 为 Ante 扩展字段（`tokens.cache_read_tokens`、`tokens.cache_write_tokens` 与 `tokens.output_tokens_per_second` 在不可用时省略）。即使 Ante 的控制维度是 [effort 思考深度](/usage/models-and-thinking#effort)，`thinking` 字段依然保持 Claude Code 的 Schema：只要会话思考深度高于 `min`，`enabled` 即为 `true`。命令的环境变量中还会注入 `COLUMNS` 和 `LINES`（当前终端尺寸）以及 `ANTE_PROJECT_DIR`（最近的包含 `.git` 的祖先目录）。
 
 **输出渲染：** stdout 的每一行成为一行底部状态栏（最多 8 行）。支持 ANSI 彩色和 OSC 8 超链接；颜色状态跨行继承。空行会被自动剔除。
 

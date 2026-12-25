@@ -20,7 +20,7 @@ Ante 将配置与状态持久化保存在本地文件系统中。本页面为 An
 | `~/.ante/.system/` | 由当前安装的 Ante 版本所管理的内置技能与子智能体 |
 | `~/.ante/sessions/<session-id>/` | 持久化会话数据（供 `/resume` 和 `--resume` 使用） |
 | `~/.ante/projects/<project-id>/memory/` | 各项目的专属自动记忆库 |
-| `~/.ante/run/jobs/<proc-id>/` | 后台 Bash 任务句柄：`status.json`、`stdout.txt` 和 `stderr.txt` |
+| `~/.ante/run/jobs/<proc-id>/` | 后台 Bash 任务句柄：`status.json` 和 `output.txt` |
 | `~/.ante/run/offline/` | 托管路由器的 `router.json` 进程记录和 `presets.ini` 模型预设；保留的路由器靠这些文件供后续启动复用 |
 | `~/.ante/run/serve.sock` | [`ante serve --sock`](/reference/cli-reference#ante-serve) 的默认 Unix 套接字；同级的 `serve.sock.lock` 持有宿主的排他锁 |
 | 系统缓存目录（`~/Library/Caches/ante`、`$XDG_CACHE_HOME/ante`） | WebFetch 超大响应溢出暂存文件 |
@@ -91,7 +91,7 @@ WebFetch 溢出文件使用系统缓存目录：macOS 为 `~/Library/Caches/ante
 
 每个 `~/.ante/sessions/<session-id>/` 目录保存可恢复的对话、事件日志与元数据。元数据包含创建时间和最近活动时间；恢复选择器按最近活动时间排序，旧快照缺少该字段时回退到创建时间。分叉会话还记录来源会话 ID `forked_from`。`/resume` 显示的大小是 `events.jsonl` 的文件大小（缺失时为零），并非整个会话目录大小或上下文 Token 数。
 
-恢复会话时，Ante 从单独保存的快照加载会话状态，并重放 `events.jsonl` 来显示对话历史。如果日志中有损坏的记录，Ante 会跳过这些记录、重放其余有效内容，并显示跳过的记录数。
+恢复会话时，Ante 从单独保存的快照加载会话状态，并重放 `events.jsonl` 来显示对话历史。如果日志中有损坏的记录，Ante 会跳过这些记录、重放其余有效内容，并显示跳过的记录数。早于 v0.5.0 保存的会话仍可打开，其中旧格式的后台 `TaskEnd` 记录会被跳过并附带提示。
 
 回退会向 `events.jsonl` 追加一条 `SessionRewound` 记录，并保存缩短后的对话。原始事件日志仍保留此前的消息与工具输出；回放会结合回退记录和保存的对话隐藏已放弃的分支。回退不会从磁盘擦除这些内容，也不会创建 `abandoned/` 副本。仅恢复对话的边界请参阅[回退与分叉](/usage/tui#rewind-a-conversation)。
 

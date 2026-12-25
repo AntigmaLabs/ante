@@ -263,6 +263,17 @@ The composer supports readline-style editing with multi-step undo/redo:
 | `Esc` | Reject the tool call |
 | `Tab` | Preview the diff or request details |
 
+### Agents panel
+
+When sub-agents run in the current turn, the footer lists each one with its task, status, runtime, token count, and context usage percentage (`· 42% ctx`). From an empty composer, press `↓` to focus the panel:
+
+| Key | Action |
+|---|---|
+| `↑` / `↓` | Move between rows |
+| `Enter` | Open the selected sub-agent's live transcript |
+| `Backspace` / `Delete` | Stop the selected running sub-agent without interrupting the turn |
+| `Esc` | Return to the composer |
+
 ### Reverse search (Ctrl+R mode)
 
 | Key | Action |

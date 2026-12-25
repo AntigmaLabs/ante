@@ -73,6 +73,8 @@ Project (项目)
 | `evt_` | 状态事件（守护进程 → 客户端） |
 | `ses_` | 会话唯一标识符 |
 | `step_` | 模型单步调用标识符 |
+| `proc_` | 后台 Bash 任务标识符 |
+| `suba_` | 子智能体任务标识符 |
 
 示例：`op_01J5A3B7C9D0E1F2G3H4J5K6M7`
 
@@ -175,7 +177,7 @@ Project (项目)
   "op": {
     "UpdateSession": {
       "provider": "openai",
-      "model": { "id": "gpt-6-luna", "temperature": 0.2, "effort": "min" },
+      "model": { "id": "gpt-6-luna", "effort": "min" },
       "permission_mode": "auto",
       "title": "auth refactor"
     }
@@ -189,7 +191,7 @@ Project (项目)
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `provider` | `string?` | 要切换到的目录提供商 ID（例如 `"openai"`），保留当前对话。提供商 ID 未知或有 Turn 正在运行时以 `Error` 拒绝 |
-| `model` | `ModelSpec?` | 要使用的新模型规格。携带完整请求参数（包含 `effort`）：设置的 `effort` 将覆盖目录默认值；未设置的字段从目录中解析。在会话的提供商上解析——同时设置 `provider` 时即为其指定的提供商 |
+| `model` | `ModelUpdate?` | `{ id: string, effort?: Effort }`（自 v0.5.0 起）。省略 `effort` 时使用用户为该模型保存的思考深度，否则采用目录默认值。在会话的提供商上解析——同时设置 `provider` 时即为其指定的提供商。更新中传入的其他模型字段会被忽略 |
 | `permission_mode` | `PermissionMode?` | 新的权限模式（`"strict"`、`"auto"` 或 `"yolo"`） |
 | `title` | `string?` | 重命名会话。文本两端会被裁剪；传入空字符串或仅含空白的字符串即清除标题 |
 | `credential` | `string?` | 为切换后的提供商固定凭据；引用无效、不可用或有轮次正在运行时拒绝。`"auto"` 清除会话中的固定选择。省略则保留当前提供商的选择；切换提供商时采用其可用的已保存选择，否则使用配置优先级 |
@@ -412,6 +414,16 @@ Project (项目)
 { "op": "Interrupt", "id": "op_..." }
 ```
 
+### StopAgent {#stopagent}
+
+单独停止当前轮次中一个正在运行或排队中的子智能体，不中断当前轮次。`id` 为该子智能体的 [`TaskStart`](#taskstart) 事件给出的标识符。自 v0.5.0 起可用。
+
+```json
+{ "op": { "StopAgent": { "id": "suba_01ARZ..." } }, "id": "op_..." }
+```
+
+停止后，该子智能体以 `TaskEnd { id, status: "Cancelled" }` 结束，父轮次会收到通知并得以继续。未知、已结束或已停止的 `id` 不执行任何操作。会话排空期间也接受此操作。
+
 ### Shutdown {#shutdown}
 
 请求优雅关闭守护进程。
@@ -434,7 +446,7 @@ Project (项目)
 {
   "event": {
     "SessionStart": {
-      "model": { "id": "claude-sonnet-5-5", "max_tokens": 8192 },
+      "model": { "id": "claude-sonnet-5-6", "display_name": "Claude Sonnet 5.6", "effort": "medium" },
       "provider": {
         "id": "anthropic",
         "display_name": "Anthropic",
@@ -442,7 +454,7 @@ Project (项目)
       },
       "session_id": "ses_01ARZ...",
       "cwd": "/home/user/project",
-      "permission_mode": "strict",
+      "permission_mode": "auto",
       "skills": [],
       "subagents": []
     }
@@ -454,7 +466,7 @@ Project (项目)
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `model` | `ModelSpec` | 当前活跃的模型规格 |
+| `model` | `ModelInfo` | 当前活跃的模型摘要：`{ id: string, display_name?: string, effort?: Effort }`（自 v0.5.0 起；未向提供商发送思考深度时省略 `effort`） |
 | `provider` | `ProviderSpec` | 当前活跃的提供商规格（见下表） |
 | `session_id` | `Id` | 唯一会话标识符 |
 | `cwd` | `string` | 工作目录路径 |
@@ -465,7 +477,7 @@ Project (项目)
 | `forked_from` | `Id?` | 分叉来源会话的 ID。普通会话省略；不表示子智能体的父级关系 |
 | `rolled_from` | `Id?` | 本会话通过交接接续的原会话 ID；其他会话省略 |
 
-其中的 `ModelSpec` 使用[目录参考手册](/reference/catalog-reference#model-fields)列出的模型字段。自 `v0.preview.92` 起，可选字段 `supported_efforts` 用于携带自定义模型接受的思考深度档位，并取代旧的仅输出字段 `effort_options`。
+自 v0.5.0 起，`SessionInfo.model` 仅携带精简的 `ModelInfo`（`id`、可选 `display_name` 和可选 `effort`），不再发送完整的目录 `ModelSpec`；需要 `context_limit` 或 `supported_efforts` 等完整模型元数据的客户端可通过 [`ante catalog`](/reference/cli-reference#ante-catalog) 获取。未知字段会被忽略，因此旧版本日志中记录的完整目录条目仍可正常解码。
 
 **ProviderSpec 字段说明：**
 
@@ -729,15 +741,25 @@ Project (项目)
 
 即使工具尚未开始执行，`tool_name` 也会填充，因此客户端无需从前置事件重建名称，即可展示被拒绝、取消或参数异常的调用。旧事件反序列化时该字段可能为空字符串。协议中没有单独的 `is_error` 字段：可根据 `status` 推导（只有 `Completed` 不是错误）。每个已接受的工具调用都会收到终态 `ToolEnd`；并发调用会在各自完成时独立发送。
 
-#### TaskEnd {#taskend}
+#### TaskStart {#taskstart}
 
-工具移交的受跟踪任务完成时触发，例如超过内联等待窗口的 Bash 命令。自 v0.2.3 起可用。先前的 `ToolEnd` 表示工具调用已完成并返回后台句柄，并不表示进程已退出。
+超出内联等待窗口的后台 Bash 任务或子智能体启动时触发。自 v0.5.0 起可用。
 
 ```json
-{ "event": { "TaskEnd": { "tool_use_id": "tool_use_abc123", "exit_code": 0 } } }
+{ "event": { "TaskStart": { "id": "proc_01ARZ...", "tool_use_id": "tool_use_abc123" } } }
 ```
 
-`tool_use_id` 标识原始调用。`exit_code` 是进程退出码（信号终止时为 `128 + signal`）；无法观测退出结果时为 `null`。客户端可据此更新原始运行任务的显示状态。此事件会持久化，并在恢复会话时回放。
+`id` 在其 [`TaskEnd`](#taskend) 之前唯一标识该任务（对子智能体而言也是传入 [`StopAgent`](#stopagent) 的 ID）。`tool_use_id` 关联启动该任务的 `ToolStart` 调用。
+
+#### TaskEnd {#taskend}
+
+受跟踪的后台 Bash 任务或子智能体完成时触发。在 v0.5.0 中更新为按任务自身 `id` 关联并返回 `ToolEndStatus`（取代旧版的 `{ tool_use_id, exit_code }` 格式）。
+
+```json
+{ "event": { "TaskEnd": { "id": "proc_01ARZ...", "status": "Completed" } } }
+```
+
+`id` 对应先前的 [`TaskStart`](#taskstart)。`status` 为 `ToolEndStatus`（`Completed`、`Cancelled`、`Denied` 或 `Failed`），表示任务如何结束（或若调用同步等待时的结束状态）。这两个事件均会持久化并在恢复会话时回放；早于 v0.5.0 保存的会话仍可打开，但其中旧格式的 `TaskEnd` 记录会被跳过并附带提示。
 
 ### 上下文压缩事件 {#compaction-events}
 
@@ -893,20 +915,21 @@ Skills 技能、子智能体或 MCP 服务器刷新时触发。`SessionStart` �
 
 #### ShellOutput {#shelloutput}
 
-响应 `ShellInput` 操作：执行的命令及输出结果。
+响应 `ShellInput` 操作：执行的命令及其输出。在 v0.5.0 中改为单个合并的 `output` 字符串，取代原来的 `stdout` 和 `stderr`。
 
 ```json
 {
   "event": {
     "ShellOutput": {
       "command": "git status",
-      "stdout": "On branch main...",
-      "stderr": "",
+      "output": "On branch main...",
       "exit_code": 0
     }
   }
 }
 ```
+
+`output` 按写入顺序原样保存命令写入标准输出和标准错误的内容。Ante 本身对该次运行的附加说明会在同一 `parent` 操作 ID 下随后发送：提示信息（例如命令仍在后台运行）作为 `Info`，未能启动的命令作为 `Error`。
 
 #### Ambient {#ambient}
 

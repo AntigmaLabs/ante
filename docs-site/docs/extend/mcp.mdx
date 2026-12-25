@@ -155,7 +155,7 @@ Headless runs (`ante -p`) and `ante serve` wait for MCP warm-up before the first
 
 ### Protocol compatibility
 
-For both transports, Ante tries `initialize` first. If the server refuses with a JSON-RPC error, Ante opens a fresh connection (restarting the subprocess for stdio) and tries `server/discover` for revision `2026-07-28`, with a fresh 15-second deadline. Timeouts, disconnects, and other handshake failures are reported without that fallback. For stdio servers, keep protocol messages on stdout and diagnostics on stderr.
+For **Streamable HTTP**, Ante tries `server/discover` first and falls back to `initialize` if the server refuses it (for method-not-found, invalid-request, unsupported-version, or uninitialized-server responses), sharing one 15-second startup deadline. For **stdio**, Ante tries `initialize` first — because some child servers exit on unknown methods — and restarts the subprocess to try `server/discover` if the server replies with a JSON-RPC refusal, with a 15-second deadline per attempt. Timeouts, disconnects, and other handshake failures are reported without fallback. For stdio servers, keep protocol messages on stdout and diagnostics on stderr.
 
 Ante answers server pings but does not advertise sampling, elicitation, or roots capabilities. Sampling requests receive method-not-found, elicitation is declined, and roots are empty.
 

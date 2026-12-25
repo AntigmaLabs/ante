@@ -6,9 +6,17 @@ description: "Keep Ante up to date and pick the release channel that fits your a
 
 Ante ships as a single binary and updates itself in place: a running session installs new releases in the background, and `ante update` installs one now. Both re-run the same `install.sh` script that performs the first install, against the channel this binary tracks.
 
-This guide targets **v0.4.11**. Check your installed version with `ante --version`.
+This guide targets **v0.5.0**. Check your installed version with `ante --version`.
 
-If you are upgrading from v0.4.9 or earlier, check these settings and scripts.
+If you are upgrading from v0.4, check these breaking changes in **v0.5.0**:
+
+- **Combined Bash output.** Background commands write one `output.txt` instead of `stdout.txt` and `stderr.txt`, and Bash results and `ShellOutput` events carry a single `output`. Update scripts, hooks, or protocol clients that read `stdout` or `stderr` separately; redirect the unwanted stream in the command if you need one stream alone.
+- **`--disallowed-tools` removed.** Replace `--disallowed-tools` with `--exclude-tools`.
+- **Strict settings validation.** A user `settings.json` that cannot be read, is invalid JSON, or has a mistyped session setting now refuses to start or resume the session instead of falling back to defaults. A mistyped display setting is skipped on its own.
+- **Older saved sessions.** Sessions saved before v0.5.0 still open, but their earlier background `TaskEnd` records are skipped with a notice.
+- **Protocol wire changes.** `TaskStart`, `TaskEnd`, `ShellOutput`, `SessionInfo.model`, and `SessionUpdate.model` changed on the wire, and `StopAgent` was added. See the [Protocol Reference](/reference/protocol-reference). The desktop app, TypeScript SDK, and gateway have not been checked against v0.5.0 — pin an earlier release if you rely on them.
+
+If you are upgrading from v0.4.9 or earlier, also check these settings and scripts:
 
 - **Permission mode (v0.4.10).** Interactive sessions without a configured mode now start in Auto, allowing edits and most shell commands without a prompt. To keep the previous Strict default, set `"permission_mode": "strict"` in `~/.ante/settings.json` or your [profile](/configuration/profiles). Review [how rules apply to Bash scripts](/configuration/permission#rules), including commands in pipelines and sequences.
 - **Prompt level (v0.4.10).** Replace `--min-prompt` and `--prompt-level min` in scripts with `--short-prompt`. A saved `"prompt_level": "min"` is read as `short`.
@@ -54,8 +62,8 @@ If Ante cannot write beside its binary, for example an AUR package installed as 
 Install an exact release with `--version`:
 
 ```bash
-ante update --version v0.4.11
-ante update --version 0.4.11
+ante update --version v0.5.0
+ante update --version 0.5.0
 ```
 
 This bypasses the channel's "newer than current" check, so it can upgrade, reinstall the current version, or roll back to an older published release. When rolling back, Ante remembers the version you left so background updates do not immediately reinstall it.

@@ -9,7 +9,7 @@ Tools are the capabilities available to the agent during a session. Whether a to
 
 ### Read
 
-Read text files, images, and PDFs. Long lines are returned in full rather than clipped. Image detection also checks file contents, so a PNG saved without an extension or with a `.bin` suffix is still read as an image. For text files, `limit: 0` uses the same range as omitting `limit`. A missing filename may include a nearby filename suggestion when Ante can find one without scanning a large directory.
+Read text files, images, and PDFs. Text files come back one page at a time starting at `offset` (default line 1); a page ends at `limit` lines or at 100 KB (including line-number prefixes), whichever comes first, with no 2,000-line default. When a page stops before the end of the file, Read reports the next offset to continue from. `limit: 0` behaves the same as omitting `limit`. Long lines are returned in full rather than clipped (a single line exceeding the page cap fails with guidance to slice it in Bash). Image detection also checks file contents, so a PNG saved without an extension or with a `.bin` suffix is still read as an image. A missing filename may include a nearby filename suggestion when Ante can find one without scanning a large directory.
 
 PDFs are processed client-side — pages are rendered locally and their embedded text extracted, with no network round-trip — and reads are bounded to a page range so large documents can be read in chunks.
 
@@ -61,19 +61,19 @@ The Bash tool’s wait time controls when Ante returns a background handle. The 
 
 As of v0.4.11, Bash also accepts `timeout` as an alias for `max_wait_ms` in tool arguments. Both use milliseconds and control the wait before returning a handle. The command can keep running in the background.
 
-For a command still running at the end of the wait, the handle includes the PID, partial output, and paths to `status.json`, `stdout.txt`, and `stderr.txt` under `~/.ante/run/jobs/<proc-id>/`.
+For a command still running at the end of the wait, the handle includes the PID, partial output, and paths to `status.json` and `output.txt` under `~/.ante/run/jobs/<proc-id>/` (shown from `~` in transcripts to keep your username out of them).
 
-If the command finishes inside the window, Ante returns its output inline. A stream over 20,000 bytes keeps its beginning and end, with the full-output file named on its first line; those files remain until later collection. Untruncated inline results discard their handle files immediately.
+Stdout and stderr are combined into one `output` in the order written; to keep one stream alone, redirect the other in the command. If the command finishes inside the window, Ante returns its output inline. Output over 20,000 bytes keeps its beginning and end, with the full `output.txt` path named on its first line; those files remain until later collection. Untruncated inline results discard their handle files immediately.
 
-Once Ante returns a handle, the job survives restarts. When the job exits, Ante reports the exit code, duration, output tails, and file paths at the next model step or turn. You can also [check the job in the TUI](/usage/tui#background-jobs). Ante keeps live jobs and removes a finished job’s directory on a later startup once it has been unchanged for 24 hours.
+Once Ante returns a handle, the job survives restarts. When the job exits, Ante reports the exit code, duration, output tail, and file paths at the next model step or turn. You can also [check the job in the TUI](/usage/tui#background-jobs). Ante keeps live jobs and removes a finished job’s directory on a later startup once it has been unchanged for 24 hours.
 
 Interrupting a Bash call before it returns a handle terminates the whole process group, including child and grandchild processes. To stop an already-backgrounded job, send a signal to its process group with `kill -- -<pid>`. This command requires approval in Strict.
 
 `status.json` records `state`, `pid`, `started_at_ms`, `exit_code`, and the originating session ID in `session` when available. `state` changes from `running` to `exited`; `exit_code` is `null` while running.
 
-Results begin with `status: exited` and an explicit `exit_code`, followed by separate `stdout` and `stderr` sections when those streams are non-empty. A background result instead begins with `status: running` and names its process id and handle files. Signal-terminated commands use the shell convention `128 + signal` for the exit code.
+Results begin with `status: exited` and an explicit `exit_code`, followed by a single `output` section when the command wrote anything. A background result instead begins with `status: running` and names its process id and handle files. Signal-terminated commands use the shell convention `128 + signal` for the exit code.
 
-Clients receive a [`TaskEnd`](/reference/protocol-reference#taskend) event when tracked background work finishes, keyed to the original tool call. The TUI updates that call’s job status in place.
+Clients receive [`TaskStart`](/reference/protocol-reference#taskstart) and [`TaskEnd`](/reference/protocol-reference#taskend) events for tracked background work, keyed by the task’s ID. The TUI updates that call’s job status in place.
 
 For interactive programs and persistent shells, the agent drives durable named tmux sessions (`ante-*`) through ordinary Bash calls, guided by a bundled `tmux` skill — every keystroke it sends goes through normal Bash permission checks. Watch or type in any of those sessions with [`/term <name>`](/usage/tui#terminal-sessions).
 
@@ -118,7 +118,11 @@ exec bash -lc "$1"
 
 ### Agent
 
-Spawn a sub-agent to handle a task autonomously. The agent picks which sub-agent to delegate to based on the task, and can optionally specify a per-call `model` parameter to override the subtask's model (falling back to the agent definition or current session model). Use the [`max_concurrent_subagents`](/extend/subagents#concurrency-limit) setting to cap parallel calls; further calls wait for a slot.
+Spawn a sub-agent to handle a task autonomously. By default, an `Agent` call runs in the background and returns immediately with the sub-agent's ID; the final report (or failure) arrives later as a notification so the main agent can keep working. Pass `wait: true` to have the call wait and return the report directly (several waiting calls in one message still run in parallel). The agent picks which sub-agent to delegate to based on the task, and can optionally specify a per-call `model` parameter to override the subtask's model (falling back to the agent definition or current session model). Use the [`max_concurrent_subagents`](/extend/subagents#concurrency-limit) setting to cap parallel calls; further calls wait for a slot.
+
+### StopAgent
+
+Stop a single running or queued background sub-agent by its `id` without affecting other running sub-agents or interrupting the turn. Available only to the parent session (sub-agents never receive `Agent` or `StopAgent`). Does not require approval.
 
 ### AskUser
 
@@ -158,7 +162,7 @@ Tools provided by configured [MCP servers](/extend/mcp) are exposed to the agent
 
 ## Default tool set
 
-By default Ante enables `Read`, `Bash`, `AskUser`, `WebFetch`, `Edit`, `Write`, and `Agent`. Headless runs leave out `AskUser`. `WebSearch` is added automatically when the session's provider supports native web search.
+By default Ante enables `Read`, `Bash`, `AskUser`, `WebFetch`, `Edit`, `Write`, `Agent`, and `StopAgent`. Headless runs leave out `AskUser`. `WebSearch` is added automatically when the session's provider supports native web search.
 
 `TodoWrite` and `ViewImage` are opt-in.
 
@@ -179,6 +183,6 @@ ante --include-tools TodoWrite,ViewImage -p "describe the screenshots in assets/
 ante --exclude-tools Bash,Write -p "read-only analysis"
 ```
 
-Each flag takes one comma-separated value per occurrence and may be repeated. Space-separated lists are rejected, and the former `--allowed-tools` name is no longer accepted (`--disallowed-tools` remains a deprecated alias for `--exclude-tools`).
+Each flag takes one comma-separated value per occurrence and may be repeated. Space-separated lists are rejected, and the former `--allowed-tools` and `--disallowed-tools` names are no longer accepted.
 
 Matcher syntax such as `Bash(cargo test *)` is accepted in these lists but selects by tool name only — it keeps the whole `Bash` tool available. To scope *what* a tool may run, use [permission rules](/configuration/permission#tool-matchers) alongside filtering.

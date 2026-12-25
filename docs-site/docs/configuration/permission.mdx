@@ -88,6 +88,7 @@ These are the tool defaults before mode-specific fallback and user rules are app
 | `Glob` | Allow |
 | `Grep` | Allow |
 | `Agent` | Allow |
+| `StopAgent` | Allow |
 | `AskUser` | Allow |
 | `TodoWrite` | Allow |
 | `WebFetch` | Ask |
@@ -172,7 +173,7 @@ The glob `safe-cmd:*` does **not** match `safe-cmd --flag`. Use `safe-cmd *` (wi
 An allow wildcard such as `Bash(npm run *)` grants the `npm run build` stage of `npm run build | sh`. The `sh` stage gets its own decision from rules and the current mode. With Strict it requires approval. With Auto it may run automatically. Use an explicit deny on a command you want blocked even when another stage is allowed.
 :::
 
-Ante skips malformed permission rules and reports each with `Skipping invalid permission rule ...`. Other rules and settings still load. Fix the reported rule in your user `settings.json` before saving changes such as a model selection, persistent approval, or `ante mcp add`. Invalid rules in project settings still produce a notice, and user settings remain writable.
+Ante skips malformed permission rules and reports each with `Skipping invalid permission rule ...`. Other rules and settings still load, and saving unrelated changes (such as a model selection, persistent approval, or `ante mcp add`) modifies only the changed setting while preserving untouched entries in `settings.json`. If user `settings.json` itself cannot be read, is invalid JSON, or has a mistyped session setting, Ante refuses to start or resume the session rather than falling back to default permissions; see [Settings file](/configuration/preference#settings-file). Invalid rules in project settings still produce a notice.
 
 ## Tool filtering
 

@@ -6,9 +6,17 @@ description: "保持 Ante 为最新版本，并选择符合需求的发布通道
 
 Ante 以单一二进制文件分发并支持原地自我更新：运行中的会话会在后台安装新版本，`ante update` 则立即安装。两者都会针对当前二进制追踪的通道，重新运行首次安装使用的同一个 `install.sh` 脚本。
 
-本指南对应 **v0.4.11**。运行 `ante --version` 可查看已安装版本。
+本指南对应 **v0.5.0**。运行 `ante --version` 可查看已安装版本。
 
-如果从 v0.4.9 或更早的版本升级，请检查以下设置与脚本。
+如果从 v0.4 升级，请检查 **v0.5.0** 中的以下破坏性变更：
+
+- **合并 Bash 输出。** 后台命令现在只写入单个 `output.txt`，不再分别写入 `stdout.txt` 和 `stderr.txt`；Bash 结果和 `ShellOutput` 事件也改为单个 `output` 字段。请更新分别读取 `stdout` 或 `stderr` 的脚本、钩子或协议客户端；若只需保留单个输出流，请在命令中重定向另一个流。
+- **移除 `--disallowed-tools`。** 请将 `--disallowed-tools` 替换为 `--exclude-tools`。
+- **更严格的设置校验。** 当用户 `settings.json` 无法读取、不是合法 JSON 或某个会话设置类型错误时，Ante 现在会拒绝启动或恢复会话，而不是回退到默认权限设置。类型错误的界面显示设置会被单独跳过并提示。
+- **旧版已保存会话。** 早于 v0.5.0 保存的会话仍可正常打开，但其中旧格式的后台 `TaskEnd` 记录会被跳过并附带提示。
+- **协议线格式变更。** `TaskStart`、`TaskEnd`、`ShellOutput`、`SessionInfo.model` 与 `SessionUpdate.model` 均有线格式变更，并新增了 `StopAgent` 操作，详见[协议参考](/reference/protocol-reference)。桌面应用、TypeScript SDK 与网关尚未针对 v0.5.0 验证，如依赖这些组件请先锁定旧版本。
+
+如果从 v0.4.9 或更早的版本升级，也请检查以下设置与脚本：
 
 - **权限模式（v0.4.10）。** 未配置权限模式的交互式会话现在默认使用 Auto，文件修改和大多数 Shell 命令无需审批。若想沿用此前的 Strict 默认模式，请在 `~/.ante/settings.json` 或当前 [Profile](/configuration/profiles) 中设置 `"permission_mode": "strict"`。同时查看[权限规则如何作用于 Bash 脚本](/configuration/permission#rules)，包括管道和命令序列中的各条命令。
 - **提示词级别（v0.4.10）。** 将脚本中的 `--min-prompt` 和 `--prompt-level min` 改为 `--short-prompt`。已保存的 `"prompt_level": "min"` 会按 `short` 读取。
@@ -54,8 +62,8 @@ ante update
 使用 `--version` 安装指定版本：
 
 ```bash
-ante update --version v0.4.11
-ante update --version 0.4.11
+ante update --version v0.5.0
+ante update --version 0.5.0
 ```
 
 该方式会跳过通道的“版本更新校验”，因此可用于升级、重新安装当前版本，或回滚到已发布的历史版本。回滚时，Ante 会记录您回滚前的版本，避免后台更新立即将其重新安装。

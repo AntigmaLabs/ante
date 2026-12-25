@@ -60,7 +60,7 @@ TUI 要求 stdout 连接到系统终端。若重定向或通过管道输出（�
 | `--disable-auto-memory` | 强制禁用自动记忆，覆盖配置项。与 `--enable-auto-memory` 互斥。 |
 | `--tools <TOOLS>` | 用这些工具精确替换默认工具集。每次传入逗号分隔的值，也可重复使用参数；空格分隔列表会报错。覆盖 `tools` 配置。旧参数名 `--allowed-tools` 已移除。 |
 | `--include-tools <TOOLS>` | 在默认工具集或 `--tools` 基础集之上添加工具。每次传入逗号分隔的值，也可重复使用参数。覆盖本次运行对应的设置列表。 |
-| `--exclude-tools <TOOLS>` | 在 `--tools` 与 `--include-tools` 处理后移除工具。每次传入逗号分隔的值，也可重复使用参数。已弃用的别名 `--disallowed-tools` 仍可使用。覆盖本次运行对应的设置列表。 |
+| `--exclude-tools <TOOLS>` | 在 `--tools` 与 `--include-tools` 处理后移除工具。每次传入逗号分隔的值，也可重复使用参数。覆盖本次运行对应的设置列表。旧参数名 `--disallowed-tools` 已移除。 |
 | `--output-format <FORMAT>` | 无头模式输出格式：`json`、`human` 或 `minimal`（默认）。 |
 | `-p`, `--prompt <PROMPT>` | 无头模式下执行的任务提示词。支持标准输入管道。 |
 | `--draft <TEXT>` | 启动交互式 TUI 时，将文字放入输入框供编辑，不自动发送。可搭配 `--resume <SESSION_ID>`；与 `-p` / `--prompt` 互斥。 |
@@ -269,7 +269,7 @@ ante update [OPTIONS] [CHANNEL]
 | 参数标识 | 说明 |
 |---|---|
 | `--channel <CHANNEL>` | 更新追踪的发布通道。等同于位置参数形式。 |
-| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.4.11` 或 `0.4.11`）。与通道参数互斥。 |
+| `--version <VERSION>` | 安装指定的具体发布版本而非通道最新版。支持带或不带前缀 `v`（如 `v0.5.0` 或 `0.5.0`）。与通道参数互斥。 |
 | `-h`, `--help` | 打印帮助信息。 |
 
 ### 使用示例 {#ante-update-examples}
@@ -278,7 +278,7 @@ ante update [OPTIONS] [CHANNEL]
 ante update
 ante update nightly
 ante update --channel stable
-ante update --version v0.4.11
+ante update --version v0.5.0
 ```
 
 通过 Homebrew 安装（`brew install antigmalabs/tap/ante`）时，更新通过 `brew upgrade antigmalabs/tap/ante` 完成，仅跟踪 `stable`，并拒绝 `--version` 及其他通道。

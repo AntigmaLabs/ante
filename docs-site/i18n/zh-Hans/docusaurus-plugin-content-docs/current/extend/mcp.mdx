@@ -156,7 +156,7 @@ Ante 会跳过连接失败或无法获取工具列表的服务器。日志记录
 
 ### 协议兼容性 {#protocol-compatibility}
 
-两种传输方式下，Ante 都先尝试 `initialize`。若服务端以 JSON-RPC 错误拒绝，Ante 会建立新连接（stdio 会重新启动子进程），并尝试 `2026-07-28` 版本的 `server/discover`，另给 15 秒截止时间。超时、断连和其他握手失败会直接报告，不走此回退。stdio 服务的协议消息应输出到 stdout，诊断信息应输出到 stderr。
+对于 **Streamable HTTP**，Ante 会先尝试 `server/discover`；若服务端拒绝（如 method-not-found、invalid-request、协议版本不支持或服务端未初始化等错误），再回退到 `initialize`，两次尝试共享同一个 15 秒启动截止时间。对于 **stdio**，由于部分子进程服务遇到未知方法会直接退出，Ante 仍先尝试 `initialize`，仅当服务端返回 JSON-RPC 拒绝时才重启子进程尝试 `server/discover`，每次尝试各有 15 秒截止时间。超时、断连和其他握手失败会直接报告，不走回退流程。stdio 服务的协议消息应输出到 stdout，诊断信息应输出到 stderr。
 
 Ante 会响应服务端 ping，但不会声明 sampling、elicitation 或 roots 能力。采样请求返回 method-not-found，信息征询被拒绝，根目录列表为空。
 

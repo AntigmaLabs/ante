@@ -10,7 +10,7 @@ description: "Ante 会话中可供智能体调用的完整工具集及权限说�
 
 ### Read {#read}
 
-读取文本文件、图片和 PDF。长行内容完整返回而不截断。 读取文本文件时，`limit: 0` 与省略 `limit` 使用相同的范围。如果文件不存在，Ante 可能提示名称相近的文件，大目录中的提示搜索会限制扫描范围。
+读取文本文件、图片和 PDF。文本文件从 `offset`（默认第 1 行）起按页返回；每页在达到 `limit` 行或 100 KB（含行号前缀）时结束，以先到者为准，不再设 2,000 行默认上限。未读到文件末尾时，Read 会给出继续读取的下一个偏移量。`limit: 0` 与省略 `limit` 效果相同。长行内容完整返回而不截断（单行超过分页上限时会报错并提示改用 Bash 切片读取）。如果文件不存在，Ante 可能提示名称相近的文件，大目录中的提示搜索会限制扫描范围。
 
 PDF 在客户端本地完成页面渲染与内嵌文本提取，无需网络往返，且支持按页码范围限制读取，以便大文档分块阅读。
 
@@ -64,9 +64,9 @@ Bash 工具的等待时长决定了 Ante 何时返回后台任务句柄。等待
 
 自 v0.4.11 起，Bash 工具参数也接受 `timeout` 作为 `max_wait_ms` 的别名。两者均以毫秒为单位，控制返回后台句柄前的等待时长。命令可以继续在后台运行。
 
-如果等待结束时命令仍在运行，返回的句柄会列出进程 ID、部分输出，以及 `~/.ante/run/jobs/<proc-id>/` 下的 `status.json`、`stdout.txt` 和 `stderr.txt` 文件路径。
+如果等待结束时命令仍在运行，返回的句柄会列出进程 ID、部分输出，以及 `~/.ante/run/jobs/<proc-id>/` 下的 `status.json` 和 `output.txt` 文件路径（转录中以 `~` 开头显示，避免暴露用户名）。
 
-若命令在等待窗口内执行完毕，Ante 会直接返回内联输出。任一输出流超过 20,000 字节时，会保留开头和结尾，并在该流首行给出完整输出文件路径；这些文件会保留到后续清理。未截断的内联结果会立即清理句柄文件。
+标准输出和标准错误按写入顺序合并为单个 `output`；若只需保留单个输出流，请在命令中重定向另一个流。若命令在等待窗口内执行完毕，Ante 会直接返回内联输出。输出超过 20,000 字节时，会保留开头和结尾，并在首行给出完整 `output.txt` 文件路径；这些文件会保留到后续清理。未截断的内联结果会立即清理句柄文件。
 
 返回句柄后，即使重启 Ante，任务也会继续运行。任务退出后，Ante 会在模型的下一步或下一轮开始时报告退出码、运行时长、输出末尾和文件路径。你也可以[在 TUI 中查看后台任务](/usage/tui#background-jobs)。Ante 会保留运行中的任务。任务结束且目录连续 24 小时未变更后，Ante 会在后续启动时清理该目录。
 
@@ -74,9 +74,9 @@ Bash 工具的等待时长决定了 Ante 何时返回后台任务句柄。等待
 
 `status.json` 包含 `state`、`pid`、`started_at_ms`、`exit_code`，以及启动任务的会话 ID `session`（如有）。`state` 从 `running` 变为 `exited`；运行期间 `exit_code` 为 `null`。
 
-结果以 `status: exited` 和明确的 `exit_code` 开头，并仅在非空时分别给出 `stdout` 与 `stderr`。后台结果则以 `status: running` 开头，并列出进程 ID 与句柄文件。被信号终止的命令采用 Shell 的 `128 + signal` 退出码约定。
+结果以 `status: exited` 和明确的 `exit_code` 开头，有输出时紧跟单个 `output` 块。后台结果则以 `status: running` 开头，并列出进程 ID 与句柄文件。被信号终止的命令采用 Shell 的 `128 + signal` 退出码约定。
 
-受跟踪的后台任务完成时，客户端会收到关联原始工具调用的 [`TaskEnd`](/reference/protocol-reference#taskend) 事件；TUI 会原地更新该调用的任务状态。
+受跟踪的后台任务启动和完成时，客户端会收到按任务 ID 关联的 [`TaskStart`](/reference/protocol-reference#taskstart) 与 [`TaskEnd`](/reference/protocol-reference#taskend) 事件；TUI 会原地更新该调用的任务状态。
 
 针对交互式程序和持久 Shell，智能体通过内置的 `tmux` 技能在常规 Bash 调用中驱动命名 tmux 会话（`ante-*`）—— 发送的每个击键均经过正常的 Bash 权限检查。可通过 [`/term <name>`](/usage/tui#terminal-sessions) 随时查看或在会话中键入内容。
 
@@ -108,7 +108,11 @@ ANTE_BASH='nix develop -c bash -lc' ante
 
 ### Agent {#agent}
 
-派生子智能体以自主处理复杂任务。智能体根据任务特征自动挑选委派的子智能体，并可按需传入单次调用的 `model` 参数覆盖该子任务的模型（未指定时回退到子智能体定义或当前会话模型）。 可通过设置文件中的 [`max_concurrent_subagents`](/extend/subagents#concurrency-limit) 限制并发数量；达到上限后的调用会等待空位。
+派生子智能体以自主处理复杂任务。默认情况下，`Agent` 调用在后台运行并立即返回子智能体 ID，最终报告（或失败结果）随后以通知形式送达，让主智能体可以继续开展其他工作。传入 `wait: true` 会等待并直接把报告作为本次调用结果返回（同一消息中的多个等待调用仍并行运行）。智能体根据任务特征自动挑选委派的子智能体，并可按需传入单次调用的 `model` 参数覆盖该子任务的模型（未指定时回退到子智能体定义或当前会话模型）。可通过设置文件中的 [`max_concurrent_subagents`](/extend/subagents#concurrency-limit) 限制并发数量；达到上限后的调用会等待空位。
+
+### StopAgent {#stopagent}
+
+按 `id` 单独停止一个正在运行或排队中的后台子智能体，不影响其他运行中的子智能体，也不会中断当前轮次。仅父会话可用（子智能体不配备 `Agent` 或 `StopAgent`），无需审批。
 
 ### AskUser {#askuser}
 
@@ -148,7 +152,7 @@ ANTE_BASH='nix develop -c bash -lc' ante
 
 ## 默认工具集 {#default-tool-set}
 
-Ante 默认启用 `Read`、`Bash`、`AskUser`、`WebFetch`、`Edit`、`Write` 和 `Agent`。无头运行不包含 `AskUser`。当会话的提供商支持原生网络搜索时，会自动追加 `WebSearch`。
+Ante 默认启用 `Read`、`Bash`、`AskUser`、`WebFetch`、`Edit`、`Write`、`Agent` 和 `StopAgent`。无头运行不包含 `AskUser`。当会话的提供商支持原生网络搜索时，会自动追加 `WebSearch`。
 
 `TodoWrite` 与 `ViewImage` 为可选启用工具。
 
@@ -169,6 +173,6 @@ ante --include-tools TodoWrite,ViewImage -p "描述 assets/ 中的截图"
 ante --exclude-tools Bash,Write -p "纯只读分析"
 ```
 
-每个参数接收一个逗号分隔的值并可重复使用。空格分隔列表会报错，旧参数名 `--allowed-tools` 已不再接受（`--disallowed-tools` 仍作为 `--exclude-tools` 的弃用别名保留）。
+每个参数接收一个逗号分隔的值并可重复使用。空格分隔列表会报错，旧参数名 `--allowed-tools` 和 `--disallowed-tools` 均已不再接受。
 
 在这些参数中传入匹配器语法（如 `Bash(cargo test *)`）仅会按工具名进行过滤 —— 仍保留整个 `Bash` 工具可用。若要限制工具*允许执行的具体操作*，请配合使用[权限规则](/configuration/permission#tool-matchers)。

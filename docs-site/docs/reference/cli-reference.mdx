@@ -68,7 +68,7 @@ The TUI needs stdout attached to a terminal. Redirecting or piping it (`ante > l
 | `--disable-auto-memory` | Disable auto-memory for this run, overriding the `auto_memory` setting. Conflicts with `--enable-auto-memory`. |
 | `--tools <TOOLS>` | Replace the default tool set with exactly these tools. Pass a comma-separated value or repeat the flag; a space-separated list is rejected. Overrides the `tools` setting. The old `--allowed-tools` name has been removed. |
 | `--include-tools <TOOLS>` | Add tools on top of the default set, or on top of the `--tools` base set. Pass a comma-separated value or repeat the flag. Replaces the matching setting for this run. |
-| `--exclude-tools <TOOLS>` | Remove tools after `--tools` and `--include-tools` are applied. Pass a comma-separated value or repeat the flag. The deprecated `--disallowed-tools` alias remains accepted. Replaces the matching setting for this run. |
+| `--exclude-tools <TOOLS>` | Remove tools after `--tools` and `--include-tools` are applied. Pass a comma-separated value or repeat the flag. Replaces the matching setting for this run. The old `--disallowed-tools` name has been removed. |
 | `--output-format <FORMAT>` | Headless output format: `json`, `human`, or `minimal`. Defaults to `minimal`. |
 | `-p`, `--prompt <PROMPT>` | Prompt to run in headless mode. Also supports stdin when piped. |
 | `--draft <TEXT>` | Start the interactive TUI with editable text in the composer, without sending it. Works with `--resume <SESSION_ID>`; conflicts with `-p` / `--prompt`. |
@@ -281,7 +281,7 @@ The update command checks for a newer Ante release and installs it when one is a
 | Flag | Description |
 |---|---|
 | `--channel <CHANNEL>` | Release channel to update from. Equivalent to the positional form. |
-| `--version <VERSION>` | Install an exact release instead of the channel's newest release. Accepts values with or without a leading `v`, such as `v0.4.11` or `0.4.11`. Conflicts with channel arguments. |
+| `--version <VERSION>` | Install an exact release instead of the channel's newest release. Accepts values with or without a leading `v`, such as `v0.5.0` or `0.5.0`. Conflicts with channel arguments. |
 | `-h`, `--help` | Print command help. |
 
 ### Examples
@@ -290,7 +290,7 @@ The update command checks for a newer Ante release and installs it when one is a
 ante update
 ante update nightly
 ante update --channel stable
-ante update --version v0.4.11
+ante update --version v0.5.0
 ante --profile work update
 ```
 

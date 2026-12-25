@@ -7,9 +7,9 @@ description: "Settings file, project settings, and environment variables"
 
 Ante stores user preferences in `~/.ante/settings.json`. A repository can layer its own `.ante/settings.json` on top for everyone working in it — see [Project settings](#project-settings). Only explicitly set keys are written to `settings.json`; omitted keys keep their defaults.
 
-If Ante can't read or parse `settings.json` or `offline.json`, it reports the file and error, uses defaults for that file, and leaves the original on disk. Saves that would rewrite the file are blocked until you fix or remove it. An empty file counts as absent.
+If user `settings.json` cannot be read, is not valid JSON, or has a session setting of the wrong type, Ante refuses to start or resume the session and names the file and error — rather than falling back to defaults without your permission mode and rules. A mistyped display setting is skipped on its own with a notice, and the rest of the file applies. An empty file still counts as absent.
 
-When a file loads with an invalid [permission rule](/configuration/permission#rules) or [offline model entry](/local/offline#configuration-reference), the notice identifies the bad entry. The notice also tells you what to fix before Ante can save that file.
+When Ante saves a setting, it writes only what changed and keeps untouched entries it cannot read (including unknown keys, malformed [permission rules](/configuration/permission#rules), and skipped [offline model entries](/local/offline#configuration-reference)). Saving a load option for a skipped offline model is refused until you fix that entry by hand, so its other fields are not dropped. A save fails if the file itself cannot be read or parsed as JSON.
 
 Use `/config` in the TUI to search and change settings. Ante saves preferences to the active settings file immediately. Changes to **Render mode** apply live. Settings marked **(next session)**, such as `resize_reflow`, take effect the next time you start a session.
 
@@ -163,7 +163,10 @@ The `status_line` field controls which items appear in the top row of the TUI fo
 | `pr-link` | GitHub pull request link for the current branch (requires `gh`) |
 | `context-used` | Context-window usage, shown as `N% ctx` of the window remaining (omitted until known) |
 | `context-tokens` | Context-window usage in tokens, shown as `76k/200k ctx` (used over the window limit, the same figure as `/context`; omitted until known; off by default) |
-| `terminals` | Live `ante-*` tmux sessions, shown by name (omitted when none are running or tmux is unavailable) |
+| `tokens-per-second` | Output token throughput in `tok/s` for the active or last completed turn (omitted before the first response; off by default) |
+| `session-tokens` | Cumulative session tokens, shown as `<in> in / <out> out` (omitted when zero; off by default) |
+| `terminals` | Live `ante-*` tmux sessions, shown by name in the activity row (omitted when none are running or tmux is unavailable) |
+| `subagents` | Running subagent count in the current turn, shown in the activity row alongside background jobs and terminals (omitted when none are running; off by default) |
 
 When both `model-name` and `effort` are enabled, the model name includes the effort in parentheses, even at `min`. With both `current-dir` and `git-branch` enabled, the branch appears beside the directory. Here’s a typical footer.
 
@@ -179,7 +182,7 @@ Ante reads the branch from the nearest `.git` above the working directory, so it
 gpt-6.2-sol(high) · openai · project ⊂ fix-login · 42% ctx
 ```
 
-Default: all items except `context-tokens`, in the order above. Configure via `~/.ante/settings.json` or the `/statusline` command in the TUI.
+Default: all items except `context-tokens`, `tokens-per-second`, `session-tokens`, and `subagents`, in the order above. Configure via `~/.ante/settings.json` or the `/statusline` command in the TUI.
 
 ### Command-based status line
 
@@ -203,7 +206,7 @@ A plain string is accepted as shorthand: `"status_line_command": "echo hello"`.
 | `padding` | Extra horizontal padding in columns (default: `0`) |
 | `refresh_interval` | Also re-run every N seconds (minimum 1). Useful for clocks or external data. Omit to run only on session events |
 
-**How it works.** Ante pipes a JSON snapshot of the session to your command's stdin and displays whatever it prints to stdout. The command re-runs (debounced at 300ms) after each assistant message and whenever the model, provider, effort, pull request, working directory, or terminal size changes. Runs are capped at 5 seconds, and a newer run cancels the one in flight.
+**How it works.** Ante pipes a JSON snapshot of the session to your command's stdin and displays whatever it prints to stdout. The command re-runs (debounced at 300ms) after each assistant message and whenever the model, provider, effort, pull request, working directory, subagent or background-job activity, turn count, or terminal size changes. Runs are capped at 5 seconds, and a newer run cancels the one in flight.
 
 The JSON input is a compatible subset of [Claude Code's statusline input](https://code.claude.com/docs/en/statusline), so existing Claude Code statusline scripts work unchanged:
 
@@ -211,22 +214,32 @@ The JSON input is a compatible subset of [Claude Code's statusline input](https:
 {
   "cwd": "/work/repo",
   "session_id": "ses_...",
-  "version": "0.4.11",
-  "model": { "id": "claude-sonnet-5-5", "display_name": "claude-sonnet-5-5" },
+  "version": "0.5.0",
+  "model": { "id": "claude-sonnet-5-6", "display_name": "claude-sonnet-5-6" },
   "workspace": { "current_dir": "/work/repo", "project_dir": "/work/repo" },
   "thinking": { "enabled": true },
   "pr": { "number": 7, "url": "https://github.com/..." },
   "provider": "anthropic",
   "context_window": {
-    "context_window_size": 200000,
+    "context_window_size": 1000000,
     "total_input_tokens": 36000,
-    "used_percentage": 18,
-    "remaining_percentage": 82
-  }
+    "used_percentage": 4,
+    "remaining_percentage": 96
+  },
+  "subagents": { "running": 1, "total": 2 },
+  "tokens": {
+    "input_tokens": 12000,
+    "output_tokens": 3400,
+    "cache_read_tokens": 8000,
+    "total_tokens": 15400,
+    "output_tokens_per_second": 42.5
+  },
+  "background_jobs": 1,
+  "turns": 4
 }
 ```
 
-`pr` is present only when an open pull request is detected for the current branch; `context_window` is present after the first response when the model's context limit is known, and reports the raw window size alongside used/remaining percentages using Claude Code's field names. `provider` is an Ante extension. The `thinking` key keeps Claude Code's schema even though Ante's knob is [effort](/usage/models-and-thinking#effort): `enabled` is `true` whenever the session's effort is above `min`. The command also receives `COLUMNS` and `LINES` (current terminal size) and `ANTE_PROJECT_DIR` (nearest ancestor with `.git`) in its environment.
+`pr` is present only when an open pull request is detected for the current branch; `context_window` is present after the first response when the model's context limit is known, and reports the raw window size alongside used/remaining percentages using Claude Code's field names. `provider`, `subagents`, `tokens`, `background_jobs`, and `turns` are Ante extensions (`tokens.cache_read_tokens`, `tokens.cache_write_tokens`, and `tokens.output_tokens_per_second` are omitted when unavailable). The `thinking` key keeps Claude Code's schema even though Ante's knob is [effort](/usage/models-and-thinking#effort): `enabled` is `true` whenever the session's effort is above `min`. The command also receives `COLUMNS` and `LINES` (current terminal size) and `ANTE_PROJECT_DIR` (nearest ancestor with `.git`) in its environment.
 
 **Output.** Each line of stdout becomes a footer row (up to 8). ANSI colors and OSC 8 hyperlinks are rendered; color state carries across lines. Blank lines are dropped, and empty output renders a blank status line.
 

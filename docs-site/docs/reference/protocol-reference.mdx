@@ -72,6 +72,8 @@ Every message has a typed `Id` consisting of a prefix (up to 4 bytes) and a [ULI
 | `evt_` | Events (daemon → client) |
 | `ses_` | Session identifiers |
 | `step_` | Step identifiers |
+| `proc_` | Background Bash job identifiers |
+| `suba_` | Subagent task identifiers |
 
 Example: `op_01J5A3B7C9D0E1F2G3H4J5K6M7`
 
@@ -174,7 +176,7 @@ A `provider` change continues the conversation on the named catalog provider, ke
   "op": {
     "UpdateSession": {
       "provider": "openai",
-      "model": { "id": "gpt-6-luna", "temperature": 0.2, "effort": "min" },
+      "model": { "id": "gpt-6-luna", "effort": "min" },
       "permission_mode": "auto",
       "title": "auth refactor"
     }
@@ -188,7 +190,7 @@ A `provider` change continues the conversation on the named catalog provider, ke
 | Field | Type | Description |
 |---|---|---|
 | `provider` | `string?` | Catalog provider ID to switch to (e.g. `"openai"`), keeping the conversation. Refused with `Error` for an unknown ID or while a turn is in flight |
-| `model` | `ModelSpec?` | New model specification to use. Carries the whole request, `effort` included: a set `effort` overrides the catalog default; unset fields resolve from the catalog. Resolved on the session's provider — the one `provider` names when both are set |
+| `model` | `ModelUpdate?` | `{ id: string, effort?: Effort }` (since v0.5.0). Absent `effort` uses the user's saved effort for the model, else the catalog default. Resolved on the session's provider — the one `provider` names when both are set. Other model fields sent in an update are ignored |
 | `permission_mode` | `PermissionMode?` | New permission mode (`"strict"`, `"auto"`, or `"yolo"`) |
 | `title` | `string?` | Rename the session. The text is trimmed; an empty or whitespace-only string clears the title |
 | `credential` | `string?` | Pin a credential on the resulting provider; invalid or unavailable references, or changes during a running turn, are refused. `"auto"` clears the session pin. Omitted keeps the current provider's choice; switching providers uses its usable saved choice, else configured precedence |
@@ -411,6 +413,16 @@ Abort whatever is currently running.
 { "op": "Interrupt", "id": "op_..." }
 ```
 
+### StopAgent
+
+Stop one running or queued subagent of the current turn without interrupting the turn. `id` is the ID announced by the subagent's [`TaskStart`](#taskstart) event. Available since v0.5.0.
+
+```json
+{ "op": { "StopAgent": { "id": "suba_01ARZ..." } }, "id": "op_..." }
+```
+
+When stopped, the subagent finishes with `TaskEnd { id, status: "Cancelled" }` and the parent turn receives a notice so it can continue. An `id` that is unknown, already finished, or already stopped is a no-op. Also accepted while the session drains.
+
 ### Shutdown
 
 Request a graceful shutdown.
@@ -433,7 +445,7 @@ Emitted when a session is initialized. It announces the session identity, mutabl
 {
   "event": {
     "SessionStart": {
-      "model": { "id": "claude-sonnet-5-5", "max_tokens": 8192 },
+      "model": { "id": "claude-sonnet-5-6", "display_name": "Claude Sonnet 5.6", "effort": "medium" },
       "provider": {
         "id": "anthropic",
         "display_name": "Anthropic",
@@ -441,7 +453,7 @@ Emitted when a session is initialized. It announces the session identity, mutabl
       },
       "session_id": "ses_01ARZ...",
       "cwd": "/home/user/project",
-      "permission_mode": "strict",
+      "permission_mode": "auto",
       "skills": [],
       "subagents": []
     }
@@ -453,7 +465,7 @@ Emitted when a session is initialized. It announces the session identity, mutabl
 
 | Field | Type | Description |
 |---|---|---|
-| `model` | `ModelSpec` | Active model specification |
+| `model` | `ModelInfo` | Active model summary: `{ id: string, display_name?: string, effort?: Effort }` (since v0.5.0; `effort` is absent when none is sent to the provider) |
 | `provider` | `ProviderSpec` | Active provider (see below) |
 | `session_id` | `Id` | Unique session identifier |
 | `cwd` | `string` | Working directory path |
@@ -464,7 +476,7 @@ Emitted when a session is initialized. It announces the session identity, mutabl
 | `forked_from` | `Id?` | Source session ID for a fork. Omitted for sessions that were not forked; distinct from subagent parentage |
 | `rolled_from` | `Id?` | Source session continued by a rollover; omitted otherwise |
 
-The embedded `ModelSpec` uses the model fields documented in the [Catalog Reference](/reference/catalog-reference#model-fields). Since `v0.preview.92`, its optional `supported_efforts` field carries a custom model's accepted effort ladder; it replaces the old output-only `effort_options` field.
+Since v0.5.0, `SessionInfo.model` carries only `ModelInfo` (`id`, optional `display_name`, and optional `effort`) rather than the full catalog `ModelSpec`; clients that need full model metadata such as `context_limit` or `supported_efforts` read it from [`ante catalog`](/reference/cli-reference#ante-catalog). Unknown fields are ignored, so logs saved by older versions that announced a full catalog entry still decode cleanly.
 
 **ProviderSpec fields:**
 
@@ -728,15 +740,25 @@ Emitted when a tool execution completes.
 
 `tool_name` is populated even when execution never starts, so clients can render denied, cancelled, and malformed calls without reconstructing the name from a preceding event. Older events may deserialize it as an empty string. There is no separate `is_error` field: derive it from `status` (`Completed` is the only non-error status). Every accepted tool call gets a terminal `ToolEnd`, and concurrently running calls emit it independently as each one settles.
 
-#### TaskEnd
+#### TaskStart
 
-Emitted when tracked work handed off by a tool call finishes, such as a Bash command that outlived its inline wait window. Available since v0.2.3. The earlier `ToolEnd` completes the tool call and returns the background handle; it does not mean the process has exited.
+Emitted when a Bash job that outlived its inline wait window, or a subagent, starts. Available since v0.5.0.
 
 ```json
-{ "event": { "TaskEnd": { "tool_use_id": "tool_use_abc123", "exit_code": 0 } } }
+{ "event": { "TaskStart": { "id": "proc_01ARZ...", "tool_use_id": "tool_use_abc123" } } }
 ```
 
-`tool_use_id` identifies the original call. `exit_code` is the process exit code (`128 + signal` for signal termination), or `null` if the exit could not be observed. Clients can use it to settle the original running-job display. The event is persisted and replayed when the session resumes.
+`id` names the task until its [`TaskEnd`](#taskend) (and is the ID passed to [`StopAgent`](#stopagent) for a subagent). `tool_use_id` links back to the `ToolStart` call that launched it.
+
+#### TaskEnd
+
+Emitted when a tracked background Bash job or subagent finishes. Updated in v0.5.0 to key by the task's own `id` and report a `ToolEndStatus` (replacing the earlier `{ tool_use_id, exit_code }` shape).
+
+```json
+{ "event": { "TaskEnd": { "id": "proc_01ARZ...", "status": "Completed" } } }
+```
+
+`id` matches the preceding [`TaskStart`](#taskstart). `status` is a `ToolEndStatus` (`Completed`, `Cancelled`, `Denied`, or `Failed`) indicating how the task ended, or would have ended had its call waited. Both events are persisted and replayed when the session resumes; sessions saved before v0.5.0 still open, with their legacy `TaskEnd` records skipped with a notice.
 
 ### Compaction events
 
@@ -892,20 +914,21 @@ User input recorded for session replay. This variant is written to the persisted
 
 #### ShellOutput
 
-Answer to a `ShellInput` operation: the command that ran and what it produced.
+Answer to a `ShellInput` operation: the command that ran and what it wrote. Updated in v0.5.0 to use one combined `output` string in place of `stdout` and `stderr`.
 
 ```json
 {
   "event": {
     "ShellOutput": {
       "command": "git status",
-      "stdout": "On branch main...",
-      "stderr": "",
+      "output": "On branch main...",
       "exit_code": 0
     }
   }
 }
 ```
+
+`output` holds exactly what the command wrote to stdout and stderr, in the order written. Anything Ante itself reports about the run follows on the same `parent` operation ID: a note (such as a command still running in the background) arrives as `Info`, and a command that never started arrives as `Error`.
 
 #### Ambient
 

@@ -19,7 +19,7 @@ Ante persists configuration and state on the local filesystem. This page is a re
 | `~/.ante/.system/` | Bundled skills and sub-agents managed by the installed Ante version |
 | `~/.ante/sessions/<session-id>/` | Persisted sessions (for `/resume` and `--resume`) |
 | `~/.ante/projects/<project-id>/memory/` | Per-project auto-memory |
-| `~/.ante/run/jobs/<proc-id>/` | Background Bash job handles: `status.json`, `stdout.txt`, and `stderr.txt` |
+| `~/.ante/run/jobs/<proc-id>/` | Background Bash job handles: `status.json` and `output.txt` |
 | `~/.ante/run/offline/` | Managed router process record (`router.json`) and model presets (`presets.ini`), retained so a kept router can be reused by a later launch |
 | `~/.ante/run/serve.sock` | Default Unix socket for [`ante serve --sock`](/reference/cli-reference#ante-serve); a `serve.sock.lock` sibling holds the host's exclusive lock |
 | OS cache dir (`~/Library/Caches/ante`, `$XDG_CACHE_HOME/ante`) | Oversized WebFetch response spill files |
@@ -90,7 +90,7 @@ A project's `.ante/settings.json` layers session settings over the user file, in
 
 Each `~/.ante/sessions/<session-id>/` directory holds the resumable dialog, event log, and metadata. Metadata includes the session's creation time and last activity; the resume picker orders by last activity, falling back to creation time for older snapshots. Forks also record `forked_from`, the source session ID. The size shown in `/resume` is the size of `events.jsonl` (zero if missing), not the entire session directory or its context-token count.
 
-On resume, Ante restores the session from its saved snapshot and replays `events.jsonl` to display the history. If the log contains damaged records, it replays the valid entries and reports how many records it skipped.
+On resume, Ante restores the session from its saved snapshot and replays `events.jsonl` to display the history. If the log contains damaged records, it replays the valid entries and reports how many records it skipped. Sessions saved before v0.5.0 still open, with their earlier background `TaskEnd` records skipped with a notice.
 
 A rewind appends a `SessionRewound` record to `events.jsonl` and saves the shortened dialog. The raw event log keeps the earlier messages and tool outputs; replay hides the abandoned branch using the rewind record and saved dialog. Rewinding does not erase that content from disk or create an `abandoned/` copy. See [rewind and fork](/usage/tui#rewind-a-conversation) for the conversation-only restore boundaries.
 
