@@ -58,10 +58,11 @@ fn anthropic_tool_choice(request: &ChatRequest) -> Result<Option<AnthropicToolCh
     let Some(choice) = request.resolved_tool_choice()? else {
         return Ok(None);
     };
-    if request.model.replace('.', "-").contains("claude-sonnet-5-5")
-        && matches!(choice, ToolChoice::Required | ToolChoice::Tool(_))
+    let model = request.model.replace('.', "-");
+    if matches!(choice, ToolChoice::Required | ToolChoice::Tool(_))
+        && (model.contains("claude-sonnet-5-5") || is_claude_56(&model))
     {
-        bail!("Claude Sonnet 5.5 does not support forced tool_choice");
+        bail!("{} does not support forced tool_choice", request.model);
     }
     Ok(Some(match choice {
         ToolChoice::Required => AnthropicToolChoice::Any,
@@ -144,7 +145,7 @@ pub(in crate::anthropic) fn to_message_request(
 /// How a model takes its effort knob over Anthropic Messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ModelClass {
-    /// Adaptive thinking that cannot be turned off (Opus 5.5, Fable 5).
+    /// Adaptive thinking that cannot be turned off (Opus 5.5, Sonnet and Opus 5.6, Fable 5).
     AlwaysOnAdaptive,
     /// Sonnet 5.5 uses between-tools thinking at the lowest setting.
     AdaptiveBetweenTools,
@@ -154,9 +155,13 @@ enum ModelClass {
     Budget,
 }
 
+fn is_claude_56(normalized: &str) -> bool {
+    normalized.contains("claude-opus-5-6") || normalized.contains("claude-sonnet-5-6")
+}
+
 fn model_class(model_id: &str) -> ModelClass {
     let m = model_id.replace('.', "-");
-    if m.contains("claude-opus-5-5") || m.contains("claude-fable-5") {
+    if is_claude_56(&m) || m.contains("claude-opus-5-5") || m.contains("claude-fable-5") {
         return ModelClass::AlwaysOnAdaptive;
     }
     if m.contains("claude-sonnet-5-5") {
@@ -403,12 +408,16 @@ mod tests {
     }
 
     #[test]
-    fn claude_55_uses_supported_thinking_settings() {
+    fn claude_uses_supported_thinking_settings() {
         for model_id in [
             "claude-sonnet-5-5",
             "anthropic/claude-sonnet-5.5",
             "claude-opus-5-5",
             "anthropic/claude-opus-5.5",
+            "claude-sonnet-5-6",
+            "anthropic/claude-sonnet-5.6",
+            "claude-opus-5-6",
+            "anthropic/claude-opus-5.6",
         ] {
             for effort in
                 [Effort::Min, Effort::Low, Effort::Medium, Effort::High, Effort::XHigh, Effort::Max]
@@ -422,7 +431,7 @@ mod tests {
                     to_message_request(&request, Some(ThinkingDisplay::Detailed), None).unwrap(),
                 )
                 .unwrap();
-                if model_id.contains("sonnet") && effort == Effort::Min {
+                if model_id.replace('.', "-").contains("sonnet-5-5") && effort == Effort::Min {
                     // between_tools rejects display and budget_tokens.
                     assert_eq!(wire["thinking"], serde_json::json!({"type": "between_tools"}));
                     assert!(wire.get("output_config").is_none());

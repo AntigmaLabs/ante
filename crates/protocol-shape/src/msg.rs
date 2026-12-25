@@ -44,6 +44,11 @@ pub enum Op {
     StartSession(SessionRequest),
     UpdateSession(SessionUpdate),
     Interrupt,
+    /// Stop one running subagent of the current turn. `id` is the one its
+    /// `TaskStart` gave.
+    StopAgent {
+        id: Id,
+    },
     UserInput(String),
     ShellInput(String),
     Steer(String),
@@ -186,10 +191,15 @@ pub enum Evt {
         usage: Usage,
     },
     UserInput(String),
+    /// A command the user ran in the session's shell. `output` holds exactly
+    /// what it wrote to stdout and stderr, in the order written. Anything
+    /// else about the run follows on the same parent: a note, such as a
+    /// command that is still running, as `Info`, and a command that never
+    /// started as `Error`.
     ShellOutput {
         command: String,
-        stdout: String,
-        stderr: String,
+        #[serde(default)]
+        output: String,
         exit_code: Option<i32>,
     },
     AgentMessage(String),
@@ -201,13 +211,18 @@ pub enum Evt {
     ToolStart(ToolUse),
     ToolUpdate(ToolUpdate),
     ToolEnd(ToolEnd),
-    /// Work a tool call handed off ended: a Bash job that outlived its wait
-    /// window. `tool_use_id` is the call whose `ToolEnd` reported the hand-off.
-    /// `exit_code` is the process exit code, `128 + signal` for a signal
-    /// death, absent only when the exit could not be observed.
-    TaskEnd {
+    /// A Bash job that outlived its call, or a subagent, started.
+    /// `id` names it until its `TaskEnd`. `tool_use_id` is the call that
+    /// started it.
+    TaskStart {
+        id: Id,
         tool_use_id: String,
-        exit_code: Option<i32>,
+    },
+    /// It ended. `status` is how its call ends, or would have ended had it
+    /// waited.
+    TaskEnd {
+        id: Id,
+        status: ToolEndStatus,
     },
     CompactStart,
     /// Compaction finished. A present `summary` is the text that replaced
@@ -537,12 +552,33 @@ pub struct ProviderSpec {
 /// choice, and no remembered one.
 pub const CREDENTIAL_AUTO: &str = "auto";
 
+/// The model a session runs on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ModelInfo {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    /// The effort in use; absent when none is sent to the provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Effort>,
+}
+
+/// A model requested for a session.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ModelUpdate {
+    pub id: String,
+    /// Absent uses the user's saved effort for the model, else the catalog's
+    /// default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Effort>,
+}
+
 /// A session's announced state: its identity and mutable settings
 /// (`SessionStart`, `SessionUpdated`) plus the capabilities it was equipped
 /// with, which are fixed for the session's lifetime.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SessionInfo {
-    pub model: ModelSpec,
+    pub model: ModelInfo,
     pub provider: ProviderSpec,
     pub session_id: Id,
     pub cwd: PathBuf,
@@ -590,12 +626,10 @@ pub struct SessionUpdate {
     /// from configured precedence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credential: Option<String>,
-    /// Model change, taking effect on the next turn. The spec carries the
-    /// whole request, `effort` included: a set `effort` overrides the
-    /// catalog default; unset fields resolve from the catalog. Resolved on
-    /// the session's provider — the one `provider` names when both are set.
+    /// Model change, taking effect on the next turn. Resolved on the
+    /// session's provider — the one `provider` names when both are set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<ModelSpec>,
+    pub model: Option<ModelUpdate>,
     /// Permission mode change, taking effect on the next turn without
     /// aborting an in-flight one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1087,10 +1121,10 @@ pub enum Scope {
 #[cfg(test)]
 mod tests {
     use super::{
-        ContextBreakdown, Effort, Evt, Id, ModelSpec, Notice, Op, PermissionMode, PromptLevel,
-        ProviderSpec, QuestionAnswer, QuestionOption, QuestionReply, QuestionSpec, ReviewDecision,
-        Rollover, SessionInfo, SessionRequest, ToolDecision, ToolEnd, ToolEndStatus, ToolUse,
-        TurnEndStatus, TurnPauseReason, Usage, WeightClass,
+        ContextBreakdown, Effort, Evt, Id, ModelInfo, ModelSpec, Notice, Op, PermissionMode,
+        PromptLevel, ProviderSpec, QuestionAnswer, QuestionOption, QuestionReply, QuestionSpec,
+        ReviewDecision, Rollover, SessionInfo, SessionRequest, ToolDecision, ToolEnd,
+        ToolEndStatus, ToolUse, TurnEndStatus, TurnPauseReason, Usage, WeightClass,
     };
     use std::path::PathBuf;
 
@@ -1130,14 +1164,20 @@ mod tests {
     }
 
     #[test]
-    fn task_end_round_trips_with_observed_or_unobserved_exit() {
-        for exit_code in [Some(2), None] {
-            let json = serde_json::json!({
-                "TaskEnd": { "tool_use_id": "bash-1", "exit_code": exit_code }
-            });
+    fn task_events_name_the_task_by_its_own_id() {
+        let id = Id::new("proc");
+        for (event, json) in [
+            (
+                Evt::TaskStart { id, tool_use_id: "bash-1".to_string() },
+                serde_json::json!({ "TaskStart": { "id": id, "tool_use_id": "bash-1" } }),
+            ),
+            (
+                Evt::TaskEnd { id, status: ToolEndStatus::Failed },
+                serde_json::json!({ "TaskEnd": { "id": id, "status": "Failed" } }),
+            ),
+        ] {
+            assert_eq!(serde_json::to_value(event).unwrap(), json);
             let event: Evt = serde_json::from_value(json.clone()).unwrap();
-            assert!(matches!(&event, Evt::TaskEnd { tool_use_id, exit_code: code }
-                if tool_use_id == "bash-1" && *code == exit_code));
             assert_eq!(serde_json::to_value(event).unwrap(), json);
         }
     }
@@ -1439,7 +1479,6 @@ mod tests {
     #[test]
     fn session_initialized_title_is_optional_on_the_wire() {
         let mut payload = SessionInfo {
-            model: model_spec("m"),
             provider: provider_spec("p"),
             session_id: Id::new("ses"),
             cwd: PathBuf::from("/tmp"),
@@ -1496,6 +1535,23 @@ mod tests {
             base_url: format!("https://api.{name}.test/v1"),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn session_model_reads_a_full_catalog_entry() {
+        // Logs saved before the model was trimmed announce the whole entry.
+        let model: ModelInfo = serde_json::from_value(serde_json::json!({
+            "id": "m",
+            "display_name": "M",
+            "context_limit": 1000,
+            "effort": "high",
+            "weight_class": "cruiser",
+        }))
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(model).unwrap(),
+            serde_json::json!({"id": "m", "display_name": "M", "effort": "high"})
+        );
     }
 
     #[test]

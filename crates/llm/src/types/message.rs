@@ -253,80 +253,6 @@ impl std::fmt::Display for Content {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{Content, ContentPart, ImageDimensions, Message};
-    use serde_json::json;
-
-    #[test]
-    fn image_dimensions_round_trip_with_redactable_payloads() {
-        let dimensions = ImageDimensions { width: 640, height: 480 };
-        let content = Content::Parts(vec![
-            ContentPart::image("image/png".into(), "aW1hZ2U=".into(), Some(dimensions)),
-            ContentPart::image("image/jpeg".into(), "anBlZw==".into(), None),
-            ContentPart::image_url("https://example.com/image.png".into()),
-        ]);
-        let saved = serde_json::to_value(&content).unwrap();
-        // Event-log redaction identifies binary data by its sibling MIME type.
-        assert_eq!(
-            saved["Parts"],
-            json!([
-                {"Image": {
-                    "Base64": {"media_type": "image/png", "data": "aW1hZ2U="},
-                    "dimensions": {"width": 640, "height": 480}
-                }},
-                {"Image": {"Base64": {"media_type": "image/jpeg", "data": "anBlZw=="}}},
-                {"Image": {"Url": {"url": "https://example.com/image.png"}}}
-            ])
-        );
-        assert_eq!(serde_json::from_value::<Content>(saved).unwrap(), content);
-    }
-
-    // Tags are saved only when set, so a message saved before they existed
-    // loads the same as one that has none.
-    #[test]
-    fn tags_are_saved_only_when_set() {
-        let mut message = Message::model("answer".to_string());
-        let saved = serde_json::to_value(&message).unwrap();
-        assert!(saved.get("tags").is_none());
-        assert!(serde_json::from_value::<Message>(saved).unwrap().tags.is_empty());
-
-        message.tags.insert("phase".to_string(), "final_answer".to_string());
-        let saved = serde_json::to_value(&message).unwrap();
-        assert_eq!(saved["tags"]["phase"], "final_answer");
-        assert_eq!(serde_json::from_value::<Message>(saved).unwrap().tags, message.tags);
-    }
-
-    #[test]
-    fn a_reminder_is_the_text_on_its_own_lines_between_the_tags() {
-        assert_eq!(
-            ContentPart::reminder("runtime rule".to_string()),
-            ContentPart::Text("<system-reminder>\nruntime rule\n</system-reminder>".to_string())
-        );
-    }
-
-    #[test]
-    fn content_trim_thinkings() {
-        let mut c = Content::Parts(vec![
-            ContentPart::Text("hello".to_string()),
-            ContentPart::Thinking { text: "thinking".to_string(), signature: None },
-        ]);
-        let trimmed = c.trim_thinkings();
-        assert_eq!(trimmed, 1);
-        assert!(
-            matches!(&c, Content::Parts(parts) if parts.len() == 1 && matches!(&parts[0], ContentPart::Text(t) if t == "hello"))
-        );
-
-        let mut c = Content::Parts(vec![
-            ContentPart::Thinking { text: "thinking".to_string(), signature: None },
-            ContentPart::Thinking { text: "thinking".to_string(), signature: None },
-        ]);
-        let trimmed = c.trim_thinkings();
-        assert_eq!(trimmed, 2);
-        assert!(c.is_empty());
-    }
-}
-
 /// One turn of a conversation.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Message {
@@ -399,5 +325,79 @@ impl Message {
 impl std::fmt::Display for Message {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}: {}", self.role, self.content)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Content, ContentPart, ImageDimensions, Message};
+    use serde_json::json;
+
+    #[test]
+    fn image_dimensions_round_trip_with_redactable_payloads() {
+        let dimensions = ImageDimensions { width: 640, height: 480 };
+        let content = Content::Parts(vec![
+            ContentPart::image("image/png".into(), "aW1hZ2U=".into(), Some(dimensions)),
+            ContentPart::image("image/jpeg".into(), "anBlZw==".into(), None),
+            ContentPart::image_url("https://example.com/image.png".into()),
+        ]);
+        let saved = serde_json::to_value(&content).unwrap();
+        // Event-log redaction identifies binary data by its sibling MIME type.
+        assert_eq!(
+            saved["Parts"],
+            json!([
+                {"Image": {
+                    "Base64": {"media_type": "image/png", "data": "aW1hZ2U="},
+                    "dimensions": {"width": 640, "height": 480}
+                }},
+                {"Image": {"Base64": {"media_type": "image/jpeg", "data": "anBlZw=="}}},
+                {"Image": {"Url": {"url": "https://example.com/image.png"}}}
+            ])
+        );
+        assert_eq!(serde_json::from_value::<Content>(saved).unwrap(), content);
+    }
+
+    // Tags are saved only when set, so a message saved before they existed
+    // loads the same as one that has none.
+    #[test]
+    fn tags_are_saved_only_when_set() {
+        let mut message = Message::model("answer".to_string());
+        let saved = serde_json::to_value(&message).unwrap();
+        assert!(saved.get("tags").is_none());
+        assert!(serde_json::from_value::<Message>(saved).unwrap().tags.is_empty());
+
+        message.tags.insert("phase".to_string(), "final_answer".to_string());
+        let saved = serde_json::to_value(&message).unwrap();
+        assert_eq!(saved["tags"]["phase"], "final_answer");
+        assert_eq!(serde_json::from_value::<Message>(saved).unwrap().tags, message.tags);
+    }
+
+    #[test]
+    fn a_reminder_is_the_text_on_its_own_lines_between_the_tags() {
+        assert_eq!(
+            ContentPart::reminder("runtime rule".to_string()),
+            ContentPart::Text("<system-reminder>\nruntime rule\n</system-reminder>".to_string())
+        );
+    }
+
+    #[test]
+    fn content_trim_thinkings() {
+        let mut c = Content::Parts(vec![
+            ContentPart::Text("hello".to_string()),
+            ContentPart::Thinking { text: "thinking".to_string(), signature: None },
+        ]);
+        let trimmed = c.trim_thinkings();
+        assert_eq!(trimmed, 1);
+        assert!(
+            matches!(&c, Content::Parts(parts) if parts.len() == 1 && matches!(&parts[0], ContentPart::Text(t) if t == "hello"))
+        );
+
+        let mut c = Content::Parts(vec![
+            ContentPart::Thinking { text: "thinking".to_string(), signature: None },
+            ContentPart::Thinking { text: "thinking".to_string(), signature: None },
+        ]);
+        let trimmed = c.trim_thinkings();
+        assert_eq!(trimmed, 2);
+        assert!(c.is_empty());
     }
 }

@@ -247,7 +247,8 @@ fn anthropic_error_kind(
 
     if let Some(error_type) = error_type {
         match error_type {
-            "authentication_error" | "permission_error" => return LlmErrorKind::Auth,
+            "authentication_error" => return LlmErrorKind::Auth,
+            "permission_error" => return LlmErrorKind::Forbidden,
             "rate_limit_error" => return LlmErrorKind::RateLimited,
             "api_error" => return LlmErrorKind::ServerError,
             "overloaded_error" => return LlmErrorKind::Overloaded,

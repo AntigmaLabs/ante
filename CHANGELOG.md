@@ -1,5 +1,52 @@
 # Changelog
 
+## v0.5.0 - 2026-12-25
+
+Subagents now run in the background: the model can keep working while they run, wait for a report, or stop one, and so can you. A Bash command's stdout and stderr are now one output. This opens the 0.5 series with a few breaks: see Breaking.
+
+### Breaking
+The Wire changes below are also breaking for protocol clients.
+- A background command writes one `output.txt` in place of `stdout.txt` and `stderr.txt`, and Bash results have one `output`. A script or hook that read either stream reads `output`; to keep one stream alone, redirect the other in the command
+- `--disallowed-tools` is removed: use `--exclude-tools`
+- A settings file that can't be read, isn't valid JSON or has a session setting of the wrong type now refuses the session and names the problem. Before, Ante started on defaults, without your permission mode and rules. A mistyped display setting is skipped on its own
+- Sessions saved by an earlier version still open, but their background task ends are skipped, with a notice
+
+### Added
+- **Background subagents.** An `Agent` call returns at once and its report arrives when it is done. With `wait: true` the call returns the report itself
+- **Stop one subagent** without interrupting the turn: Backspace or Delete on its row in the agents panel. The model has a `StopAgent` tool
+- The agents panel shows how full each subagent's context is
+- Status line items `tokens-per-second`, `session-tokens` and `subagents`, off by default. `status_line_command` also receives subagents, tokens, background jobs and turns
+- Claude Sonnet 5.6 and Opus 5.6 replace 5.5 on Anthropic and OpenRouter
+- Gemini Helium replaces Hydrogen on Gemini, Vertex and OpenRouter; GPT-6.3 Astra replaces 6.2 on Antix
+- OpenRouter: Kimi K3.2 Flash replaces K2.7 Code, Hy4.1 Flash replaces Hy4 Flash, and the delisted Muse Spark 1.3 Contributor is removed
+
+### Changed
+- Read returns up to 100 KB per page, with no 2,000-line default, and says where to continue
+- Saving a setting changes only that setting and keeps entries Ante can't read
+- Job file paths are shown from `~`, which keeps your username out of that part of the transcript
+- HTTP MCP servers are reached through the newer discovery handshake first, then `initialize`
+- The TUI uses much less CPU when idle or waiting
+- Offline engine updated to llama.cpp b13499
+
+### Fixed
+- A headless `--resume` no longer fails because the default provider is disconnected, applies `--effort` without `--model`, and doesn't repeat old notices
+- Ctrl-R history search no longer crashes or misses matches on uppercase queries
+- Anthropic permission errors are no longer reported as sign-in failures
+- Built-in `grep -o` piped to `head` stops early instead of collecting every match
+
+### Wire
+- `TaskEnd` is `{ id, status }`, and a new `TaskStart { id, tool_use_id }` comes before it. Both cover Bash jobs and subagents
+- `ShellOutput` has one `output` in place of `stdout` and `stderr`. Ante's own notes follow as `Info` or `Error`
+- `SessionInfo.model` is `{ id, display_name, effort }`, and `SessionUpdate.model` is `{ id, effort }`; other model fields in an update are ignored
+- New op `StopAgent { id }`
+- The desktop app, the TypeScript SDK and the gateway have not been checked against this release: pin your version until they are updated
+
+### Other
+- Dependency updates
+
+### Crates
+- Public crates published as 0.5.0: ante-protocol-shape, ante-llm, ante-sdk
+
 ## v0.4.11 - 2026-12-17
 
 Bash honors a `timeout` argument, the built-in `grep` and `find` accept a few more common options, and models with a 1M-token context compact earlier.

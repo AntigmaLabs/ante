@@ -57,11 +57,36 @@ fn http_inference_scope_rejection_requires_oauth_recovery() {
 }
 
 #[test]
-fn ordinary_permission_error_remains_api_auth_failure() {
-    let error = anthropic_stream_error(
-        "permission_error".to_string(),
-        "API key lacks access to this model".to_string(),
-    );
+fn http_permission_error_preserves_provider_refusal() {
+    let message = "the request was refused by moderation";
+    let error = classify_anthropic_http_response(ClientResponse {
+        status: reqwest::StatusCode::FORBIDDEN,
+        headers: reqwest::header::HeaderMap::new(),
+        body: serde_json::json!({
+            "error": { "type": "permission_error", "message": message }
+        })
+        .to_string(),
+    });
+
+    assert_eq!(error.kind, LlmErrorKind::Forbidden);
+    assert_eq!(error.status(), Some(reqwest::StatusCode::FORBIDDEN));
+    assert_eq!(error.detail.provider_code.as_deref(), Some("permission_error"));
+    assert_eq!(error.detail.message, message);
+    assert_eq!(error.retry_delay(1), None);
+}
+
+#[test]
+fn stream_permission_error_preserves_access_denial() {
+    let message = "API key lacks access to this model";
+    let error = anthropic_stream_error("permission_error".into(), message.into());
+
+    assert_eq!(error.kind, LlmErrorKind::Forbidden);
+    assert_eq!(error.detail.message, message);
+}
+
+#[test]
+fn authentication_error_remains_auth() {
+    let error = anthropic_stream_error("authentication_error".into(), "invalid x-api-key".into());
 
     assert_eq!(error.kind, LlmErrorKind::Auth);
 }
@@ -1072,15 +1097,22 @@ fn tool_choice_maps_onto_the_messages_api() {
 }
 
 #[test]
-fn sonnet_55_rejects_forced_tool_choice_before_sending() {
+fn sonnet_55_and_claude_56_reject_forced_tool_choice_before_sending() {
     use crate::types::ToolChoice;
 
-    for model_id in ["claude-sonnet-5-5", "anthropic/claude-sonnet-5.5"] {
+    for model_id in [
+        "claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5.5",
+        "claude-sonnet-5-6",
+        "anthropic/claude-sonnet-5.6",
+        "claude-opus-5-6",
+        "anthropic/claude-opus-5.6",
+    ] {
         let model = ModelSpec { id: model_id.into(), ..Default::default() };
         for choice in [ToolChoice::Required, ToolChoice::Tool("grep".into())] {
             let request =
                 ChatRequest { tool_choice: Some(choice), ..tool_request(&model, &["grep"]) };
-            let expected = "Claude Sonnet 5.5 does not support forced tool_choice";
+            let expected = format!("{model_id} does not support forced tool_choice");
             assert_eq!(to_message_request(&request, None, None).unwrap_err().to_string(), expected);
         }
         let request = ChatRequest {
