@@ -220,6 +220,65 @@ class TrajectoryTests(unittest.TestCase):
         )
         self.assertEqual(results[1]["extra"]["updates"][0]["message"], "reading")
 
+    def test_background_outcomes_follow_launches_across_reused_call_ids(self):
+        stream = [
+            usage(input_tokens=10),
+            event("ToolStart", {"id": "a", "name": "Bash"}),
+            event("ToolStart", {"id": "b", "name": "Bash"}),
+            event("TaskStart", {"id": "job-1", "tool_use_id": "a"}),
+            event("TaskStart", {"id": "job-2", "tool_use_id": "b"}),
+            event("ToolUpdate", {"tool_use_id": "a", "message": "starting"}),
+            event("ToolEnd", {"tool_use_id": "a", "status": "Completed", "result_json": "started"}),
+            event("ToolEnd", {"tool_use_id": "b", "status": "Completed"}),
+            usage(input_tokens=20),
+            event("ToolStart", {"id": "a", "name": "Read"}),
+            event("ToolEnd", {"tool_use_id": "a", "status": "Completed"}),
+            event("TaskEnd", {"id": "job-2", "status": "Failed"}),
+            event("TaskEnd", {"id": "job-1", "status": "Completed"}),
+        ]
+        record = trajectory(stream)
+        first, second = record.steps
+        a, b = first.observation.results
+        self.assertEqual(a.content, "started")
+        self.assertEqual(a.extra["updates"][0]["message"], "starting")
+        self.assertEqual((a.extra["task_id"], a.extra["task_status"]), ("job-1", "Completed"))
+        self.assertEqual(
+            b.extra, {"status": "Completed", "task_id": "job-2", "task_status": "Failed"}
+        )
+        self.assertEqual(second.observation.results[0].extra, {"status": "Completed"})
+        self.assertEqual(record.final_metrics.total_prompt_tokens, 30)
+
+    def test_agent_task_can_end_before_tool_returns(self):
+        stream = [
+            event("ToolStart", {"id": "a", "name": "Agent", "args": {"wait": True}}),
+            event("TaskStart", {"id": "child", "tool_use_id": "a"}),
+            event("TaskEnd", {"id": "child", "status": "Cancelled"}),
+            event("ToolEnd", {"tool_use_id": "a", "status": "Completed"}),
+        ]
+        (result,) = trajectory(stream).steps[0].observation.results
+        self.assertEqual(
+            result.extra, {"status": "Completed", "task_id": "child", "task_status": "Cancelled"}
+        )
+
+    def test_only_matching_task_events_enrich_existing_results(self):
+        stream = [
+            usage(input_tokens=10),
+            event("ToolStart", {"id": "a", "name": "Bash"}),
+            event("TaskStart", {"id": "open", "tool_use_id": "a"}),
+            event("ToolEnd", {"tool_use_id": "a", "status": "Completed"}),
+            event("TaskEnd", {"id": "unrelated", "status": "Failed"}),
+            event("ToolStart", {"id": "b", "name": "Bash"}),
+            event("ToolEnd", {"tool_use_id": "b", "status": "Completed"}),
+            event("TaskStart", {"id": "late", "tool_use_id": "b"}),
+            event("ToolStart", {"id": "c", "name": "Agent"}),
+            event("TaskStart", {"id": "child", "tool_use_id": "c"}),
+            event("TaskEnd", {"id": "child", "status": "Completed"}),
+        ]
+        (step,) = trajectory(stream).steps
+        a, b = step.observation.results
+        self.assertEqual(a.extra, {"status": "Completed", "task_id": "open"})
+        self.assertEqual(b.extra, {"status": "Completed"})
+
     def test_real_transcript_preserves_session_tools_and_per_step_usage(self):
         stream = fixture("ante-real-run-slice.jsonl")
         data = trajectory(stream).to_json_dict()

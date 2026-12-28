@@ -560,6 +560,8 @@ def trajectory_from_events(
     owner: dict[str, int] = {}
     updates = {}
     results = {}
+    task_ids: dict[tuple[int, str], str] = {}
+    task_statuses: dict[str, str | None] = {}
 
     def add_step(source, message, **fields) -> Step:
         step = Step(
@@ -598,6 +600,22 @@ def trajectory_from_events(
             previous.metrics = _metrics_from_usage(usage_from_event(event))
             previous.llm_call_count = 1
             current = None
+        elif name == "TaskStart" and isinstance(data, dict):
+            call_id = _id_text(data.get("tool_use_id"))
+            task_id = _id_text(data.get("id"))
+            if call_id not in owner or not task_id or task_id in task_statuses:
+                continue
+            # Capture the open call now. Later steps can reuse its ID.
+            launch = (owner[call_id], call_id)
+            if launch not in results and launch not in task_ids:
+                task_ids[launch] = task_id
+                task_statuses[task_id] = None
+        elif name == "TaskEnd" and isinstance(data, dict):
+            task_id = _id_text(data.get("id"))
+            status = data.get("status")
+            if task_id in task_statuses and task_statuses[task_id] is None:
+                if isinstance(status, str) and status:
+                    task_statuses[task_id] = status
         elif name == "ToolUpdate" and isinstance(data, dict):
             call_id = _id_text(data.get("tool_use_id"))
             updates.setdefault(call_id, []).append(
@@ -640,6 +658,13 @@ def trajectory_from_events(
 
     if not steps:
         return None
+
+    # TaskEnd can precede or follow ToolEnd. Keep the launch status separate.
+    for launch, task_id in task_ids.items():
+        if (result := results.get(launch)) is not None:
+            result.extra = {**(result.extra or {}), "task_id": task_id}
+            if status := task_statuses[task_id]:
+                result.extra["task_status"] = status
 
     # Assemble once in invocation order, regardless of parallel completion order.
     for step in steps:
