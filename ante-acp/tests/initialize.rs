@@ -56,6 +56,15 @@ async fn initialize_reports_the_adapter() {
 }
 
 #[tokio::test]
+async fn initialize_advertises_session_loading() {
+    let response =
+        initialize_with(fake_ante("load", "echo 'ante 0.2.1'")).await.expect("initialize succeeds");
+
+    let capabilities = response.agent_capabilities;
+    assert!(capabilities.load_session, "loadSession must be advertised");
+}
+
+#[tokio::test]
 async fn initialize_offers_terminal_login_to_clients_that_can_run_it() {
     let response = initialize_as(
         fake_ante("auth", "echo 'ante 0.2.1'"),
