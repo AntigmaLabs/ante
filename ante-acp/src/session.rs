@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use agent_client_protocol::schema::v1::{SessionMode, SessionModeState};
-use ante_sdk::protocol::{Evt, Op, PermissionMode, SessionRequest};
+use ante_sdk::protocol::{Evt, Id, Op, PermissionMode, SessionRequest};
 use ante_sdk::{Client, EventReceiver, OpSender};
 use anyhow::{Context, Result, bail};
 use tracing::debug;
@@ -38,6 +38,39 @@ pub async fn start(client: Client, cwd: PathBuf) -> Result<Started> {
                 Evt::SessionStart(info) => return Ok(info),
                 Evt::Error(message) => bail!("{message}"),
                 other => debug!(?other, "event before the session started"),
+            }
+        }
+        bail!("host closed before announcing the session")
+    })
+    .await
+    .context("host did not announce the session in time")??;
+    Ok(Started { id: info.session_id.to_string(), mode: info.permission_mode, ops, events })
+}
+
+/// Reopen a saved conversation on a freshly connected host and wait for its
+/// announcement. The host replays the saved conversation as ordinary session
+/// events afterwards, on the returned event stream.
+pub async fn resume(client: Client, id: Id) -> Result<Started> {
+    let request = Op::ResumeSession {
+        session_id: id,
+        unattended: false,
+        terminal: false,
+        tools: None,
+        include_tools: None,
+        // Nothing can answer a question yet, so the tool stays out.
+        exclude_tools: Some(vec!["AskUser".to_string()]),
+        credential: None,
+        permission_mode: None,
+        max_steps_per_turn: None,
+    };
+    client.send(request).await.context("host connection closed")?;
+    let (ops, mut events) = client.into_parts();
+    let info = tokio::time::timeout(START_TIMEOUT, async {
+        while let Some(msg) = events.recv().await {
+            match msg.event {
+                Evt::SessionStart(info) => return Ok(info),
+                Evt::Error(message) => bail!("{message}"),
+                other => debug!(?other, "event before the session resumed"),
             }
         }
         bail!("host closed before announcing the session")
@@ -143,6 +176,40 @@ mod tests {
 
         let error = start(client, PathBuf::from("/work")).await.err().expect("start fails");
         assert!(error.to_string().contains("host closed"), "{error:#}");
+    }
+
+    #[tokio::test]
+    async fn resume_requests_the_saved_session_and_returns_its_announcement() {
+        let (client, mut ops, events) = fake_host();
+        let saved = Id::ses();
+        let started = tokio::spawn(resume(client, saved));
+
+        let Op::ResumeSession { session_id, unattended, exclude_tools, .. } =
+            ops.recv().await.expect("an op").op
+        else {
+            panic!("expected ResumeSession");
+        };
+        assert_eq!(session_id, saved);
+        assert!(!unattended);
+        assert_eq!(exclude_tools, Some(vec!["AskUser".to_string()]));
+
+        let mut info = session_info(PermissionMode::Strict);
+        info.session_id = saved;
+        let id = info.session_id.to_string();
+        events.send(event_msg(Evt::SessionStart(Box::new(info)), None)).unwrap();
+
+        let started = started.await.unwrap().expect("resume succeeds");
+        assert_eq!(started.id, id);
+        assert_eq!(started.mode, PermissionMode::Strict);
+    }
+
+    #[tokio::test]
+    async fn resume_reports_the_hosts_error() {
+        let (client, _ops, events) = fake_host();
+        events.send(event_msg(Evt::Error("no saved session with that id".into()), None)).unwrap();
+
+        let error = resume(client, Id::ses()).await.err().expect("resume fails");
+        assert!(error.to_string().contains("no saved session"), "{error:#}");
     }
 
     #[test]

@@ -3,19 +3,20 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::schema::v1::{
     AgentCapabilities, CancelNotification, Implementation, InitializeRequest, InitializeResponse,
-    NewSessionRequest, NewSessionResponse, PromptCapabilities, PromptRequest, PromptResponse,
-    RequestPermissionRequest, SessionNotification, SetSessionModeRequest, SetSessionModeResponse,
-    ToolCallUpdate,
+    LoadSessionRequest, LoadSessionResponse, NewSessionRequest, NewSessionResponse,
+    PromptCapabilities, PromptRequest, PromptResponse, RequestPermissionRequest,
+    SessionNotification, SetSessionModeRequest, SetSessionModeResponse, ToolCallUpdate,
 };
 use agent_client_protocol::{
     Agent, ConnectionTo, Error, ErrorCode, Responder, Stdio, on_receive_notification,
     on_receive_request,
 };
-use ante_sdk::protocol::{Id, Op, ReviewDecision, ToolDecision, op_msg};
+use ante_sdk::protocol::{Evt, Id, Op, ReviewDecision, ToolDecision, op_msg};
 use ante_sdk::{ConnectOptions, Endpoint, EventReceiver, OpSender};
 use tokio::sync::Mutex;
 use tracing::{info, warn};
@@ -43,8 +44,8 @@ struct Session {
 /// Serve ACP on this process's stdin/stdout until the client closes them.
 pub async fn run(executable: PathBuf, agent: PathBuf) -> Result<(), Error> {
     let state = Arc::new(State { executable, agent, sessions: Mutex::new(HashMap::new()) });
-    let (init, new, prompt, mode, cancel) =
-        (state.clone(), state.clone(), state.clone(), state.clone(), state);
+    let (init, new, load, prompt, mode, cancel) =
+        (state.clone(), state.clone(), state.clone(), state.clone(), state.clone(), state);
     Agent
         .builder()
         .name("ante-acp")
@@ -54,9 +55,11 @@ pub async fn run(executable: PathBuf, agent: PathBuf) -> Result<(), Error> {
                     Ok(()) => responder.respond(
                         InitializeResponse::new(ProtocolVersion::V1)
                             .agent_info(Implementation::new("ante-acp", env!("CARGO_PKG_VERSION")))
-                            .agent_capabilities(AgentCapabilities::new().prompt_capabilities(
-                                PromptCapabilities::new().image(true).embedded_context(true),
-                            ))
+                            .agent_capabilities(
+                                AgentCapabilities::new().load_session(true).prompt_capabilities(
+                                    PromptCapabilities::new().image(true).embedded_context(true),
+                                ),
+                            )
                             .auth_methods(auth::methods(
                                 &request.client_capabilities,
                                 &init.agent,
@@ -90,6 +93,43 @@ pub async fn run(executable: PathBuf, agent: PathBuf) -> Result<(), Error> {
                     match new_session(&state, request.cwd, cx).await {
                         Ok((id, mode)) => responder
                             .respond(NewSessionResponse::new(id).modes(session::mode_state(mode))),
+                        Err(error) => responder.respond_with_error(error_with(
+                            ErrorCode::InternalError,
+                            format!("{error:#}"),
+                        )),
+                    }
+                })
+            },
+            on_receive_request!(),
+        )
+        .on_receive_request(
+            async move |request: LoadSessionRequest, responder, connection| {
+                if !request.mcp_servers.is_empty() {
+                    info!(count = request.mcp_servers.len(), "ignoring the client's MCP servers");
+                }
+                if !request.additional_directories.is_empty() {
+                    info!(
+                        count = request.additional_directories.len(),
+                        "ignoring the client's additional directories"
+                    );
+                }
+                let Ok(session_id) = request.session_id.0.parse::<Id>() else {
+                    return responder.respond_with_error(error_with(
+                        ErrorCode::InvalidParams,
+                        format!("unknown session `{}`", request.session_id.0),
+                    ));
+                };
+                if load.sessions.lock().await.contains_key(&*request.session_id.0) {
+                    return responder.respond_with_error(error_with(
+                        ErrorCode::InvalidParams,
+                        format!("session `{}` is already open", request.session_id.0),
+                    ));
+                }
+                let state = load.clone();
+                let cx = connection.clone();
+                connection.spawn(async move {
+                    match load_session(&state, session_id, request.cwd, cx).await {
+                        Ok(response) => responder.respond(response),
                         Err(error) => responder.respond_with_error(error_with(
                             ErrorCode::InternalError,
                             format!("{error:#}"),
@@ -193,6 +233,63 @@ async fn new_session(
     Ok((started.id, started.mode))
 }
 
+/// How long a replayed conversation must stay silent before the load counts
+/// as delivered. The host replays the saved conversation in one burst before
+/// any client op can start new work; later events belong to the live session.
+const REPLAY_QUIET: Duration = Duration::from_millis(500);
+
+/// Spawn a host for `cwd`, resume the saved conversation, deliver the
+/// replayed events to the client, and keep the session open like a new one.
+async fn load_session(
+    state: &Arc<State>,
+    id: Id,
+    cwd: PathBuf,
+    connection: ConnectionTo<agent_client_protocol::Client>,
+) -> anyhow::Result<LoadSessionResponse> {
+    let options = ConnectOptions {
+        executable: Some(state.executable.clone()),
+        cwd: Some(cwd.clone()),
+        ..Default::default()
+    };
+    let client = ante_sdk::connect(Endpoint::Stdio, options).await?;
+    let started = session::resume(client, id).await?;
+    info!(session = %started.id, "ante session resumed");
+
+    let mut events = started.events;
+    let mut translator = Translator::new(cwd.clone());
+    let quiet = tokio::time::sleep(REPLAY_QUIET);
+    tokio::pin!(quiet);
+    loop {
+        tokio::select! {
+            biased;
+            maybe = events.recv() => {
+                match maybe {
+                    Some(msg) => {
+                        if let Some(Out::Update(update)) = translator.handle(msg.event)
+                            && connection
+                                .send_notification(SessionNotification::new(
+                                    started.id.clone(),
+                                    *update,
+                                ))
+                                .is_err()
+                        {
+                            anyhow::bail!("the client went away during the replay");
+                        }
+                        quiet.as_mut().reset(tokio::time::Instant::now() + REPLAY_QUIET);
+                    },
+                    None => break,
+                }
+            }
+            _ = quiet.as_mut() => break,
+        }
+    }
+
+    let session = Session { ops: started.ops, turn_live: false, pending: Vec::new() };
+    state.sessions.lock().await.insert(started.id.clone(), session);
+    tokio::spawn(pump(started.id.clone(), cwd, events, connection, state.clone()));
+    Ok(LoadSessionResponse::new().modes(session::mode_state(started.mode)))
+}
+
 async fn pump(
     id: String,
     cwd: PathBuf,
@@ -202,6 +299,10 @@ async fn pump(
 ) {
     let mut translator = Translator::new(cwd);
     while let Some(msg) = events.recv().await {
+        // The client already shows the prompts it sends.
+        if matches!(msg.event, Evt::UserInput(_)) {
+            continue;
+        }
         match translator.handle(msg.event) {
             Some(Out::Update(update)) => {
                 if let Err(error) =

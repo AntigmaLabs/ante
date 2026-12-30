@@ -48,6 +48,7 @@ impl Translator {
                 Some(Out::TurnStarted)
             }
             Evt::TurnEnd { status, .. } => Some(Out::TurnEnded(outcome(status))),
+            Evt::UserInput(text) => user_message(text),
             Evt::MessageDelta(text) => {
                 self.streamed_message |= !text.is_empty();
                 message(text)
@@ -62,9 +63,7 @@ impl Translator {
             Evt::Thinking(text) => {
                 (!std::mem::take(&mut self.streamed_thinking)).then(|| thought(text)).flatten()
             }
-            Evt::Info(text)
-            | Evt::InfoBlockStart { header: text, .. }
-            | Evt::InfoBlockAppend { detail: text, .. } => thought(text),
+            Evt::Info(notice) => thought(notice.to_string()),
             Evt::Error(text) => message(format!("Error: {text}")),
             Evt::ToolStart(tool) => Some(Out::Update(Box::new(self.tools.start(tool)))),
             Evt::ToolUpdate(update) => {
@@ -89,6 +88,10 @@ fn message(text: String) -> Option<Out> {
     (!text.is_empty()).then(|| Out::Update(Box::new(SessionUpdate::AgentMessageChunk(chunk(text)))))
 }
 
+fn user_message(text: String) -> Option<Out> {
+    (!text.is_empty()).then(|| Out::Update(Box::new(SessionUpdate::UserMessageChunk(chunk(text)))))
+}
+
 fn thought(text: String) -> Option<Out> {
     (!text.is_empty()).then(|| Out::Update(Box::new(SessionUpdate::AgentThoughtChunk(chunk(text)))))
 }
@@ -103,15 +106,16 @@ fn outcome(status: TurnEndStatus) -> Result<StopReason, Error> {
     match status {
         TurnEndStatus::Completed => Ok(StopReason::EndTurn),
         TurnEndStatus::Interrupted { .. } => Ok(StopReason::Cancelled),
-        TurnEndStatus::Error { kind, headline, details } => {
-            let (code, message) = match kind.as_deref() {
+        TurnEndStatus::Error(notice) => {
+            let (code, message) = match notice.kind.as_deref() {
                 Some("oauth") => (
                     ErrorCode::AuthRequired,
-                    format!("{headline}; run `ante auth login` in a terminal"),
+                    format!("{}; run `ante auth login` in a terminal", notice.headline),
                 ),
-                _ => (ErrorCode::InternalError, headline),
+                _ => (ErrorCode::InternalError, notice.headline),
             };
-            Err(Error::new(code.into(), message).data(json!({ "kind": kind, "details": details })))
+            Err(Error::new(code.into(), message)
+                .data(json!({ "kind": notice.kind, "details": notice.details })))
         }
     }
 }
@@ -119,7 +123,7 @@ fn outcome(status: TurnEndStatus) -> Result<StopReason, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ante_sdk::protocol::{Id, PermissionMode, SessionInfo};
+    use ante_sdk::protocol::{Id, Notice, PermissionMode, SessionInfo};
 
     /// The text of a message (`false`) or thought (`true`) chunk.
     fn chunk_text(out: Option<Out>) -> Option<(bool, String)> {
@@ -137,6 +141,23 @@ mod tests {
 
     fn turn_end(status: TurnEndStatus) -> Evt {
         Evt::TurnEnd { turn_id: Id::new("turn"), status, steps: 1 }
+    }
+
+    #[test]
+    fn replayed_user_input_becomes_a_user_chunk() {
+        let mut translator = Translator::new(PathBuf::from("/work"));
+        let Some(Out::Update(update)) = translator.handle(Evt::UserInput("keep going".into()))
+        else {
+            panic!("expected an update");
+        };
+        let SessionUpdate::UserMessageChunk(chunk) = *update else {
+            panic!("expected a user chunk");
+        };
+        let ContentBlock::Text(text) = chunk.content else {
+            panic!("expected text");
+        };
+        assert_eq!(text.text, "keep going");
+        assert!(translator.handle(Evt::UserInput(String::new())).is_none());
     }
 
     #[test]
@@ -198,11 +219,11 @@ mod tests {
         };
         assert_eq!(reason, StopReason::Cancelled);
 
-        let expired = TurnEndStatus::Error {
+        let expired = TurnEndStatus::Error(Notice {
             kind: Some("oauth".into()),
             headline: "sign-in expired".into(),
             details: vec!["HTTP 401".into()],
-        };
+        });
         let Some(Out::TurnEnded(Err(error))) = translator.handle(turn_end(expired)) else {
             panic!("expected a failed turn");
         };
@@ -212,11 +233,11 @@ mod tests {
         );
         assert_eq!(error.data.unwrap()["details"][0], "HTTP 401");
 
-        let limited = TurnEndStatus::Error {
+        let limited = TurnEndStatus::Error(Notice {
             kind: Some("rate_limited".into()),
             headline: "rate limited".into(),
             details: vec![],
-        };
+        });
         let Some(Out::TurnEnded(Err(error))) = translator.handle(turn_end(limited)) else {
             panic!("expected a failed turn");
         };
@@ -256,12 +277,12 @@ mod tests {
             Some((true, "settings notice".into()))
         );
         assert_eq!(
-            chunk_text(translator.handle(Evt::InfoBlockStart {
-                id: "mcp".into(),
-                header: "Connecting MCP".into(),
-                loading: true
-            })),
-            Some((true, "Connecting MCP".into()))
+            chunk_text(translator.handle(Evt::Info(Notice {
+                kind: None,
+                headline: "Connecting MCP".into(),
+                details: vec!["server offline".into()],
+            }))),
+            Some((true, "Connecting MCP\n  - server offline".into()))
         );
         assert_eq!(
             chunk_text(translator.handle(Evt::Error("boom".into()))),
