@@ -1,0 +1,9 @@
+{
+  "mcp_servers": {
+    "searchapi": {
+      "url": "https://www.searchapi.io/mcp",
+      "headers": { "X-MCP-Token": "<your-mcp-token>" },
+      "enabled_tools": ["google_search_light", "google_news_light", "google_scholar", "google_resolve"]
+    }
+  }
+}
