@@ -14,7 +14,7 @@ pub const ANTE_ENV: &str = "ANTE";
 pub const SKIP_VERSION_CHECK_ENV: &str = "ANTE_ACP_SKIP_VERSION_CHECK";
 /// The oldest `ante` this adapter drives: the release whose wire protocol it
 /// is built against.
-pub const MIN_VERSION: Version = Version { major: 0, minor: 2, patch: 1 };
+pub const MIN_VERSION: Version = Version { major: 0, minor: 5, patch: 0 };
 /// Bound on `ante --version` so a hung executable cannot hang `initialize`.
 const VERSION_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 

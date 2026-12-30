@@ -66,7 +66,7 @@ Zed, in `settings.json`:
 
 ## Requirements
 
-`ante` 0.2.1 or newer, checked with `ante --version` when the client sends
+`ante` 0.5.0 or newer, checked with `ante --version` when the client sends
 `initialize`. Set `ANTE_ACP_SKIP_VERSION_CHECK=1` to skip the check
 (development builds of `ante` report `0.1.0`).
 

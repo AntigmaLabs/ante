@@ -45,7 +45,7 @@ async fn initialize_as(
 
 #[tokio::test]
 async fn initialize_reports_the_adapter() {
-    let response = initialize_with(fake_ante("current", "echo 'ante 0.2.1'"))
+    let response = initialize_with(fake_ante("current", "echo 'ante 0.5.0'"))
         .await
         .expect("initialize succeeds");
 
@@ -58,7 +58,7 @@ async fn initialize_reports_the_adapter() {
 #[tokio::test]
 async fn initialize_advertises_session_loading() {
     let response =
-        initialize_with(fake_ante("load", "echo 'ante 0.2.1'")).await.expect("initialize succeeds");
+        initialize_with(fake_ante("load", "echo 'ante 0.5.0'")).await.expect("initialize succeeds");
 
     let capabilities = response.agent_capabilities;
     assert!(capabilities.load_session, "loadSession must be advertised");
@@ -67,7 +67,7 @@ async fn initialize_advertises_session_loading() {
 #[tokio::test]
 async fn initialize_offers_terminal_login_to_clients_that_can_run_it() {
     let response = initialize_as(
-        fake_ante("auth", "echo 'ante 0.2.1'"),
+        fake_ante("auth", "echo 'ante 0.5.0'"),
         InitializeRequest::new(ProtocolVersion::V1).client_capabilities(
             ClientCapabilities::new().auth(AuthCapabilities::new().terminal(true)),
         ),
@@ -83,7 +83,7 @@ async fn initialize_offers_terminal_login_to_clients_that_can_run_it() {
 
 #[tokio::test]
 async fn initialize_offers_no_login_to_clients_without_terminal_auth() {
-    let response = initialize_with(fake_ante("no-auth", "echo 'ante 0.2.1'"))
+    let response = initialize_with(fake_ante("no-auth", "echo 'ante 0.5.0'"))
         .await
         .expect("initialize succeeds");
 
@@ -97,12 +97,12 @@ async fn initialize_refuses_an_old_ante() {
         .expect_err("old ante is refused");
 
     assert!(error.message.contains("ante 0.1.0"), "{}", error.message);
-    assert!(error.message.contains("0.2.1"), "{}", error.message);
+    assert!(error.message.contains("0.5.0"), "{}", error.message);
 }
 
 #[tokio::test]
 async fn initialize_refuses_a_failing_ante() {
-    let error = initialize_with(fake_ante("failing", "echo 'ante 0.2.1'; exit 3"))
+    let error = initialize_with(fake_ante("failing", "echo 'ante 0.5.0'; exit 3"))
         .await
         .expect_err("a failing ante is refused even if it prints a version");
 

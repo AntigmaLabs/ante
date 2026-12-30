@@ -16,7 +16,7 @@ use agent_client_protocol::{
     Agent, ConnectionTo, Error, ErrorCode, Responder, Stdio, on_receive_notification,
     on_receive_request,
 };
-use ante_sdk::protocol::{Id, Op, ReviewDecision, ToolDecision, op_msg};
+use ante_sdk::protocol::{Evt, Id, Op, ReviewDecision, ToolDecision, op_msg};
 use ante_sdk::{ConnectOptions, Endpoint, EventReceiver, OpSender};
 use tokio::sync::Mutex;
 use tracing::{info, warn};
@@ -299,6 +299,10 @@ async fn pump(
 ) {
     let mut translator = Translator::new(cwd);
     while let Some(msg) = events.recv().await {
+        // The client already shows the prompts it sends.
+        if matches!(msg.event, Evt::UserInput(_)) {
+            continue;
+        }
         match translator.handle(msg.event) {
             Some(Out::Update(update)) => {
                 if let Err(error) =
