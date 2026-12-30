@@ -73,7 +73,9 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `--max-steps-per-turn <N>` | 限制智能体每轮的回复步骤数。每一轮都会重新计数，包括 `--check` 验证轮次。适用于新建与恢复的会话 |
 | `--offline-model [MODEL]` | 通过 llama.cpp 运行[离线模型](/local/offline)：可传模型 ID、GGUF 路径或文件名，或 Hugging Face 上的 GGUF 文件。省略值时使用已保存的模型。引擎和模型缺失时会自动安装和下载。与 `--model`、`--provider` 互斥 |
 
-无头模式恢复会话时保留已保存的系统提示词及提示词模式；提示词参数只作用于全新会话。模型调用与 TUI 共用流式传输及空闲超时，即使选定输出格式只显示完整消息也是如此。
+无头模式恢复会话时，默认使用该会话已保存的提供商和模型。如果该提供商已断开，请重新连接，或传入 `--provider` 切换。可只传入 `--effort` 来调整恢复后所用模型的思考深度。如果同时传入 `--provider` 和 `--effort`，并省略 `--model`，思考深度会应用于该提供商的默认模型。已保存的系统提示词及提示词级别会随会话恢复。提示词参数只作用于全新会话。
+
+模型调用与 TUI 共用流式传输及空闲超时，即使选定输出格式只显示完整消息也是如此。
 
 上限按智能体的回复步骤计数。在最后一步给出最终回复时，该轮会正常结束。最后一次回复请求的工具调用仍会在轮次结束前接受会话权限检查。
 
@@ -163,7 +165,7 @@ ante --yolo -p "run cargo clippy and fix all warnings"
 ### 代码生成（Code generation） {#code-generation}
 
 ```bash
-ante --model claude-sonnet-5-5 --check \
+ante --model claude-sonnet-5-6 --check \
   -p "add comprehensive unit tests for src/core/session.rs"
 ```
 

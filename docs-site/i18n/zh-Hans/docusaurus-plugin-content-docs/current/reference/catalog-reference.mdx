@@ -179,8 +179,8 @@ Ante 为各会话填入对话 ID。恢复会话时保留 ID，分叉则使用新
   "providers": {
     "anthropic": {
       "preferred_models": [
-        { "id": "claude-opus-5-5", "effort": "max" },
-        { "id": "claude-sonnet-5-5", "effort": "high", "max_tokens": 64000 }
+        { "id": "claude-opus-5-6", "effort": "max" },
+        { "id": "claude-sonnet-5-6", "effort": "high", "max_tokens": 64000 }
       ]
     },
     "openai": {
@@ -209,7 +209,7 @@ ante --provider openrouter-responses --model openai/gpt-6.3-astra
 | --- | --- | --- |
 | `openrouter` | Chat Completions | `deepseek/deepseek-v4.1-flash-1214` |
 | `openrouter-responses` | Responses | `openai/gpt-6.3-astra` |
-| `openrouter-anthropic` | Anthropic Messages | `anthropic/claude-sonnet-5.5` |
+| `openrouter-anthropic` | Anthropic Messages | `anthropic/claude-sonnet-5.6` |
 
 `openrouter-responses` 的模型列表还包括 `openai/gpt-6.2-astra-pro`、`openai/gpt-6.2-sol` 和 `openai/gpt-6.2-sol-pro`。OpenRouter 的内置预设已移除 Gemini Argon。运行 `ante catalog` 可查看当前版本的预设，也可浏览 [OpenRouter 模型列表](https://openrouter.ai/models)。
 
@@ -368,7 +368,7 @@ Ante 按请求顺序保留最新图片，并将较早的图片替换为文本，
 
 ### Anthropic API 行为 {#anthropic-api-behavior}
 
-Anthropic 协议使用 API 版本 `2026-10-21`。Claude 5.5 模型原生接收对话中的系统消息，不支持此功能的模型在需要时接收提醒文本。API 密钥与订阅凭据均支持工具输入流式传输。Anthropic 自有 API 的搜索使用服务端结果筛选。
+Anthropic 协议使用 API 版本 `2026-10-21`。Claude 5.5 及更新的模型原生接收对话中的系统消息，不支持此功能的模型在需要时接收提醒文本。API 密钥与订阅凭据均支持工具输入流式传输。Anthropic 自有 API 的搜索使用服务端结果筛选。
 
 ### Anthropic 提示词缓存 {#anthropic-prompt-caching}
 

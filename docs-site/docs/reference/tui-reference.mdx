@@ -139,7 +139,7 @@ Ante persists sessions to disk when session saving is enabled (the default). Use
 On resume, Ante:
 - Restores the conversation history remaining after any rewinds
 - Re-discovers agents and skills in the project directory (unless the session was started with `--no-skills`)
-- Preserves the saved system prompts and prompt mode (including `--system-prompt`, `--append-system-prompt`, and `--prompt-level`) while refreshing tool definitions
+- Preserves the saved system prompts and prompt level (including `--system-prompt`, `--append-system-prompt`, and `--prompt-level`) while refreshing tool definitions
 - Supplies environment details in the context before each turn and reloads the memory index when [auto-memory](/extend/memory#how-it-works) applies to the saved prompts
 - Keeps the TUI's current permission mode, including after a rewind, and reloads permission rules from current settings; old snapshots do not restore a saved mode
 - Replays visible events from the persisted log to rebuild the conversation view, omitting rewound branches with no 200-event cap
@@ -306,7 +306,7 @@ Prefix any input with `!` to run it directly as a shell command instead of sendi
 !cargo build
 ```
 
-The command runs in your own login shell (`$SHELL -lc`, falling back to `/bin/sh`) from the current working directory, with a 120-second timeout. The command appears in the conversation as soon as it is invoked, before it finishes. Its output is fed to the agent as context for the next turn, so you can run a command yourself and then ask the agent to act on what it printed.
+The command appears in the conversation immediately and runs from the current working directory using your login shell (`$SHELL -lc`, or `/bin/sh -c` if `SHELL` is unset). If it is still running after five seconds, Ante shows the output so far and the paths to `status.json` and `output.txt`. The command continues in the background and its final output and exit status appear when it finishes. You can ask Ante to act on that output in the next turn.
 
 :::note
 Bash mode runs locally and is never gated by the permission system — typing `!` is the authorization. This is separate from the agent's own `Bash` tool, which still goes through tool approval. A bare `!` with nothing after it is sent as a normal message. Interactive programs (editors, pagers) won't work, since bash mode has no terminal input.
@@ -352,7 +352,7 @@ On by default; disable with `"tips": false` in `~/.ante/settings.json`. Show his
 ## CLI flags for TUI mode
 
 ```bash
-ante --model claude-sonnet-5-5
+ante --model claude-sonnet-5-6
 ante --provider openai
 ante --profile work
 ante --no-skills

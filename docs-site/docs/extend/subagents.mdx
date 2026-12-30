@@ -63,14 +63,13 @@ Frontmatter is read the same way as [skill frontmatter](/extend/skills#creating-
 
 ## How sub-agents work
 
-When the main agent encounters a task that matches a sub-agent's description, it uses the `Agent` tool to spawn the sub-agent:
+Try this prompt to review a change with a sub-agent.
 
-1. The main agent evaluates available sub-agents and their descriptions
-2. It delegates the task via the `Agent` tool with a detailed prompt, optionally specifying a per-call `model` override
-3. By default, the `Agent` call runs in the **background** — it returns immediately with the sub-agent's ID so the main agent can keep working or launch more sub-agents, and the final report (or failure) arrives later as a notification
-4. Passing `wait: true` makes the `Agent` call wait and return the report directly as its result (multiple waiting calls in one message still run in parallel)
+> Ask an explorer to find tests that cover the changed behavior. While it searches, summarize the diff. Use its report to identify any gaps before you finish.
 
-If a waiting child turn does not complete, the `Agent` call fails and includes the reason, the child's last message, and its transcript path when available. Partial output is not reported as a successful task.
+By default, the `Agent` call returns the sub-agent's ID immediately. The main agent can keep working and gets the report or failure as a notification. If the main agent finishes its reply while reports are outstanding, the turn stays open and the agent resumes when a report arrives.
+
+You can ask the agent to wait for a report it needs before proceeding. With `wait: true`, the report is the result of the `Agent` call. Multiple waiting calls in the same message can run in parallel. If a sub-agent fails, its waiting call can include the reason, the last message, and the transcript path.
 
 The main agent can stop a single queued or running background sub-agent without interrupting the turn or affecting other sub-agents by calling the `StopAgent` tool with that sub-agent's ID.
 
@@ -89,18 +88,6 @@ Subtasks can specify an individual `model` parameter on the `Agent` tool call. I
 Each sub-agent runs in `auto` permission mode under an unattended policy. Safe calls proceed without prompting; a call that would require approval is denied immediately, and commands classified as destructive are never admitted. The child does not inherit the parent's permission mode or saved allow rules, because there is no visible prompt where a person could approve or persist a grant.
 
 Token and cache usage from a sub-agent is forwarded into the parent session's totals and appears in `/usage`. Its context-window snapshot stays private, so delegated work does not overwrite the root session's context indicator.
-
-```
-┌────────────┐     Agent     ┌──────────────┐
-│ Main Agent │ ────────────▶ │  Sub-Agent   │
-│            │ ◀──────────── │  (Explorer)  │
-│            │    Result     └──────────────┘
-│            │
-│            │     Agent     ┌──────────────┐
-│            │ ────────────▶ │  Sub-Agent   │
-│            │ ◀──────────── │  (General)   │
-└────────────┘    Result     └──────────────┘
-```
 
 ### Concurrency limit
 

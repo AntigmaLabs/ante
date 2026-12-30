@@ -13,8 +13,8 @@ If you are upgrading from v0.4, check these breaking changes in **v0.5.0**:
 - **Combined Bash output.** Background commands write one `output.txt` instead of `stdout.txt` and `stderr.txt`, and Bash results and `ShellOutput` events carry a single `output`. Update scripts, hooks, or protocol clients that read `stdout` or `stderr` separately; redirect the unwanted stream in the command if you need one stream alone.
 - **`--disallowed-tools` removed.** Replace `--disallowed-tools` with `--exclude-tools`.
 - **Strict settings validation.** A user `settings.json` that cannot be read, is invalid JSON, or has a mistyped session setting now refuses to start or resume the session instead of falling back to defaults. A mistyped display setting is skipped on its own.
-- **Older saved sessions.** Sessions saved before v0.5.0 still open, but their earlier background `TaskEnd` records are skipped with a notice.
-- **Protocol wire changes.** `TaskStart`, `TaskEnd`, `ShellOutput`, `SessionInfo.model`, and `SessionUpdate.model` changed on the wire, and `StopAgent` was added. See the [Protocol Reference](/reference/protocol-reference). The desktop app, TypeScript SDK, and gateway have not been checked against v0.5.0 — pin an earlier release if you rely on them.
+- **Older saved sessions.** Sessions saved before v0.5.0 still open. Ante skips legacy `TaskEnd` records with a notice, and old Bash and `!command` entries can display empty output in the transcript.
+- **Protocol wire changes.** v0.5.0 adds `TaskStart` and `StopAgent` and changes `TaskEnd`, `ShellOutput`, `SessionInfo.model`, and `SessionUpdate.model`. See the [Protocol Reference](/reference/protocol-reference). The desktop app, TypeScript SDK, and gateway have not been checked against v0.5.0. If you rely on them, stay on your current version until they are updated.
 
 If you are upgrading from v0.4.9 or earlier, also check these settings and scripts:
 

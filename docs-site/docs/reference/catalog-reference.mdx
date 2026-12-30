@@ -180,8 +180,8 @@ Patch a model on the provider that lists it. A `preferred_models` entry whose `i
   "providers": {
     "anthropic": {
       "preferred_models": [
-        { "id": "claude-opus-5-5", "effort": "max" },
-        { "id": "claude-sonnet-5-5", "effort": "high", "max_tokens": 64000 }
+        { "id": "claude-opus-5-6", "effort": "max" },
+        { "id": "claude-sonnet-5-6", "effort": "high", "max_tokens": 64000 }
       ]
     },
     "openai": {
@@ -210,7 +210,7 @@ All three providers read `OPENROUTER_API_KEY`. Each has its own `/model` list.
 | --- | --- | --- |
 | `openrouter` | Chat Completions | `deepseek/deepseek-v4.1-flash-1214` |
 | `openrouter-responses` | Responses | `openai/gpt-6.3-astra` |
-| `openrouter-anthropic` | Anthropic Messages | `anthropic/claude-sonnet-5.5` |
+| `openrouter-anthropic` | Anthropic Messages | `anthropic/claude-sonnet-5.6` |
 
 The `openrouter-responses` picker also lists `openai/gpt-6.2-astra-pro`, `openai/gpt-6.2-sol`, and `openai/gpt-6.2-sol-pro`. Gemini Argon is no longer a built-in OpenRouter preset. Use `ante catalog` to check your installed presets or browse [OpenRouter’s model list](https://openrouter.ai/models).
 
@@ -374,7 +374,7 @@ Once the cap is reached, each new image can replace an image in an earlier messa
 
 ### Anthropic API behavior
 
-The Anthropic wire uses API version `2026-10-21`. Claude 5.5 models receive mid-conversation system messages natively; models without native support receive reminder text where needed. Tool input streams for both API-key and subscription credentials. Search on Anthropic's own API uses server-side result filtering.
+The Anthropic wire uses API version `2026-10-21`. Claude 5.5 and later models receive mid-conversation system messages natively; models without native support receive reminder text where needed. Tool input streams for both API-key and subscription credentials. Search on Anthropic's own API uses server-side result filtering.
 
 ### Anthropic prompt caching
 

@@ -42,7 +42,7 @@ Every operation is wrapped in an `OpMsg`:
 
 ```json
 {
-  "op": { "StartSession": { "model": "claude-sonnet-5-5", "provider": "anthropic" } },
+  "op": { "StartSession": { "model": "claude-sonnet-5-6", "provider": "anthropic" } },
   "id": "op_01ARZ3NDEKTSV4RRFFQ69G5FAV"
 }
 ```
@@ -89,7 +89,7 @@ Initialize a new session, replacing any session already running. A field supplie
 {
   "op": {
     "StartSession": {
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-5-6",
       "provider": "anthropic",
       "credential": null,
       "permission_mode": null,
@@ -121,7 +121,7 @@ Initialize a new session, replacing any session already running. A field supplie
 
 | Field | Type | Description |
 |---|---|---|
-| `model` | `string?` | Model name (e.g. `"claude-sonnet-5-5"`); `null` uses the host default |
+| `model` | `string?` | Model name (e.g. `"claude-sonnet-5-6"`); `null` uses the host default |
 | `provider` | `string?` | Provider name (e.g. `"anthropic"`, `"openai"`, `"gemini"`, `"xai"`, `"openrouter"`, `"offline"`); `null` uses the host default |
 | `credential` | `string?` | Pin a [credential reference](/reference/catalog-reference#credentials) from the first request. An invalid, unavailable, or disallowed explicit reference refuses the start. Omitted or `null` uses the usable saved `providers.<id>.credential`, else configured precedence. `"auto"` bypasses the saved choice and uses configured precedence |
 | `permission_mode` | `PermissionMode?` | Tool approval mode (`"strict"`, `"auto"`, or `"yolo"`). `null` uses the host’s settings, with `"auto"` the built-in default since v0.4.10 |
@@ -277,7 +277,7 @@ Submit user text input to the agent.
 
 ### ShellInput
 
-Run a shell command on the daemon side without starting a turn — the `!command` path in the TUI. The daemon answers with a `ShellOutput` event and queues the output into the agent's context for the next turn.
+Run a shell command on the daemon side without starting a turn. This is the `!command` path in the TUI. The daemon responds with [`ShellOutput`](#shelloutput) and queues the output for the agent's next turn.
 
 ```json
 { "op": { "ShellInput": "git status" }, "id": "op_..." }
@@ -742,13 +742,13 @@ Emitted when a tool execution completes.
 
 #### TaskStart
 
-Emitted when a Bash job that outlived its inline wait window, or a subagent, starts. Available since v0.5.0.
+Emitted when a `Bash` tool call hands off a job after its inline wait, or when an `Agent` call registers a subagent, including one queued for a slot. Available since v0.5.0. Commands run through [`ShellInput`](#shellinput) use [`ShellOutput`](#shelloutput) for completion.
 
 ```json
 { "event": { "TaskStart": { "id": "proc_01ARZ...", "tool_use_id": "tool_use_abc123" } } }
 ```
 
-`id` names the task until its [`TaskEnd`](#taskend) (and is the ID passed to [`StopAgent`](#stopagent) for a subagent). `tool_use_id` links back to the `ToolStart` call that launched it.
+`id` names the task until its [`TaskEnd`](#taskend). It has a `proc_` prefix for Bash jobs and a `suba_` prefix for subagents. Pass the subagent ID to [`StopAgent`](#stopagent). Use `tool_use_id` to link the task to its launching `ToolStart`.
 
 #### TaskEnd
 
@@ -758,7 +758,9 @@ Emitted when a tracked background Bash job or subagent finishes. Updated in v0.5
 { "event": { "TaskEnd": { "id": "proc_01ARZ...", "status": "Completed" } } }
 ```
 
-`id` matches the preceding [`TaskStart`](#taskstart). `status` is a `ToolEndStatus` (`Completed`, `Cancelled`, `Denied`, or `Failed`) indicating how the task ended, or would have ended had its call waited. Both events are persisted and replayed when the session resumes; sessions saved before v0.5.0 still open, with their legacy `TaskEnd` records skipped with a notice.
+`id` matches the preceding [`TaskStart`](#taskstart). `status` is a `ToolEndStatus` (`Completed`, `Cancelled`, `Denied`, or `Failed`) indicating how the task ended. Ante saves both events and replays them on resume. If a session contains pre-v0.5.0 `TaskEnd` records, Ante skips those records with a notice.
+
+Use `ToolEnd` to close the tool call and `TaskEnd` to close the task. For a background handoff, `ToolEnd` can arrive while the task is still running. An `Agent` call with `wait: true` receives its report in `ToolEnd`, after `TaskEnd`.
 
 ### Compaction events
 
@@ -928,7 +930,9 @@ Answer to a `ShellInput` operation: the command that ran and what it wrote. Upda
 }
 ```
 
-`output` holds exactly what the command wrote to stdout and stderr, in the order written. Anything Ante itself reports about the run follows on the same `parent` operation ID: a note (such as a command still running in the background) arrives as `Info`, and a command that never started arrives as `Error`.
+`output` combines stdout and stderr in write order. Ante sends run notices as `Info` and startup failures as `Error` with the same `parent` operation ID.
+
+If the command is still running after five seconds, the first `ShellOutput` has the output captured so far and `exit_code: null`. An `Info` event gives the job paths. When the command exits, a second `ShellOutput` with the same `parent` carries the final captured output, which can include text from the first event. Key by `parent` and use the later output as the final capture. A command that fails to start has empty output and `exit_code: null`, followed by an `Error` on the same operation.
 
 #### Ambient
 

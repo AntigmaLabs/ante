@@ -121,17 +121,19 @@ Start a message with `!` to run a shell command directly:
 !cargo test
 ```
 
-The command's output becomes context for your next message. Follow up with `Explain this failure and fix its cause.` to work from the result you just saw.
+The command's output becomes context for your next message. If it takes longer than five seconds, Ante shows the output so far and lets the command finish in the background. Once the result appears, follow up with `Explain this failure and fix its cause.` See [Bash mode](/reference/tui-reference#bash-mode) for the job files.
 
 These commands run immediately under your authorization. For interactive programs, use a terminal session instead.
 
 ### Check on background jobs {#background-jobs}
 
-Ask Ante to run a build or test suite in the background so you can keep working. By default, the [Bash tool](/reference/tools-reference#bash) waits up to 60 seconds before a running command becomes a background job. A command ending in `&` goes straight to the background unless the model specifies a wait time.
+Ask Ante to run a build or test suite in the background so you can keep working. The [Bash tool](/reference/tools-reference#bash) waits up to 60 seconds by default before handing off a running command. A trailing `&` reduces the wait to 250 ms unless the model specifies a wait time.
 
 The footer shows `N bg jobs`. With the composer empty, press `↓` to select it (below the sub-agent list, if one is showing) and `Enter` to see each command's status, runtime, and latest output. `←` goes back to the list and `Esc` closes it. Ante is notified when each job finishes.
 
 <img src="/assets/cookbook/background-jobs.gif" alt="Two background jobs running, opened from the footer to show a build's live output" className="cookbook-demo" />
+
+To delegate work to another agent, ask Ante to investigate an independent part of the task in parallel. You can [open its transcript or stop it from the agents panel](/extend/subagents#watch-sub-agents-work).
 
 ## Orchestrate agents with /term {#terminal-sessions}
 
@@ -244,7 +246,7 @@ With session saving enabled (the default), you can exit with `/exit` and return 
 
 Ante restores the saved conversation and keeps the TUI's current permission mode, including after a rewind. You can also run `ante --resume` (or `ante -r`) to open the picker directly, or `ante --resume <SESSION_ID>` to choose a session by ID. CLI permission flags apply on resume; without an override, a new launch uses current settings. If the current directory has no saved sessions, bare `--resume` exits with a message. Sessions started with `--no-session-save` aren't available to resume.
 
-The picker lists sessions by last use. Resuming inside the TUI opens a fresh screen with the selected session's header and history. Saved system prompts and prompt mode are preserved; current prompt flags apply only to fresh sessions. Ante supplies environment details before each turn and reloads the project's memory index on resume when [auto-memory](/extend/memory#how-it-works) applies to the saved prompts.
+The picker lists sessions by last use. Resuming inside the TUI opens a fresh screen with the selected session's header and history. Saved system prompts and prompt level are preserved; current prompt flags apply only to fresh sessions. Ante supplies environment details before each turn and reloads the project's memory index on resume when [auto-memory](/extend/memory#how-it-works) applies to the saved prompts.
 
 ### Continue work from Claude Code or Codex {#coming-from-claude-code-or-codex}
 

@@ -137,7 +137,7 @@ TUI 根据分发给客户端的用量事件自行统计。对于 Anthropic 和 C
 恢复会话时，Ante 会：
 - 还原经过回退后保留的对话历史
 - 重新发现当前项目目录中的 Agent 和 Skills（除非会话是以 `--no-skills` 启动）
-- 保留已保存的系统提示词及提示词模式（包括 `--system-prompt`、`--append-system-prompt` 与 `--prompt-level`），并刷新工具定义
+- 保留已保存的系统提示词及提示词级别（包括 `--system-prompt`、`--append-system-prompt` 与 `--prompt-level`），并刷新工具定义
 - 在每轮之前的上下文中提供环境信息，并在[自动记忆](/extend/memory#how-it-works) 适用于已保存提示词时重新加载记忆索引
 - 保留 TUI 当前的权限模式，回退后也不例外；权限规则从当前设置重新加载，旧快照不会还原历史模式
 - 回放持久化日志中的可见事件以重建 TUI 对话视图，略过已回退的分支，没有 200 条事件上限
@@ -302,7 +302,7 @@ set -s extended-keys-format csi-u
 !cargo build
 ```
 
-命令会在您当前的登录 Shell（`$SHELL -lc`，回退为 `/bin/sh`）中从当前工作目录执行，超时上限为 120 秒。命令一经调用即出现在对话流中，无需等待运行结束；执行结果会自动作为上下文提供给下一轮智能体对话，方便您先手动运行命令，随后让智能体根据输出进行操作。
+命令会立即出现在对话中，并从当前工作目录通过您的登录 Shell（`$SHELL -lc`，未设置 `SHELL` 时用 `/bin/sh -c`）执行。如果五秒后仍未结束，Ante 会显示已有输出以及 `status.json` 和 `output.txt` 的路径。命令会继续在后台运行，结束时显示最终输出和退出状态。您可以在下一轮让 Ante 根据该输出继续处理。
 
 :::note
 Bash 模式在本地直接执行，无需权限审批 —— 输入 `!` 即代表授权。这与智能体自主发起的 `Bash` 工具调用不同，后者的执行依然受权限系统约束。单独输入 `!` 会作为普通文本消息发送。交互式程序（编辑器、分页器）无法在此模式下工作，因为 Bash 模式没有终端输入交互。
@@ -348,7 +348,7 @@ Bash 模式在本地直接执行，无需权限审批 —— 输入 `!` 即代�
 ## TUI 模式的命令行参数 {#cli-flags-for-tui-mode}
 
 ```bash
-ante --model claude-sonnet-5-5
+ante --model claude-sonnet-5-6
 ante --provider openai
 ante --profile work
 ante --no-skills

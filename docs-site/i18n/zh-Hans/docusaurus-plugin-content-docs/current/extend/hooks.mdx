@@ -59,6 +59,14 @@ Ante 启动时会根据[协议事件](/reference/protocol-reference#events-daemo
 
 钩子可匹配 `SessionStart`、`UserInput`、`AgentMessage` 和 `ToolStart` 等实时事件。流式增量、进度更新和恢复时回放的历史事件会被跳过。
 
+要在后台 Bash 工具任务或子智能体结束时运行钩子，请订阅 [`TaskEnd`](/reference/protocol-reference#taskend)。从标准输入的 `.event.TaskEnd.status` 读取任务状态。`TaskEnd` 不支持 `if` 筛选，请在命令中按状态筛选。以下示例记录失败任务的 ID。
+
+```json title="~/.ante/hooks.json"
+{
+  "TaskEnd": "umask 077 && jq -r '.event.TaskEnd | select(.status == \"Failed\") | .id' >> \"$HOME/.ante-task-failures.log\""
+}
+```
+
 ## 配置与输入 {#configuration-and-input}
 
 同一 Ante 主目录下的配置方案共用 `hooks.json`。如需为单个配置方案设置钩子，请在对应的用户设置文件中将事件映射放在 `"hooks"` 下。用户设置中的事件键会完整替换 `hooks.json` 中的同名条目。项目配置中的 `hooks` 会被忽略，并显示提示。修改钩子后请重启 Ante。

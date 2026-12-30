@@ -72,7 +72,9 @@ ante [OPTIONS] [--prompt <PROMPT>]
 | `--max-steps-per-turn <N>` | Cap the agent’s response steps per turn. The count resets for each turn, including a `--check` turn. Applies to fresh and resumed sessions |
 | `--offline-model [MODEL]` | Run on an [offline model](/local/offline) through llama.cpp: a model id, a GGUF path or name, or a Hugging Face GGUF file. Bare, the saved model. Installs the engine and downloads the model when missing. Conflicts with `--model` and `--provider` |
 
-A resumed headless session keeps its saved system prompts and prompt mode; prompt flags affect fresh sessions only. Model calls use the same streaming transport and idle timeout as the TUI, even when the selected output format shows only completed messages.
+A resumed headless session uses its saved provider and model by default. If that provider is disconnected, reconnect it or pass `--provider` to switch. Pass `--effort` on its own to change the resumed model's effort. With `--provider` and `--effort` together, Ante applies the effort to that provider's default model unless you also specify `--model`. The saved system prompts and prompt level carry over. Prompt flags apply to fresh sessions.
+
+Model calls use the same streaming transport and idle timeout as the TUI, even when the selected output format shows only completed messages.
 
 The cap counts the agent’s response steps. A final answer at the cap completes normally. Tool calls requested by the last response still go through the session’s permission checks before the turn ends.
 
@@ -162,7 +164,7 @@ ante --yolo -p "run cargo clippy and fix all warnings"
 ### Code generation
 
 ```bash
-ante --model claude-sonnet-5-5 --check \
+ante --model claude-sonnet-5-6 --check \
   -p "add comprehensive unit tests for src/core/session.rs"
 ```
 

@@ -43,7 +43,7 @@ Project (项目)
 
 ```json
 {
-  "op": { "StartSession": { "model": "claude-sonnet-5-5", "provider": "anthropic" } },
+  "op": { "StartSession": { "model": "claude-sonnet-5-6", "provider": "anthropic" } },
   "id": "op_01ARZ3NDEKTSV4RRFFQ69G5FAV"
 }
 ```
@@ -90,7 +90,7 @@ Project (项目)
 {
   "op": {
     "StartSession": {
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-5-6",
       "provider": "anthropic",
       "credential": null,
       "permission_mode": null,
@@ -122,7 +122,7 @@ Project (项目)
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `model` | `string?` | 模型名称（如 `"claude-sonnet-5-5"`）；`null` 使用主机默认值 |
+| `model` | `string?` | 模型名称（如 `"claude-sonnet-5-6"`）；`null` 使用主机默认值 |
 | `provider` | `string?` | 提供商名称（如 `"anthropic"`、`"openai"`、`"gemini"`、`"xai"`、`"openrouter"`、`"offline"`）；`null` 使用主机默认值 |
 | `credential` | `string?` | 从首次请求起固定一个[凭据引用](/reference/catalog-reference#credentials)。显式引用无效、不可用或不被接受时拒绝启动。省略或为 `null` 时使用可用的 `providers.<id>.credential`，否则按配置优先级选择。`"auto"` 跳过已保存的选择，使用配置优先级 |
 | `permission_mode` | `PermissionMode?` | 工具审批模式（`"strict"`、`"auto"` 或 `"yolo"`）。`null` 使用主机设置，自 v0.4.10 起内置默认值为 `"auto"` |
@@ -278,7 +278,7 @@ Project (项目)
 
 ### ShellInput {#shellinput}
 
-在守护进程端执行 Shell 命令而不启动轮次 —— 对应 TUI 中的 `!command` 路径。守护进程通过 `ShellOutput` 事件进行响应，并将输出排队注入智能体下一轮 Turn 的上下文中。
+在守护进程端执行 Shell 命令，不开启新的轮次。对应 TUI 中的 `!command`。守护进程通过 [`ShellOutput`](#shelloutput) 响应，并将输出加入智能体下一轮的上下文。
 
 ```json
 { "op": { "ShellInput": "git status" }, "id": "op_..." }
@@ -743,13 +743,13 @@ Project (项目)
 
 #### TaskStart {#taskstart}
 
-超出内联等待窗口的后台 Bash 任务或子智能体启动时触发。自 v0.5.0 起可用。
+`Bash` 工具调用在等待结束后将任务交给后台，或 `Agent` 调用登记子智能体时触发，包括等待执行名额的子智能体。自 v0.5.0 起可用。通过 [`ShellInput`](#shellinput) 执行的命令使用 [`ShellOutput`](#shelloutput) 报告完成状态。
 
 ```json
 { "event": { "TaskStart": { "id": "proc_01ARZ...", "tool_use_id": "tool_use_abc123" } } }
 ```
 
-`id` 在其 [`TaskEnd`](#taskend) 之前唯一标识该任务（对子智能体而言也是传入 [`StopAgent`](#stopagent) 的 ID）。`tool_use_id` 关联启动该任务的 `ToolStart` 调用。
+`id` 标识任务，直到其 [`TaskEnd`](#taskend) 事件。Bash 任务的 ID 以 `proc_` 开头，子智能体的 ID 以 `suba_` 开头。向 [`StopAgent`](#stopagent) 传入子智能体的 ID。通过 `tool_use_id` 可关联启动该任务的 `ToolStart`。
 
 #### TaskEnd {#taskend}
 
@@ -759,7 +759,9 @@ Project (项目)
 { "event": { "TaskEnd": { "id": "proc_01ARZ...", "status": "Completed" } } }
 ```
 
-`id` 对应先前的 [`TaskStart`](#taskstart)。`status` 为 `ToolEndStatus`（`Completed`、`Cancelled`、`Denied` 或 `Failed`），表示任务如何结束（或若调用同步等待时的结束状态）。这两个事件均会持久化并在恢复会话时回放；早于 v0.5.0 保存的会话仍可打开，但其中旧格式的 `TaskEnd` 记录会被跳过并附带提示。
+`id` 对应先前的 [`TaskStart`](#taskstart)。`status` 为 `ToolEndStatus`（`Completed`、`Cancelled`、`Denied` 或 `Failed`），表示任务的结束状态。Ante 会保存这两个事件，并在恢复会话时回放。如果会话含有早于 v0.5.0 的 `TaskEnd` 记录，Ante 会跳过这些记录并给出提示。
+
+通过 `ToolEnd` 结束对工具调用的跟踪，通过 `TaskEnd` 结束对任务的跟踪。任务转入后台后，`ToolEnd` 到达时任务可能仍在运行。设置了 `wait: true` 的 `Agent` 调用会在 `TaskEnd` 之后收到包含报告的 `ToolEnd`。
 
 ### 上下文压缩事件 {#compaction-events}
 
@@ -929,7 +931,9 @@ Ante 已接收的 `UserInput` 或 `Steer` 操作文本。实时会话中会发�
 }
 ```
 
-`output` 按写入顺序原样保存命令写入标准输出和标准错误的内容。Ante 本身对该次运行的附加说明会在同一 `parent` 操作 ID 下随后发送：提示信息（例如命令仍在后台运行）作为 `Info`，未能启动的命令作为 `Error`。
+`output` 按写入顺序合并标准输出和标准错误。运行提示通过 `Info` 发送，启动失败通过 `Error` 发送，均使用同一 `parent` 操作 ID。
+
+如果命令在五秒后仍在运行，首个 `ShellOutput` 会包含当时已捕获的输出，`exit_code` 为 `null`。随后，`Info` 会给出任务文件路径。命令退出时，同一 `parent` 下的第二个 `ShellOutput` 会给出最终捕获的输出，其中可能包含第一次已返回的内容。请按 `parent` 关联事件，并以第二次输出为准。命令启动失败时，输出为空且 `exit_code` 为 `null`，随后同一操作会收到 `Error`。
 
 #### Ambient {#ambient}
 

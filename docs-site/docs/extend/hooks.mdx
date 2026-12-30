@@ -59,6 +59,14 @@ Use `if` with the events and fields below. Give one kind or a list to match any 
 
 Hooks can match live events such as `SessionStart`, `UserInput`, `AgentMessage`, and `ToolStart`. Streaming deltas, progress updates, and history replay on resume are skipped.
 
+To react when a background Bash tool job or subagent finishes, subscribe to [`TaskEnd`](/reference/protocol-reference#taskend). Its status is in `.event.TaskEnd.status` on stdin. `TaskEnd` takes no `if` filter, so filter by status in the command. This example records the IDs of failed tasks.
+
+```json title="~/.ante/hooks.json"
+{
+  "TaskEnd": "umask 077 && jq -r '.event.TaskEnd | select(.status == \"Failed\") | .id' >> \"$HOME/.ante-task-failures.log\""
+}
+```
+
 ## Configuration and input
 
 `hooks.json` is shared by profiles in the same Ante home. To set hooks for a single profile, add the event map under `"hooks"` in its user settings file. A key in that file replaces the entire entry for the same key in `hooks.json`. Project `hooks` settings are ignored with a notice. Restart Ante after changing hooks.

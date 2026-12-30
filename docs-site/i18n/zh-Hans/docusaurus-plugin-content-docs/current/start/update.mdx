@@ -13,8 +13,8 @@ Ante 以单一二进制文件分发并支持原地自我更新：运行中的会
 - **合并 Bash 输出。** 后台命令现在只写入单个 `output.txt`，不再分别写入 `stdout.txt` 和 `stderr.txt`；Bash 结果和 `ShellOutput` 事件也改为单个 `output` 字段。请更新分别读取 `stdout` 或 `stderr` 的脚本、钩子或协议客户端；若只需保留单个输出流，请在命令中重定向另一个流。
 - **移除 `--disallowed-tools`。** 请将 `--disallowed-tools` 替换为 `--exclude-tools`。
 - **更严格的设置校验。** 当用户 `settings.json` 无法读取、不是合法 JSON 或某个会话设置类型错误时，Ante 现在会拒绝启动或恢复会话，而不是回退到默认权限设置。类型错误的界面显示设置会被单独跳过并提示。
-- **旧版已保存会话。** 早于 v0.5.0 保存的会话仍可正常打开，但其中旧格式的后台 `TaskEnd` 记录会被跳过并附带提示。
-- **协议线格式变更。** `TaskStart`、`TaskEnd`、`ShellOutput`、`SessionInfo.model` 与 `SessionUpdate.model` 均有线格式变更，并新增了 `StopAgent` 操作，详见[协议参考](/reference/protocol-reference)。桌面应用、TypeScript SDK 与网关尚未针对 v0.5.0 验证，如依赖这些组件请先锁定旧版本。
+- **旧版已保存会话。** 早于 v0.5.0 保存的会话仍可打开。Ante 会跳过旧格式的 `TaskEnd` 记录并给出提示，记录中的旧 Bash 与 `!command` 条目可能显示为空输出。
+- **协议线格式变更。** v0.5.0 新增 `TaskStart` 和 `StopAgent`，并修改 `TaskEnd`、`ShellOutput`、`SessionInfo.model` 和 `SessionUpdate.model`，详见[协议参考](/reference/protocol-reference)。桌面应用、TypeScript SDK 与网关尚未针对 v0.5.0 验证。如果依赖这些组件，请在它们更新前继续使用当前版本。
 
 如果从 v0.4.9 或更早的版本升级，也请检查以下设置与脚本：
 
