@@ -907,7 +907,7 @@ Skills 技能、子智能体或 MCP 服务器刷新时触发。`SessionStart` �
 
 #### UserInput {#userinput-1}
 
-为会话回放记录的用户输入。此变体写入持久化的事件日志，但**不会**在实时会话中发出 —— 仅在 `ResumeSession` 历史回放时可见。
+Ante 已接收的 `UserInput` 或 `Steer` 操作文本。实时会话中会发出，`ResumeSession` 回放对话时会再次发出。如果客户端已自行显示用户输入，请忽略实时事件。
 
 ```json
 { "event": { "UserInput": "解释这个项目的作用" } }

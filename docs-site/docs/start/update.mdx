@@ -37,7 +37,7 @@ To turn this off, switch **Auto-update** off in `/config`, or set `auto_update` 
 }
 ```
 
-With it off, Ante announces a new release and installs nothing. Only published builds in a writable installation directory update themselves; a binary you built yourself is left alone. Package-managed installations are handled as described below.
+With it off, Ante announces a new release and installs nothing. To turn off update checks and `ante update` too, set `ANTE_DISABLE_UPDATE=1` in the environment. Only published builds in a writable installation directory update themselves; a binary you built yourself is left alone. Package-managed installations are handled as described below.
 
 ## Update now
 

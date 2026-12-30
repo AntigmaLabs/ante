@@ -356,6 +356,7 @@ set -g allow-passthrough on
 | `ANTE_OFFLINE_PROVIDER_PORT` | 没有可用提供商时，会话回退使用的离线路由端口（默认：9931） |
 | `ANTE_HOME` | 覆盖 Ante 主配置目录（默认：`~/.ante`） |
 | `ANTE_PROFILE` | 为整个进程（包括子命令和外部应用）指定生效的命名设置 Profile；等同于 `--profile <name>` |
+| `ANTE_DISABLE_UPDATE` | 设为 `1` 可关闭更新检查、后台更新和 `ante update`，适用于由其他工具管理的安装 |
 | `ANTE_INSTALL_DIR` | 安装脚本专用的二进制目标目录（默认：`~/.ante/bin`） |
 | `ANTE_OFFLINE_CONTEXT` | 离线模型没有已保存上下文设置时使用的上下文窗口（参见[离线模式](/local/offline#environment-variables)） |
 | `ANTE_BASH` | Bash 工具用于执行命令的程序及参数，例如 `nix develop -c bash -lc`。默认为 `bash -lc`。参见[选择 Shell](/reference/tools-reference#ante-bash) |

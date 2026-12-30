@@ -356,6 +356,7 @@ Settings can be overridden per-session via CLI flags.
 | `ANTE_OFFLINE_PROVIDER_PORT` | Port of the offline router a session falls back to when no provider is available (default: 9931) |
 | `ANTE_HOME` | Override the home config directory (default: `~/.ante`) |
 | `ANTE_PROFILE` | Select a named settings profile for the whole process, including subcommands and external applications; equivalent to `--profile <name>` |
+| `ANTE_DISABLE_UPDATE` | Set to `1` to turn off update checks, background updates, and `ante update`, for installations managed by something else |
 | `ANTE_INSTALL_DIR` | Installer-only override for the binary install directory (default: `~/.ante/bin`) |
 | `ANTE_BASH` | Command line the Bash tool runs commands with, such as `nix develop -c bash -lc` (default: `bash -lc`). See [Choosing the shell](/reference/tools-reference#ante-bash) |
 | `ANTE_OFFLINE_CONTEXT` | Context window for an offline model with no saved context (see [Offline Mode](/local/offline#environment-variables)) |

@@ -906,7 +906,7 @@ Final message before the daemon disconnects. After receiving this, no more event
 
 #### UserInput
 
-User input recorded for session replay. This variant is written to the persisted event log but is **not** emitted during live sessions — you will only see it in events replayed by `ResumeSession`.
+Text accepted from a `UserInput` or `Steer` operation. Sent during live sessions and again when `ResumeSession` replays the conversation. If your client already shows what the user typed, skip the live event.
 
 ```json
 { "event": { "UserInput": "explain what this project does" } }
