@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.5.1 - 2026-12-31
+
+`ante mcp call` runs an MCP server's tool from a shell or a script. The download is about 14% smaller, and retry messages say what went wrong.
+
+### Added
+- **`ante mcp call <server> <tool>`** calls one tool of a configured MCP server and prints only its result. Arguments are `--name value` flags, one JSON object, or JSON on stdin; `--help` after the tool lists them. Deny and ask rules on the tool refuse the call
+- Antix: Claude Sonnet 5.6 and Opus 5.6 replace 5.5, and Kimi K3.2 Flash is new
+
+### Changed
+- In a Bash command, `ANTE_SESSION` is now JSON with the session's id and folder. A script that read the id from it needs `ANTE_SESSION_ID`
+- Inside a session, `ante mcp` commands and `ante auth login` use the session's folder, even after a `cd`
+- Python in Bash commands runs unbuffered, so a background job's output shows up as it runs. Set `PYTHONUNBUFFERED` yourself to override it
+- A retried model call names the cause, such as `provider server error (HTTP 500)`, in place of "Connection interrupted"
+- The hint on a queued message says that pressing Enter again sends it now
+- MCP sign-in is stricter: when a server's authorization page is on another origin than its issuer, the callback must name the issuer
+- Offline engine updated to llama.cpp b13719
+
+### Fixed
+- Compaction no longer leaves history out of the summary to make room for tool definitions it doesn't send
+- Markdown tables no longer break short words across lines when another column is long
+- A subagent whose turn crashes is reported as failed, and a finished report is no longer mistaken for an interrupted one
+- Warnings about crashed tool calls no longer include the tool's input or error text, in local logs or telemetry
+
+### Other
+- Dependency updates
+
 ## v0.5.0 - 2026-12-25
 
 Subagents now run in the background: the model can keep working while they run, wait for a report, or stop one, and so can you. A Bash command's stdout and stderr are now one output. This opens the 0.5 series with a few breaks: see Breaking.
