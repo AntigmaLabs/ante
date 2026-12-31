@@ -24,12 +24,13 @@ Not yet:
 
 ## Install & Run
 
-Zed and the JetBrains IDEs can install Ante from the
-[ACP registry](https://agentclientprotocol.com/registry). Every
-[release](https://github.com/AntigmaLabs/ante/releases) also carries
+Every [release](https://github.com/AntigmaLabs/ante/releases) carries
 `ante-acp-<version>-<platform>.tar.gz` archives with `ante-acp` and the
 matching `ante` side by side; unpack one anywhere and point your client at
-`ante-acp`.
+`ante-acp`. Ante is not in the
+[ACP registry](https://agentclientprotocol.com/registry) yet
+([pending](https://github.com/agentclientprotocol/registry/pull/873)), so add
+it to Zed or a JetBrains IDE as a custom agent for now.
 
 Or install `ante-acp` from crates.io next to an installed `ante`:
 
