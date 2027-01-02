@@ -79,6 +79,7 @@ The `searchapi` example takes an MCP token from your SearchApi integration page,
 | [brave](./web-search-MCP/brave.settings.json) | [github](https://github.com/brave/brave-search-mcp-server) |
 | [serply](./web-search-MCP/serply.settings.json) | [doc](https://serply.io/mcp) |
 | [searchapi](./web-search-MCP/searchapi.settings.json) | [doc](https://www.searchapi.io/integrations/mcp) |
+| [automatio](./web-search-MCP/automatio.settings.json) | [github](https://github.com/automatio-co/automatio-mcp) |
 
 ### [rea](./rea/)
 

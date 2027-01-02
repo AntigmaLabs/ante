@@ -1,0 +1,9 @@
+{
+  "mcp_servers": {
+    "automatio": {
+      "url": "https://automatio.ai/api/v1/mcp",
+      "headers": { "Authorization": "Bearer <your-api-key>" },
+      "enabled_tools": ["web_search", "web_read_url", "web_screenshot"]
+    }
+  }
+}
